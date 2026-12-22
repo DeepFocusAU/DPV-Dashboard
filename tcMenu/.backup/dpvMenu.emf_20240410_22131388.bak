@@ -1,0 +1,216 @@
+{
+  "version": "1.00",
+  "projectName": "C:\\Users\\Damien\\OneDrive - Damien Siviero\\Source Code\\ccrMenu\\ccrMenu.emf",
+  "author": "damie",
+  "items": [
+    {
+      "parentId": 0,
+      "type": "actionMenu",
+      "item": {
+        "name": "Calibrate Compass",
+        "variableName": "Compass Calibrate",
+        "id": 6,
+        "eepromAddress": -1,
+        "functionName": "onCompassCalibrate",
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    },
+    {
+      "parentId": 0,
+      "type": "enumItem",
+      "defaultValue": "0",
+      "item": {
+        "enumEntries": [
+          "Auto",
+          "25%",
+          "50%",
+          "75%",
+          "100%"
+        ],
+        "name": "Display Brightness",
+        "id": 14,
+        "eepromAddress": 16,
+        "functionName": "onDisplayBrightness",
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    },
+    {
+      "parentId": 0,
+      "type": "analogItem",
+      "defaultValue": "0",
+      "item": {
+        "maxValue": 5000,
+        "offset": 0,
+        "divisor": 1,
+        "unitName": "Unit",
+        "step": 1,
+        "name": "Battery Whrs",
+        "variableName": "BatteryWhrs",
+        "id": 15,
+        "eepromAddress": -1,
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    },
+    {
+      "parentId": 0,
+      "type": "analogItem",
+      "defaultValue": "0",
+      "item": {
+        "maxValue": 1000,
+        "offset": 0,
+        "divisor": 1,
+        "unitName": "Unit",
+        "step": 1,
+        "name": "Burn Rate Whrs",
+        "variableName": "BurnRateWhrs",
+        "id": 16,
+        "eepromAddress": -1,
+        "functionName": "onBurnRateWhrs",
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    },
+    {
+      "parentId": 0,
+      "type": "enumItem",
+      "defaultValue": "0",
+      "item": {
+        "enumEntries": [
+          "Li-ion"
+        ],
+        "name": "Battery Chemistry",
+        "variableName": "BatteryChemistry",
+        "id": 17,
+        "eepromAddress": -1,
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    },
+    {
+      "parentId": 0,
+      "type": "actionMenu",
+      "item": {
+        "name": "Exit",
+        "id": 3,
+        "eepromAddress": -1,
+        "functionName": "onExit",
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    },
+    {
+      "parentId": 0,
+      "type": "enumItem",
+      "defaultValue": "0",
+      "item": {
+        "enumEntries": [
+          "7S",
+          "12S"
+        ],
+        "name": "Lithium Cells",
+        "variableName": "LithiumCells",
+        "id": 18,
+        "eepromAddress": -1,
+        "functionName": "onLithiumCells",
+        "readOnly": false,
+        "localOnly": false,
+        "visible": true,
+        "staticDataInRAM": false
+      }
+    }
+  ],
+  "codeOptions": {
+    "embeddedPlatform": "ARDUINO_ESP32",
+    "lastDisplayUuid": "7c486068-9879-459f-89ee-9522366524a3",
+    "lastInputUuid": "2a3ae3ba-05f4-4c9c-aad3-3ddc88df9049",
+    "lastRemoteUuids": [
+      "2c101fec-1f7d-4ff3-8d2b-992ad41e7fcb"
+    ],
+    "lastThemeUuid": "",
+    "applicationUUID": "fddaa423-cb5c-4024-8f67-a9742f4457f3",
+    "applicationName": "Settings",
+    "lastProperties": [
+      {
+        "name": "PULLUP_LOGIC",
+        "latestValue": "false",
+        "subsystem": "INPUT"
+      },
+      {
+        "name": "INTERRUPT_SWITCHES",
+        "latestValue": "false",
+        "subsystem": "INPUT"
+      },
+      {
+        "name": "SWITCH_IODEVICE",
+        "latestValue": "io8574",
+        "subsystem": "INPUT"
+      },
+      {
+        "name": "ENCODER_UP_PIN",
+        "latestValue": "2",
+        "subsystem": "INPUT"
+      },
+      {
+        "name": "ENCODER_DOWN_PIN",
+        "latestValue": "15",
+        "subsystem": "INPUT"
+      },
+      {
+        "name": "ENCODER_OK_PIN",
+        "latestValue": "34",
+        "subsystem": "INPUT"
+      },
+      {
+        "name": "DISPLAY_VARIABLE",
+        "latestValue": "gfx",
+        "subsystem": "DISPLAY"
+      },
+      {
+        "name": "DISPLAY_TYPE",
+        "latestValue": "Adafruit_ILI9341",
+        "subsystem": "DISPLAY"
+      },
+      {
+        "name": "DISPLAY_CONFIG",
+        "latestValue": "",
+        "subsystem": "DISPLAY"
+      },
+      {
+        "name": "DISPLAY_BUFFERED",
+        "latestValue": "false",
+        "subsystem": "DISPLAY"
+      }
+    ],
+    "namingRecursive": true,
+    "useCppMain": false,
+    "saveLocation": "ALL_TO_CURRENT",
+    "usingSizedEEPROMStorage": false,
+    "eepromDefinition": "",
+    "authenticatorDefinition": "",
+    "projectIoExpanders": [
+      "deviceIO:"
+    ],
+    "menuInMenuCollection": {
+      "menuDefinitions": []
+    },
+    "packageNamespace": "",
+    "appIsModular": false,
+    "listOfEmbeddedForms": []
+  },
+  "stringLists": []
+}
