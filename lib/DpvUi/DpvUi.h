@@ -1,8 +1,9 @@
 /*
-  DpvUi.h - The three pages and the settings menu, driven by two buttons.
+  DpvUi.h - The four pages and the settings menu, driven by two buttons.
 
   NEXT    changes page; in settings moves down, or steps the value being edited
-  SELECT  opens settings; in settings starts editing, then saves
+  SELECT  opens settings; in settings starts editing, then saves.
+          On the compass page, locks or clears a heading instead
 */
 #ifndef DpvUi_h
 #define DpvUi_h
@@ -24,7 +25,7 @@ struct UiActions {
 
 class DpvUi {
   public:
-    enum Page { PageMain, PageAttitude, PageSettings, PageCount };
+    enum Page { PageMain, PageCompass, PageAttitude, PageSettings, PageCount };
 
     enum Item {
       ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemSingle, ItemDoubles,
@@ -40,10 +41,12 @@ class DpvUi {
     bool inMenu() const { return _inMenu; }
     bool editing() const { return _editing; }
     Item item() const { return _item; }
+    int lockedHeading() const { return _lockedHeading; }  // -1 when not locked
 
   private:
     void step(const DpvModel &model);
     void renderMain(Canvas &c, const DpvModel &m) const;
+    void renderCompass(Canvas &c, const DpvModel &m) const;
     void renderAttitude(Canvas &c, const DpvModel &m) const;
     void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void valueText(Item item, const DpvModel &m, const DpvSettings &s, char *out, size_t size) const;
@@ -52,6 +55,7 @@ class DpvUi {
     bool _inMenu = false;
     bool _editing = false;
     bool _confirming = false;
+    int _lockedHeading = -1;
     Item _item = ItemDiveMode;
     DpvSettings _draft;  // Value being edited, applied on save
     SimulatorMode _draftSimulator = SimulatorOff;

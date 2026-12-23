@@ -32,7 +32,8 @@ is mounted is set in the same file.
 ## Use
 
 NEXT changes page. SELECT opens settings; there NEXT moves down (hold to repeat) and SELECT edits,
-then saves. With no buttons wired, type `n` and `s` in the serial monitor.
+then saves. On the compass page SELECT locks the current heading instead, or clears it. With no
+buttons wired, type `n` and `s` in the serial monitor.
 
 Settings > Simulator:
 

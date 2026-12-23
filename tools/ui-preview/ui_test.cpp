@@ -211,6 +211,15 @@ static void testUi() {
   DpvSettings s;
   DpvModel m;
   uint32_t now = 0;
+  ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageCompass);
+  {
+    DpvModel h;
+    ui.handle(UiSelect, s, h, now); CHECK(ui.lockedHeading() == -1 && !ui.inMenu());  // Nothing to lock
+    h.headingValid = true; h.heading = 359.7f;
+    ui.handle(UiSelect, s, h, now); CHECK(ui.lockedHeading() == 0);
+    h.headingValid = false;
+    ui.handle(UiSelect, s, h, now); CHECK(ui.lockedHeading() == -1);
+  }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageAttitude);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageMain);
@@ -292,6 +301,23 @@ static void screenshots() {
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
   shot("1-main", ui, m, s);
   ui.handle(UiNext, s, m, 0);
+  shot("e-compass", ui, m, s);
+  {
+    DpvUi u = ui;
+    DpvModel h = m;
+    h.heading = 285; u.handle(UiSelect, s, h, 0);
+    shot("f-compass-turn-right", u, m, s);
+    h.heading = 286;
+    shot("g-compass-on-course", u, h, s);
+    h.heading = 88; h.depth = 123.4f; h.diveSeconds = 7384;
+    h.banner = "NO DPV SIGNAL"; h.bannerLevel = BannerAlarm; h.chargeValid = false;
+    shot("h-compass-alarm", u, h, s);
+    h.heading = 330;
+    shot("i-compass-turn-left", u, h, s);
+    h = m; h.headingValid = false; h.compass = CompassNotCalibrated;
+    shot("j-compass-not-calibrated", ui, h, s);
+  }
+  ui.handle(UiNext, s, m, 0);
   shot("2-attitude", ui, m, s);
   DpvModel no = m; no.attitudeValid = no.headingValid = false;
   shot("3-attitude-no-sensor", ui, no, s);
@@ -310,6 +336,7 @@ static void screenshots() {
   lost.banner = "NO DPV SIGNAL"; lost.bannerLevel = BannerAlarm;
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
+  second.handle(UiNext, s, m, 0);
   second.handle(UiNext, s, m, 0);
   shot("c-attitude-no-signal", second, lost, s);
 
