@@ -19,6 +19,7 @@ struct DpvSettings {
   uint8_t whPer100mDoubles = 0;    // 0 = not set
   bool doubles = false;
   bool freshWater = false;
+  bool imperial = false;           // Display only: everything is stored in metric
   uint8_t brightness = 4;          // 1-4 = 25-100%
   uint8_t screenTimeout = 0;       // Index into SCREEN_TIMEOUT_MINUTES
   bool flipScreen = false;

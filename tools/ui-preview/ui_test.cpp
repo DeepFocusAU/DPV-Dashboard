@@ -354,6 +354,20 @@ static void screenshots() {
   shot("a-settings-calibrating", ui, m, s);
   m.banner = "SIMULATED DATA"; m.handsetPercent = 100;
   shot("d-settings-banner", ui, m, s);
+  while (ui.item() != DpvUi::ItemUnits) ui.handle(UiNext, s, m, 0);
+  ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
+  CHECK(!s.imperial);
+  UiActions a = ui.handle(UiSelect, s, m, 0);
+  CHECK(s.imperial && a.saveSettings);
+  m.banner = nullptr;
+  shot("k-settings-imperial", ui, m, s);
+  ui = DpvUi();
+  shot("l-main-imperial", ui, m, s);
+  shot("m-main-imperial-extreme", ui, wide, s);
+  ui.handle(UiNext, s, m, 0);
+  shot("n-compass-imperial", ui, wide, s);
+  ui.handle(UiNext, s, m, 0);
+  shot("o-attitude-imperial", ui, m, s);
 }
 
 int main(int argc, char **argv) {

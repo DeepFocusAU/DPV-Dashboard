@@ -12,6 +12,7 @@ DpvSettings settingsLoad() {
   s.whPer100mDoubles = p.getUChar("doubles", s.whPer100mDoubles);
   s.doubles = p.getBool("mode", s.doubles);
   s.freshWater = p.getBool("fresh", s.freshWater);
+  s.imperial = p.getBool("imperial", s.imperial);
   s.brightness = constrain(p.getUChar("bright", s.brightness), 1, 4);
   s.screenTimeout = p.getUChar("timeout", s.screenTimeout) % SCREEN_TIMEOUT_COUNT;
   s.flipScreen = p.getBool("flip", s.flipScreen);
@@ -28,6 +29,7 @@ bool settingsSave(const DpvSettings &s) {
   ok = p.putUChar("doubles", s.whPer100mDoubles) > 0 && ok;
   ok = p.putBool("mode", s.doubles) > 0 && ok;
   ok = p.putBool("fresh", s.freshWater) > 0 && ok;
+  ok = p.putBool("imperial", s.imperial) > 0 && ok;
   ok = p.putUChar("bright", s.brightness) > 0 && ok;
   ok = p.putUChar("timeout", s.screenTimeout) > 0 && ok;
   ok = p.putBool("flip", s.flipScreen) > 0 && ok;

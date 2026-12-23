@@ -46,9 +46,10 @@ Settings > Simulator:
 Simulated data always shows an amber banner. The simulator is off after a restart, and stops by
 itself if the real depth sensor goes below 0.5 m.
 
-Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the dive
-mode. Until then they show `--`. Heading shows `--` until the compass is calibrated: choose Compass,
-then turn the handset slowly through every direction for 30 seconds, mounted as it will be used.
+Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
+dive mode. Until then they show `--`. Units switches between Metric and Stupid (feet and miles).
+Heading shows `--` until the compass is calibrated: choose Compass, then turn the handset slowly
+through every direction for 30 seconds, mounted as it will be used.
 
 ## Not finished
 

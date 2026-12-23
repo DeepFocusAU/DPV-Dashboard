@@ -29,7 +29,7 @@ class DpvUi {
 
     enum Item {
       ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemSingle, ItemDoubles,
-      ItemWater, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
+      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
     };
 
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
@@ -45,9 +45,9 @@ class DpvUi {
 
   private:
     void step(const DpvModel &model);
-    void renderMain(Canvas &c, const DpvModel &m) const;
-    void renderCompass(Canvas &c, const DpvModel &m) const;
-    void renderAttitude(Canvas &c, const DpvModel &m) const;
+    void renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void valueText(Item item, const DpvModel &m, const DpvSettings &s, char *out, size_t size) const;
 

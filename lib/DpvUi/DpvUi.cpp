@@ -7,7 +7,9 @@ static const uint32_t MENU_IDLE_MS = 60000;
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Use, single", "Use, doubles",
-    "Water", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
+    "Water", "Units", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
+
+static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
 static int wholeHeading(const DpvModel &m) { return (int)(m.heading + 0.5f) % 360; }
 
@@ -95,6 +97,7 @@ void DpvUi::step(const DpvModel &) {
     case ItemSingle: _draft.whPer100mSingle = nextUse(_draft.whPer100mSingle); break;
     case ItemDoubles: _draft.whPer100mDoubles = nextUse(_draft.whPer100mDoubles); break;
     case ItemWater: _draft.freshWater = !_draft.freshWater; break;
+    case ItemUnits: _draft.imperial = !_draft.imperial; break;
     case ItemBrightness: _draft.brightness = _draft.brightness % 4 + 1; break;
     case ItemTimeout: _draft.screenTimeout = (_draft.screenTimeout + 1) % SCREEN_TIMEOUT_COUNT; break;
     case ItemFlip: _draft.flipScreen = !_draft.flipScreen; break;
@@ -125,11 +128,13 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
     case ItemSingle:
     case ItemDoubles: {
       uint8_t v = item == ItemSingle ? s.whPer100mSingle : s.whPer100mDoubles;
+      if (v && s.imperial) { snprintf(out, size, "%ld Wh/mi", lroundf(v * METRES_PER_MILE / 100)); return; }
       if (v) { snprintf(out, size, "%u Wh/100m", v); return; }
       text = "Not set";
       break;
     }
     case ItemWater: text = s.freshWater ? "Fresh" : "Salt"; break;
+    case ItemUnits: text = s.imperial ? "Stupid" : "Metric"; break;
     case ItemCompass:
       switch (m.compass) {
         case CompassNoSensor: text = "No sensor"; break;
@@ -175,9 +180,9 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
            AlignCentre);
   }
   dpvBattery(c, m);
-  if (_page == PageMain) renderMain(c, m);
-  if (_page == PageCompass) renderCompass(c, m);
-  if (_page == PageAttitude) renderAttitude(c, m);
+  if (_page == PageMain) renderMain(c, m, s);
+  if (_page == PageCompass) renderCompass(c, m, s);
+  if (_page == PageAttitude) renderAttitude(c, m, s);
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
@@ -198,6 +203,22 @@ static void handsetBattery(Canvas &c, int y, int percent) {
 
 static void formatTime(uint32_t seconds, char *out, size_t size) {
   snprintf(out, size, "%u:%02u", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
+}
+
+static const char *depthLabel(const DpvSettings &s) { return s.imperial ? "DEPTH ft" : "DEPTH m"; }
+
+static void formatDepth(const DpvModel &m, const DpvSettings &s, char *out, size_t size) {
+  if (!m.depthValid) snprintf(out, size, "--");
+  else if (s.imperial) snprintf(out, size, "%ld", lroundf(m.depth * FEET_PER_METRE));
+  else snprintf(out, size, "%.1f", m.depth);
+}
+
+// Rounded down, with a second decimal below 1
+static void formatRange(const DpvModel &m, const DpvSettings &s, char *out, size_t size) {
+  float range = m.rangeMetres / (s.imperial ? METRES_PER_MILE : 1000);
+  if (!m.rangeValid) snprintf(out, size, "--");
+  else if (range < 1) snprintf(out, size, "%.2f", floorf(range * 100 + 0.01f) / 100);
+  else snprintf(out, size, "%.1f", floorf(range * 10 + 0.01f) / 10);
 }
 
 static void labelled(Canvas &c, int x, int y, const char *label, const char *value, Align align) {
@@ -251,7 +272,7 @@ static void attitudeDial(Canvas &c, float cx, float cy, float r, const DpvModel 
   }
 }
 
-void DpvUi::renderMain(Canvas &c, const DpvModel &m) const {
+void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
   struct Layout { int top, hero, tape, middle, dialRadius, bottom; };
   static const Layout FULL = {8, 26, 78, 109, 27, 177}, BELOW_BANNER = {29, 45, 93, 117, 23, 177};
@@ -259,14 +280,14 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m) const {
 
   // Depth and time
   handsetBattery(c, at.top - 3, m.handsetPercent);
-  c.text(10, at.top, "DEPTH m", fontSmall, INK_LABEL);
-  snprintf(text, sizeof(text), m.depthValid ? "%.1f" : "--", m.depth);
-  c.text(8, at.hero, text, fontHero, INK_WHITE);
+  c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
+  formatDepth(m, s, text, sizeof(text));
+  int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
   c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!m.depthValid) snprintf(text, sizeof(text), "--");
   // Use a smaller size when both would not fit side by side
-  if (m.diveSeconds >= 6000 || (m.depth >= 100 && m.diveSeconds >= 600)) c.text(310, at.hero + 12, text, fontLarge, INK_WHITE, AlignRight);
+  if (depthWidth + Canvas::textWidth(text, fontHero) > 296) c.text(310, at.hero + 12, text, fontLarge, INK_WHITE, AlignRight);
   else c.text(312, at.hero, text, fontHero, INK_WHITE, AlignRight);
 
   compassTape(c, at.tape, m);
@@ -277,10 +298,8 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m) const {
   formatHeading(m, text, sizeof(text));
   c.text(81, at.middle + 18, text, fontLarge, INK_WHITE);
 
-  c.text(310, at.middle, "RANGE", fontSmall, INK_LABEL, AlignRight);
-  if (!m.rangeValid) snprintf(text, sizeof(text), "--");
-  else if (m.rangeMetres >= 1000) snprintf(text, sizeof(text), "%.1f km", floorf(m.rangeMetres / 100) / 10);
-  else snprintf(text, sizeof(text), "%d m", (int)(m.rangeMetres / 10) * 10);
+  c.text(310, at.middle, s.imperial ? "RANGE mi" : "RANGE km", fontSmall, INK_LABEL, AlignRight);
+  formatRange(m, s, text, sizeof(text));
   c.text(310, at.middle + 18, text, fontLarge, INK_WHITE, AlignRight);
 
   snprintf(text, sizeof(text), m.chargeValid ? "%d Wh" : "--", (int)m.wattHoursLeft);
@@ -292,7 +311,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m) const {
 }
 
 // A dial that turns under a fixed red line, with the locked heading marked on it
-void DpvUi::renderCompass(Canvas &c, const DpvModel &m) const {
+void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   static const char *const CARDINALS[] = {"N", "E", "S", "W"};
   struct Layout { int top, value, cy, radius; };
   static const Layout FULL = {8, 24, 132, 106}, BELOW_BANNER = {30, 45, 139, 94};
@@ -301,8 +320,8 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m) const {
   char text[24];
 
   handsetBattery(c, at.top - 3, m.handsetPercent);
-  c.text(10, at.top, "DEPTH m", fontSmall, INK_LABEL);
-  snprintf(text, sizeof(text), m.depthValid ? "%.1f" : "--", m.depth);
+  c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
+  formatDepth(m, s, text, sizeof(text));
   c.text(10, at.value, text, fontLarge, INK_WHITE);
   c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
@@ -369,7 +388,7 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m) const {
   c.line(cx, cy - r - 1, cx, cy - r + 13, 3, INK_RED);
 }
 
-void DpvUi::renderAttitude(Canvas &c, const DpvModel &m) const {
+void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
   struct Layout { int radius, top, depth, time, heading, rollPitch; };
   static const Layout FULL = {88, 8, 25, 58, 107, 158}, BELOW_BANNER = {77, 30, 45, 75, 120, 165};
@@ -411,9 +430,9 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m) const {
   c.line(cx + 18, cy, cx + 46, cy, 4, INK_AMBER);
   c.ring(cx, cy, 3, 3, INK_AMBER);
 
-  snprintf(text, sizeof(text), m.depthValid ? "%.1f" : "--", m.depth);
+  formatDepth(m, s, text, sizeof(text));
   handsetBattery(c, at.top - 3, m.handsetPercent);
-  c.text(310, at.top, "DEPTH m", fontSmall, INK_LABEL, AlignRight);
+  c.text(310, at.top, depthLabel(s), fontSmall, INK_LABEL, AlignRight);
   c.text(310, at.depth, text, fontLarge, INK_WHITE, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!m.depthValid) snprintf(text, sizeof(text), "--");
