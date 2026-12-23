@@ -175,15 +175,19 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
   snprintf(out, size, "%s", text);
 }
 
+// Red, amber and green each cover a third of the scale
+static Ink chargeInk(float percent) {
+  return percent * 3 < 100 ? INK_RED : (percent * 3 < 200 ? INK_AMBER : INK_GREEN);
+}
+static Ink powerInk(float percent) { return chargeInk(100 - percent); }
+
 // The DPV's charge, along the bottom of every page
 static void dpvBattery(Canvas &c, const DpvModel &m) {
   const int y = 223, width = 242, height = 12;
   c.roundRect(10, y + 1, width, height, height / 2, INK_DIM);
-  Ink charge = m.chargePercent < CHARGE_ALARM_PERCENT ? INK_RED
-               : (m.chargePercent < CHARGE_WARNING_PERCENT ? INK_AMBER : INK_GREEN);
   if (m.chargeValid && m.chargePercent > 0) {
     int w = (int)(width * fminf(m.chargePercent, 100) / 100);
-    c.roundRect(10, y + 1, w < height ? height : w, height, height / 2, charge);
+    c.roundRect(10, y + 1, w < height ? height : w, height, height / 2, chargeInk(m.chargePercent));
   }
   char text[16];
   snprintf(text, sizeof(text), m.chargeValid ? "%d%%" : "--", (int)m.chargePercent);
@@ -210,14 +214,20 @@ static void handsetBattery(Canvas &c, int y, int percent) {
   if (percent < 0) return;  // Running from USB
   const int left = 138, width = 42;
   if (percent > 100) percent = 100;
-  bool low = percent < 20;
   c.roundRect(left, y, width, 16, 5, INK_DIM);
   c.roundRect(left + width + 1, y + 5, 2, 6, 1, INK_LABEL);
   int w = width * percent / 100;
-  c.roundRect(left, y, w < 4 ? 4 : w, 16, 5, low ? INK_AMBER : INK_SKY);
+  if (w < 4) w = 4;
   char text[16];
   snprintf(text, sizeof(text), "%d%%", percent);
-  c.text(left + width / 2, y + 3, text, fontSmall, low ? INK_AMBER : INK_WHITE, AlignCentre);
+  Ink ink = chargeInk(percent);
+  // Green and amber need black text, and the empty part white
+  c.clipColumns(left, left + w);
+  c.roundRect(left, y, width, 16, 5, ink);
+  c.text(left + width / 2, y + 3, text, fontSmall, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
+  c.clipColumns(left + w, left + width);
+  c.text(left + width / 2, y + 3, text, fontSmall, INK_WHITE, AlignCentre);
+  c.clipNone();
 }
 
 static void formatTime(uint32_t seconds, char *out, size_t size) {
@@ -317,8 +327,7 @@ static void motorBar(Canvas &c, int cx, int top, int bottom, const DpvModel &m) 
   if (m.motorValid && m.motorPercent >= 1) {
     int h = (int)(height * fminf(m.motorPercent, 100) / 100);
     if (h < 6) h = 6;
-    Ink ink = m.motorPercent > 100 ? INK_RED : (m.motorPercent > 90 ? INK_AMBER : INK_GREEN);
-    c.roundRect(cx - width / 2, y + height - h, width, h, 5, ink);
+    c.roundRect(cx - width / 2, y + height - h, width, h, 5, powerInk(m.motorPercent));
   }
   char text[16];
   if (m.motorValid) snprintf(text, sizeof(text), "%d%%", (int)lroundf(fminf(m.motorPercent, 999)));

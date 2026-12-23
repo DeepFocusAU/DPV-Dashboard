@@ -61,6 +61,9 @@ class Canvas {
     int bottom() const { return _bottom; }
 
     void clear();
+    // Limits drawing to columns from left up to right
+    void clipColumns(int left, int right) { _left = left; _right = right; }
+    void clipNone() { clipColumns(0, WIDTH); }
     void fillRect(int x, int y, int w, int h, Ink ink);
     void roundRect(int x, int y, int w, int h, float radius, Ink ink);
     void line(float x0, float y0, float x1, float y1, float width, Ink ink);
@@ -79,6 +82,8 @@ class Canvas {
     uint16_t *_pixels;
     int _top;
     int _bottom;
+    int _left = 0;
+    int _right = WIDTH;
 };
 
 #endif

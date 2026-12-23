@@ -9,7 +9,7 @@ static int minInt(int a, int b) { return a < b ? a : b; }
 void Canvas::clear() { memset(_pixels, 0, (_bottom - _top) * WIDTH * sizeof(uint16_t)); }
 
 void Canvas::blend(int x, int y, Ink ink, float coverage) {
-  if (x < 0 || y < _top || x >= WIDTH || y >= _bottom || coverage <= 0) return;
+  if (x < _left || y < _top || x >= _right || y >= _bottom || coverage <= 0) return;
   uint16_t &p = _pixels[(y - _top) * WIDTH + x];
   int a = (int)(coverage * 32 + 0.5f);
   if (a >= 32) {
@@ -24,7 +24,7 @@ void Canvas::blend(int x, int y, Ink ink, float coverage) {
 }
 
 void Canvas::fillRect(int x, int y, int w, int h, Ink ink) {
-  int x0 = maxInt(x, 0), x1 = minInt(x + w, WIDTH);
+  int x0 = maxInt(x, _left), x1 = minInt(x + w, _right);
   for (int r = maxInt(y, _top); r < minInt(y + h, _bottom); r++) {
     uint16_t *p = row(r);
     for (int i = x0; i < x1; i++) p[i] = ink;

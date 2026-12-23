@@ -370,6 +370,12 @@ static void screenshots() {
   second.handle(UiNext, s, m, 0);
   shot("c-attitude-no-signal", second, lost, s);
 
+  for (int i = 0; i < 3; i++) {
+    DpvModel third = m;
+    third.chargePercent = 90 - 30 * i; third.handsetPercent = 85 - 30 * i; third.motorPercent = 25 + 25 * i;
+    shot(("z-thirds-" + std::to_string(i)).c_str(), ui, third, s);
+  }
+
   app.setSimulator(SimulatorHandset);
   run(app, in, s, 130);
   shot("7-simulator", ui, app.model(), s);
