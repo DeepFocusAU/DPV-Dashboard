@@ -84,6 +84,7 @@ static void stepDepth(SensorData &data, uint32_t now) {
         break;
       }
       data.depth = sensor.depth();
+      data.pressure = sensor.pressure();
       data.waterTemperature = sensor.temperature();
       data.depthValid = true;
       state = StartPressure;

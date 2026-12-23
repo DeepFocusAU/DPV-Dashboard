@@ -16,6 +16,8 @@ enum BannerLevel : uint8_t { BannerWarning, BannerAlarm };
 struct DpvModel {
   bool depthValid = false;
   float depth = 0;
+  bool atSurface = false;  // Not in a dive. Pressure is shown in place of depth.
+  float pressure = 0;      // Millibar, valid with depth
   float waterTemperature = 0;  // From the depth sensor, so valid with it
   uint32_t diveSeconds = 0;
 
@@ -53,6 +55,7 @@ struct DpvInputs {
   uint32_t now = 0;
   bool depthValid = false;
   float depth = 0;
+  float pressure = 0;  // Millibar
   float waterTemperature = 0;
   bool linkFresh = false;
   DpvTelemetry telemetry = {};

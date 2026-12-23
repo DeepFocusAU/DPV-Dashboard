@@ -50,8 +50,10 @@ sensor answers: after that they are real, and losing the sensor shows as a fault
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 
-**For testing, the handset currently starts in Handset only mode.** Set `START_SIMULATOR` in
-`src/main.cpp` to `SimulatorOff` before diving with it.
+The simulator is off at startup. `START_SIMULATOR` in `src/main.cpp` can change that for testing.
+
+At the surface, pages show the depth sensor's pressure in millibar in place of depth. Depth appears
+when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
 
 Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
 dive mode. Until then they show `--`. Battery cells is the number of lithium cells in series. The

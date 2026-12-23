@@ -4,6 +4,7 @@ static const float DIVE_START_METRES = 0.5f;
 static const float DIVE_PAUSE_METRES = 0.3f;  // Lower than the start, so waves don't toggle it
 static const uint32_t NEW_DIVE_AFTER_MS = 10 * 60 * 1000;
 
+static const float SIM_SURFACE_MBAR = 1013;
 // Used by the simulator only, when the real values have not been set
 static const float SIM_MAX_WATTS = 800;
 static const float SIM_WH_PER_100M_SINGLE = 20;
@@ -57,10 +58,12 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
     _dive.step(elapsed);
     _model.depthValid = true;
     _model.depth = _dive.depth;
+    _model.pressure = SIM_SURFACE_MBAR + _dive.depth * 101;
     _model.waterTemperature = _dive.temperatureC;
   } else {
     _model.depthValid = in.depthValid;
     _model.depth = in.depth > 0 ? in.depth : 0;
+    _model.pressure = in.pressure;
     _model.waterTemperature = in.waterTemperature;
   }
   _model.attitudeValid = in.attitudeValid;
@@ -70,6 +73,7 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.pitch = in.pitch;
   if (_model.depthValid) _timer.update(_model.depth, in.now);
   _model.diveSeconds = _timer.seconds();
+  _model.atSurface = _model.depthValid && !_timer.submerged();
 
   const DpvTelemetry &t = in.telemetry;
   bool valid = !settings.compassOnly() && in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);

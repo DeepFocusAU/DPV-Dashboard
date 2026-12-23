@@ -11,6 +11,7 @@
 struct SensorData {
   bool depthValid = false;  // False if the sensor is missing or stopped answering
   float depth = 0;          // Metres
+  float pressure = 0;       // Millibar, including the air above
   float waterTemperature = 0;
 
   bool motionValid = false;
