@@ -24,9 +24,9 @@
 
 static const uint32_t FRAME_MS = 50;
 static const int BACKLIGHT_CHANNEL = 0;
-// FOR TESTING: starts with made up depth, time and temperature while the depth
-// sensor is missing. Set to SimulatorOff before diving with it.
-static const SimulatorMode START_SIMULATOR = SimulatorHandset;
+// Must be SimulatorOff for diving. SimulatorHandset makes up depth, time and
+// temperature while the depth sensor is missing, for testing.
+static const SimulatorMode START_SIMULATOR = SimulatorOff;
 
 // The two libraries take CS and DC in a different order
 #ifdef DPV_SCREEN_ST7789
@@ -71,6 +71,7 @@ static void setScreenOn(bool on) {
 static void save() {
   if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
   sensorsSetWater(settings.freshWater);
+  radio.setListening(!settings.compassOnly());
   applyScreenSettings();
 }
 
@@ -126,6 +127,7 @@ static void updateApp(uint32_t now) {
   SensorData sensors = sensorsRead();
   in.depthValid = sensors.depthValid;
   in.depth = sensors.depth;
+  in.pressure = sensors.pressure;
   in.waterTemperature = sensors.waterTemperature;
   in.attitudeValid = sensors.motionValid;
   in.movements = sensors.movements;
@@ -184,6 +186,7 @@ void setup() {
   buttonsBegin();
   sensorsBegin(settings.freshWater, compassLoad());
   radio.setPaired(settings.pairedSender);
+  radio.setListening(!settings.compassOnly());
   app.setSimulator(START_SIMULATOR);
   if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");

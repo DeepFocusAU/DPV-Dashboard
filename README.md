@@ -68,8 +68,10 @@ sensor answers: after that they are real, and losing the sensor shows as a fault
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 
-**For testing, the handset currently starts in Handset only mode.** Set `START_SIMULATOR` in
-`src/main.cpp` to `SimulatorOff` before diving with it.
+The simulator is off at startup. `START_SIMULATOR` in `src/main.cpp` can change that for testing.
+
+At the surface, pages show the depth sensor's pressure in millibar in place of depth. Depth appears
+when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
 
 Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
 dive mode. Until then they show `--`. Battery cells is the number of lithium cells in series. The
@@ -78,6 +80,10 @@ maximum power. All of these are saved for each DPV, and change when you pair a d
 switches between Metric and Stupid (feet and miles). Heading shows `--` until the compass is
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
 mounted as it will be used.
+
+Settings > Dive mode is Single, Doubles or Compass. Compass is for use without a DPV: the power page,
+charge, motor power, DPV alarms and DPV settings are hidden, the radio stops listening, and the main
+page shows temperature in place of motor power. Saved DPV settings are kept.
 
 ## Not finished
 

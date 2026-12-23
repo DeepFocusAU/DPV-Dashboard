@@ -44,7 +44,7 @@ class DpvUi {
     int lockedHeading() const { return _lockedHeading; }  // -1 when not locked
 
   private:
-    void step(const DpvModel &model);
+    void step(const DpvSettings &settings);
     void renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
