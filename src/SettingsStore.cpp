@@ -15,6 +15,7 @@ DpvSettings settingsLoad() {
   s.imperial = p.getBool("imperial", s.imperial);
   s.brightness = constrain(p.getUChar("bright", s.brightness), 1, 4);
   s.screenTimeout = p.getUChar("timeout", s.screenTimeout) % SCREEN_TIMEOUT_COUNT;
+  s.sleepAfter = p.getUChar("sleep", s.sleepAfter) % SLEEP_COUNT;
   s.flipScreen = p.getBool("flip", s.flipScreen);
   s.pairedSender = p.getUShort("sender", s.pairedSender);
   p.end();
@@ -32,6 +33,7 @@ bool settingsSave(const DpvSettings &s) {
   ok = p.putBool("imperial", s.imperial) > 0 && ok;
   ok = p.putUChar("bright", s.brightness) > 0 && ok;
   ok = p.putUChar("timeout", s.screenTimeout) > 0 && ok;
+  ok = p.putUChar("sleep", s.sleepAfter) > 0 && ok;
   ok = p.putBool("flip", s.flipScreen) > 0 && ok;
   ok = p.putUShort("sender", s.pairedSender) > 0 && ok;
   p.end();

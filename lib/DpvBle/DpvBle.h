@@ -28,6 +28,7 @@ class DpvBleSender {
 class DpvBleDisplay {
   public:
     bool begin();
+    void end();  // Before deep sleep
     void update(uint32_t now);  // Call often from loop()
     // Latest reading. False if there has been no new one for 5 seconds.
     bool read(DpvTelemetry &reading, uint32_t now);

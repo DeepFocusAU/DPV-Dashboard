@@ -7,7 +7,7 @@ static const uint32_t MENU_IDLE_MS = 60000;
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Use, single", "Use, doubles",
-    "Water", "Units", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
+    "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
@@ -100,6 +100,7 @@ void DpvUi::step(const DpvModel &) {
     case ItemUnits: _draft.imperial = !_draft.imperial; break;
     case ItemBrightness: _draft.brightness = _draft.brightness % 4 + 1; break;
     case ItemTimeout: _draft.screenTimeout = (_draft.screenTimeout + 1) % SCREEN_TIMEOUT_COUNT; break;
+    case ItemSleep: _draft.sleepAfter = (_draft.sleepAfter + 1) % SLEEP_COUNT; break;
     case ItemFlip: _draft.flipScreen = !_draft.flipScreen; break;
     default: break;
   }
@@ -149,6 +150,10 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       return;
     case ItemTimeout:
       if (s.screenTimeout) { snprintf(out, size, "%u min", SCREEN_TIMEOUT_MINUTES[s.screenTimeout]); return; }
+      text = "Never";
+      break;
+    case ItemSleep:
+      if (s.sleepAfter) { snprintf(out, size, "%u min", SLEEP_MINUTES[s.sleepAfter]); return; }
       text = "Never";
       break;
     case ItemFlip: text = s.flipScreen ? "Yes" : "No"; break;

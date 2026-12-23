@@ -27,6 +27,8 @@ static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static SensorData shared;
 static volatile float density = DENSITY_SALT;
 static volatile bool startCalibration = false;
+static volatile bool sleepWanted = false;
+static volatile bool asleep = false;
 static CompassCalibration calibration;
 static CompassCalibration finishedCalibration;
 static bool calibrationFinished = false;
@@ -94,6 +96,7 @@ static void stepDepth(SensorData &data, uint32_t now) {
 static void stepMotion(SensorData &data, uint32_t now) {
   static DpvAttitude attitude;
   static CompassCalibrator calibrator;
+  static MovementDetector movement;
   static bool found = false;
   static uint32_t nextAt = 0;
   static uint32_t lastAt = 0;
@@ -118,6 +121,7 @@ static void stepMotion(SensorData &data, uint32_t now) {
     return;
   }
 
+  if (movement.moved(accel, gyro)) data.movements++;
   mag = toHandset(mag);
   if (startCalibration) {
     startCalibration = false;
@@ -147,7 +151,7 @@ static void stepMotion(SensorData &data, uint32_t now) {
 static void sensorTask(void *) {
   SensorData data;
   TickType_t wake = xTaskGetTickCount();
-  for (;;) {
+  while (!sleepWanted) {
     uint32_t now = millis();
     stepMotion(data, now);
     stepDepth(data, now);
@@ -156,6 +160,9 @@ static void sensorTask(void *) {
     portEXIT_CRITICAL(&lock);
     vTaskDelayUntil(&wake, pdMS_TO_TICKS(STEP_MS));
   }
+  lsm9ds1Sleep();  // The depth sensor sleeps by itself between readings
+  asleep = true;
+  vTaskDelete(nullptr);
 }
 
 void sensorsSetWater(bool freshWater) { density = freshWater ? DENSITY_FRESH : DENSITY_SALT; }
@@ -183,4 +190,9 @@ SensorData sensorsRead() {
   SensorData copy = shared;
   portEXIT_CRITICAL(&lock);
   return copy;
+}
+
+void sensorsSleep() {
+  sleepWanted = true;
+  for (int i = 0; i < 50 && !asleep; i++) delay(10);
 }

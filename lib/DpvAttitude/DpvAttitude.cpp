@@ -107,3 +107,17 @@ float DpvAttitude::heading() const {
   float h = atan2f(east.x, north.x) * DEGREES;
   return h < 0 ? h + 360 : h;
 }
+
+static const float MOVED_G = 0.05f;             // Also a tilt of about 3 degrees
+static const float MOVED_RAD_PER_SECOND = 0.05f;
+static const float WORKING_G = 0.5f;            // A sensor that lost its setup reads 0
+
+bool MovementDetector::moved(Vec3 accel, Vec3 gyro) {
+  bool still = _started && length(accel) > WORKING_G && length(accel - _accel) < MOVED_G &&
+               length(gyro - _gyro) < MOVED_RAD_PER_SECOND;
+  if (still) return false;
+  _started = true;
+  _accel = accel;
+  _gyro = gyro;
+  return true;
+}

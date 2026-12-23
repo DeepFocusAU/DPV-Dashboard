@@ -49,6 +49,18 @@ class CompassCalibrator {
     Vec3 _min, _max;
 };
 
+// Notices when the handset is moved, turned or knocked. Compares with the reading
+// at the last movement, so the sensor's own steady errors don't matter.
+class MovementDetector {
+  public:
+    // accel in g, gyro in rad/s. True if it moved. The first reading counts too.
+    bool moved(Vec3 accel, Vec3 gyro);
+
+  private:
+    bool _started = false;
+    Vec3 _accel, _gyro;
+};
+
 class DpvAttitude {
   public:
     void reset() { *this = DpvAttitude(); }

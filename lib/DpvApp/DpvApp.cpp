@@ -22,6 +22,20 @@ void DiveTimer::update(float depth, uint32_t now) {
   _lastAt = now;
 }
 
+bool DpvAutoSleep::due(const DpvInputs &in, uint8_t minutes) {
+  if (in.depthValid) _depthSeen = true;
+  if (in.depthValid && in.depth > DIVE_PAUSE_METRES) {
+    _dived = true;
+    _divedAt = in.now;
+  }
+  if (_dived && in.now - _divedAt > NEW_DIVE_AFTER_MS) _dived = false;
+
+  bool cannotTell = !in.attitudeValid || (_depthSeen && !in.depthValid);
+  if (cannotTell || in.movements != _movements) _activeAt = in.now;
+  _movements = in.movements;
+  return minutes && !_dived && in.now - _activeAt >= minutes * 60000UL;
+}
+
 bool DpvApp::setSimulator(SimulatorMode mode) {
   if (mode != SimulatorOff && _reallyUnderWater) return false;
   if (mode == _mode) return true;

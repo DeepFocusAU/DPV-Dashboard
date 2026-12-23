@@ -54,6 +54,7 @@ struct DpvInputs {
   bool linkFresh = false;
   DpvTelemetry telemetry = {};
   bool attitudeValid = false;
+  uint32_t movements = 0;  // Changes whenever the handset moves
   float roll = 0;
   float pitch = 0;
   bool headingValid = false;
@@ -77,6 +78,24 @@ class DiveTimer {
     uint32_t _totalMs = 0;
     uint32_t _lastAt = 0;
     uint32_t _surfacedAt = 0;
+};
+
+// Decides when to go into deep sleep. Uses the real sensors only, so it works the
+// same with the simulator on.
+class DpvAutoSleep {
+  public:
+    void pressed(uint32_t now) { _activeAt = now; }
+    // True once the handset has been still for this long. Never while the motion
+    // sensor is missing, during a dive or for 10 minutes after it, or if the
+    // depth sensor was working and stopped, as that may be during a dive.
+    bool due(const DpvInputs &in, uint8_t minutes);
+
+  private:
+    uint32_t _activeAt = 0;
+    uint32_t _movements = 0;
+    bool _depthSeen = false;
+    bool _dived = false;
+    uint32_t _divedAt = 0;
 };
 
 class DpvApp {

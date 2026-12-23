@@ -58,6 +58,8 @@ bool DpvBleDisplay::begin() {
   return scan->start(0) && ok;
 }
 
+void DpvBleDisplay::end() { NimBLEDevice::deinit(); }
+
 bool DpvBleDisplay::read(DpvTelemetry &reading, uint32_t now) {
   portENTER_CRITICAL(&lock);
   reading = latest;

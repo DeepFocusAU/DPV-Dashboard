@@ -14,6 +14,7 @@ struct SensorData {
   float waterTemperature = 0;
 
   bool motionValid = false;
+  uint32_t movements = 0;   // Goes up each time the handset moves
   float roll = 0;
   float pitch = 0;
   float heading = 0;        // Only right if the compass is calibrated
@@ -29,5 +30,6 @@ void sensorsStartCompassCalibration();
 // previous calibration is then still in use.
 bool sensorsTakeCalibration(CompassCalibration &result);
 SensorData sensorsRead();
+void sensorsSleep();  // Stops reading and turns the motion sensor off, until a restart
 
 #endif

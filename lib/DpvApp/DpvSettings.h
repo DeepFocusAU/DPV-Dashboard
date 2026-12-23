@@ -22,11 +22,15 @@ struct DpvSettings {
   bool imperial = false;           // Display only: everything is stored in metric
   uint8_t brightness = 4;          // 1-4 = 25-100%
   uint8_t screenTimeout = 0;       // Index into SCREEN_TIMEOUT_MINUTES
+  uint8_t sleepAfter = 3;          // Index into SLEEP_MINUTES
   bool flipScreen = false;
   uint16_t pairedSender = 0;       // 0 = not paired
 };
 
 static const uint8_t SCREEN_TIMEOUT_MINUTES[] = {0, 1, 5, 10, 30, 60};
 static const uint8_t SCREEN_TIMEOUT_COUNT = 6;
+// Deep sleep after this long without movement or a button press. 0 = never.
+static const uint8_t SLEEP_MINUTES[] = {0, 1, 2, 5, 10, 30};
+static const uint8_t SLEEP_COUNT = 6;
 
 #endif

@@ -206,6 +206,59 @@ static void testApp() {
   CHECK(!strcmp(app.model().banner, "SIMULATED DPV DATA"));  // Until the sender stops
 }
 
+static void testMovement() {
+  MovementDetector d;
+  Vec3 up = {0, 0, 1}, bias = {0.3f, -0.2f, 0.1f};  // A gyro is never exactly 0 at rest
+  CHECK(d.moved(up, bias));
+  for (int i = 0; i < 1000; i++) {
+    float noise = 0.01f * ((i * 7) % 5 - 2) / 2;
+    CHECK(!d.moved(up + Vec3{noise, -noise, noise}, bias + Vec3{noise, noise, -noise}));
+  }
+  Vec3 tilted = {0.087f, 0, 0.996f};  // 5 degrees
+  CHECK(d.moved(tilted, bias) && !d.moved(tilted, bias));
+  CHECK(d.moved(tilted, bias + Vec3{0, 0, 0.1f}));  // Turning while level, 6 degrees a second
+  CHECK(d.moved(Vec3(), Vec3()) && d.moved(Vec3(), Vec3()));  // Not working is not "still"
+}
+
+// Seconds until it wants to sleep, or -1 if it doesn't within an hour
+static int sleepsAfter(DpvAutoSleep &a, DpvInputs &in, uint8_t minutes) {
+  for (int i = 0; i <= 3600; i++, in.now += 1000) if (a.due(in, minutes)) return i;
+  return -1;
+}
+
+static void testAutoSleep() {
+  CHECK(SLEEP_MINUTES[DpvSettings().sleepAfter] == 5);
+  DpvInputs still;
+  still.attitudeValid = true;
+  { DpvAutoSleep a; DpvInputs in = still; CHECK(sleepsAfter(a, in, 5) == 300); }  // No depth sensor fitted
+  { DpvAutoSleep a; DpvInputs in = still; CHECK(sleepsAfter(a, in, 0) == -1); }
+  { DpvAutoSleep a; DpvInputs in; CHECK(sleepsAfter(a, in, 5) == -1); }           // No motion sensor
+  {
+    DpvAutoSleep a; DpvInputs in = still;
+    for (int i = 0; i < 1000; i++, in.now += 1000) { in.movements++; CHECK(!a.due(in, 1)); }
+    in.now += 30000; CHECK(!a.due(in, 1));
+    a.pressed(in.now);
+    CHECK(sleepsAfter(a, in, 1) == 60);
+  }
+  {
+    DpvAutoSleep a; DpvInputs in = still;
+    in.depthValid = true; in.depth = 5;
+    CHECK(sleepsAfter(a, in, 1) == -1);   // Still, but diving
+    in.depthValid = false;
+    CHECK(sleepsAfter(a, in, 1) == -1);   // The depth sensor failed during the dive
+    in.depthValid = true;
+    a.due(in, 1);
+    in.depth = 0;
+    CHECK(sleepsAfter(a, in, 1) == 601);  // 10 minutes after surfacing
+  }
+  {
+    DpvAutoSleep a; DpvInputs in = still;
+    in.now = 0xFFFFFFFF - 20000;          // The clock wraps every 49 days
+    a.pressed(in.now);
+    CHECK(sleepsAfter(a, in, 1) == 60);
+  }
+}
+
 static void testUi() {
   DpvUi ui;
   DpvSettings s;
@@ -265,6 +318,7 @@ static void testUi() {
     ui.handle(UiSelect, s, m, now);
     CHECK(s.capacityWh <= 3000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
+    CHECK(s.sleepAfter < SLEEP_COUNT);
   }
   ui.handle(UiSelect, s, m, now); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain);
 
@@ -371,6 +425,9 @@ static void screenshots() {
   UiActions a = ui.handle(UiSelect, s, m, 0);
   CHECK(s.imperial && a.saveSettings);
   m.banner = nullptr;
+  while (ui.item() != DpvUi::ItemSleep) ui.handle(UiNext, s, m, 0);
+  shot("x-settings-sleep", ui, m, s);
+  while (ui.item() != DpvUi::ItemUnits) ui.handle(UiNext, s, m, 0);
   shot("k-settings-imperial", ui, m, s);
   ui = DpvUi();
   shot("l-main-imperial", ui, m, s);
@@ -394,6 +451,8 @@ int main(int argc, char **argv) {
   testAttitude();
   testCalibration();
   testApp();
+  testMovement();
+  testAutoSleep();
   testUi();
   screenshots();
   printf(failures ? "%d FAILED\n" : "All checks passed\n", failures);

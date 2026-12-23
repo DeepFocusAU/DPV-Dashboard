@@ -29,7 +29,7 @@ class DpvUi {
 
     enum Item {
       ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemSingle, ItemDoubles,
-      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
+      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemBack, ItemCount
     };
 
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);

@@ -20,6 +20,7 @@
 #include "Pins.h"
 #include "Sensors.h"
 #include "SettingsStore.h"
+#include "Sleep.h"
 
 static const uint32_t FRAME_MS = 50;
 static const int BACKLIGHT_CHANNEL = 0;
@@ -40,6 +41,7 @@ static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 static DpvSettings settings;
 static DpvApp app;
 static DpvUi ui;
+static DpvAutoSleep autoSleep;
 static DpvBleDisplay radio;
 
 static bool screenOn = true;
@@ -74,6 +76,7 @@ static void save() {
 
 static void press(UiEvent event, uint32_t now) {
   lastPressAt = now;
+  autoSleep.pressed(now);
   if (!screenOn) {  // The first press only wakes the screen
     setScreenOn(true);
     return;
@@ -106,6 +109,20 @@ static int handsetPercent() {
   return min(100, (int)(101 - 101 / powf(1 + powf(x, 4.5f), 3)));
 }
 
+// Does not return: waking up is a restart
+static void goToSleep() {
+  Serial.println("Going to sleep. Press NEXT and SELECT together to wake.");
+  Serial.flush();
+  radio.end();
+  sensorsSleep();
+  tft.fillScreen(0);
+  // The same commands on both screens
+  tft.sendCommand(0x28);  // Display off
+  tft.sendCommand(0x10);  // Sleep
+  ledcDetachPin(TFT_LED);
+  sleepUntilBothButtons();
+}
+
 static void updateApp(uint32_t now) {
   DpvInputs in;
   in.now = now;
@@ -114,11 +131,13 @@ static void updateApp(uint32_t now) {
   in.depth = sensors.depth;
   in.waterTemperature = sensors.waterTemperature;
   in.attitudeValid = sensors.motionValid;
+  in.movements = sensors.movements;
   in.roll = sensors.roll;
   in.pitch = sensors.pitch;
   in.headingValid = sensors.motionValid && sensors.compassCalibrated;
   in.heading = sensors.heading;
   in.linkFresh = radio.read(in.telemetry, now);
+  if (autoSleep.due(in, SLEEP_MINUTES[settings.sleepAfter])) goToSleep();
   app.update(in, settings);
   app.model().pairing = radio.pairing();
   app.model().handsetPercent = handsetPercent();
@@ -153,6 +172,7 @@ void setup() {
   Serial.begin(115200);
   setCpuFrequencyMhz(160);
 
+  sleepReleasePins();
   settings = settingsLoad();
   ledcSetup(BACKLIGHT_CHANNEL, 5000, 8);
   ledcAttachPin(TFT_LED, BACKLIGHT_CHANNEL);
