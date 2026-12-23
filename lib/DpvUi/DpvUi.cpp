@@ -7,7 +7,8 @@ static const uint32_t MENU_IDLE_MS = 60000;
 static const uint32_t MENU_IDLE_DIVING_MS = 15000;  // Settings hide depth and time
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
-    "Dive mode", "DPV", "Handset", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
+    "DPV", "Handset",
+    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
     "Water", "Units", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;

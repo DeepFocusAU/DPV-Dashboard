@@ -40,6 +40,36 @@ static void shot(const char *name, const DpvUi &ui, const DpvModel &m, const Dpv
   fclose(f);
 }
 
+// Presses the buttons needed to select an item, in whichever menu it is. Returns how many.
+static int select(DpvUi &u, DpvUi::Item item, DpvSettings &s, const DpvModel &m, uint32_t now = 0) {
+  int presses = 0;
+  auto find = [&](DpvUi::Item wanted) {
+    DpvUi::Item from = u.item();
+    while (u.item() != wanted) {
+      u.handle(UiNext, s, m, now);
+      presses++;
+      if (u.item() == from) return false;
+    }
+    return true;
+  };
+  auto select = [&] { u.handle(UiSelect, s, m, now); presses++; };
+  if (find(item)) return presses;
+  if (!find(DpvUi::ItemHandsetMenu)) {  // Not in the first menu
+    find(DpvUi::ItemBack);
+    select();
+    if (find(item)) return presses;
+  }
+  for (DpvUi::Item menu : {DpvUi::ItemDpvMenu, DpvUi::ItemHandsetMenu}) {
+    if (!find(menu)) continue;
+    select();
+    if (find(item)) return presses;
+    find(DpvUi::ItemBack);
+    select();
+  }
+  CHECK(!"item found");
+  return presses;
+}
+
 // What the sensor would read in a given attitude, worked out from the rotation
 // matrix independently of the code under test. Field dips 60 degrees, as in
 // southern Australia (negative dip, pointing up).
@@ -346,36 +376,6 @@ static void testApp() {
   CHECK(app.model().diveSeconds == 0);
   CHECK(!app.setSimulator(SimulatorHandset) && !app.model().simulatorAllowed);
   CHECK(!strcmp(app.model().banner, "SIMULATED DPV DATA"));  // On a real dive, until the sender stops
-}
-
-// Presses the buttons needed to select an item, in whichever menu it is. Returns how many.
-static int select(DpvUi &u, DpvUi::Item item, DpvSettings &s, const DpvModel &m, uint32_t now = 0) {
-  int presses = 0;
-  auto find = [&](DpvUi::Item wanted) {
-    DpvUi::Item from = u.item();
-    while (u.item() != wanted) {
-      u.handle(UiNext, s, m, now);
-      presses++;
-      if (u.item() == from) return false;
-    }
-    return true;
-  };
-  auto select = [&] { u.handle(UiSelect, s, m, now); presses++; };
-  if (find(item)) return presses;
-  if (!find(DpvUi::ItemHandsetMenu)) {  // Not in the first menu
-    find(DpvUi::ItemBack);
-    select();
-    if (find(item)) return presses;
-  }
-  for (DpvUi::Item menu : {DpvUi::ItemDpvMenu, DpvUi::ItemHandsetMenu}) {
-    if (!find(menu)) continue;
-    select();
-    if (find(item)) return presses;
-    find(DpvUi::ItemBack);
-    select();
-  }
-  CHECK(!"item found");
-  return presses;
 }
 
 static void testUi() {
