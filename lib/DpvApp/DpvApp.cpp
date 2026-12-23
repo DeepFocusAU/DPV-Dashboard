@@ -99,13 +99,14 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
 void DpvApp::chooseBanner(const DpvInputs &in, bool dpvSimulated) {
   _model.bannerLevel = BannerWarning;
   if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIMULATOR: WAITING FOR SENDER";
-  else if (simulatesDepth()) _model.banner = "SIMULATED DATA";
-  else if (dpvSimulated) _model.banner = "SIMULATED DPV DATA";
+  // Other made up data is not marked, except on a real dive
+  else if (dpvSimulated && _reallyUnderWater) _model.banner = "SIMULATED DPV DATA";
   else {
     _model.bannerLevel = BannerAlarm;
-    if (!in.depthValid && !in.linkFresh) _model.banner = "NO DEPTH SENSOR, NO DPV SIGNAL";
-    else if (!in.depthValid) _model.banner = "NO DEPTH SENSOR";
-    else if (!in.linkFresh) _model.banner = "NO DPV SIGNAL";
+    bool signal = in.linkFresh || dpvSimulated;
+    if (!_model.depthValid && !signal) _model.banner = "NO DEPTH SENSOR, NO DPV SIGNAL";
+    else if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
+    else if (!signal) _model.banner = "NO DPV SIGNAL";
     else if (!_model.dpvValid) _model.banner = "DPV SENDER HAS NO SENSOR";
     else if (_model.chargeValid && _model.chargePercent < CHARGE_ALARM_PERCENT) _model.banner = "DPV BATTERY LOW";
     else _model.banner = nullptr;
