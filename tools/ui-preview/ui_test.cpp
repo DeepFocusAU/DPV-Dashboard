@@ -171,6 +171,11 @@ static void testApp() {
   app.update(in, s);
   CHECK(app.model().rangeMetres == 1000);
 
+  CHECK(!app.model().motorValid);
+  s.maxWatts = 1000;
+  app.update(in, s);
+  CHECK(app.model().motorValid && fabsf(app.model().motorPercent - 52.29f) < 0.1f);
+
   in.telemetry.deciWattHours = 4600;
   app.update(in, s);
   CHECK(app.model().banner && app.model().bannerLevel == BannerAlarm);  // 8% left
@@ -267,6 +272,7 @@ static void testUi() {
       ui.render(canvas, m, s);
     }
     ui.handle(UiSelect, s, m, now);
+    CHECK(s.cells <= 24 && s.maxWatts <= 3000);
     CHECK(s.capacityWh <= 3000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
   }
@@ -283,6 +289,14 @@ static void testUi() {
     u.handle(UiNext, p, m, now);
     u.handle(UiSelect, p, m, now);
     CHECK(p.doubles && p.pairedSender == 0xA41C);
+
+    // Another DPV's settings arrive while the old one's are being edited
+    while (u.item() != DpvUi::ItemCapacity) u.handle(UiNext, p, m, now);
+    u.handle(UiSelect, p, m, now);
+    u.handle(UiNext, p, m, now);
+    p.pairedSender = 0xB007; p.capacityWh = 700; p.cells = 14; p.maxWatts = 1200;
+    u.handle(UiSelect, p, m, now);
+    CHECK(p.capacityWh == 700 && p.cells == 14 && p.maxWatts == 1200 && p.pairedSender == 0xB007);
   }
 
   ui.handle(UiSelect, s, m, 1000);
@@ -304,6 +318,7 @@ static void screenshots() {
   m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
   m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
   m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
+  m.motorValid = true; m.motorPercent = 60;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
   shot("1-main", ui, m, s);
   ui.handle(UiNext, s, m, 0);
@@ -339,7 +354,7 @@ static void screenshots() {
 
   DpvModel wide = m;
   wide.depth = 123.4f; wide.diveSeconds = 7384; wide.chargePercent = 100; wide.wattHoursLeft = 3000;
-  wide.rangeMetres = 60000; wide.volts = 50.4f; wide.amps = 105.6f; wide.roll = -48; wide.pitch = -22;
+  wide.rangeMetres = 60000; wide.volts = 50.4f; wide.amps = 105.6f; wide.roll = -48; wide.pitch = -22; wide.motorPercent = 112;
   shot("4-attitude-extreme", ui, wide, s);
   ui = DpvUi();
   shot("5-main-extreme", ui, wide, s);
@@ -347,7 +362,7 @@ static void screenshots() {
   low.depth = 102.8f; low.diveSeconds = 5999;
   low.banner = "DPV BATTERY LOW"; low.bannerLevel = BannerAlarm;
   shot("6-main-low-battery", ui, low, s);
-  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = false; lost.handsetPercent = 15;
+  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
   lost.banner = "NO DPV SIGNAL"; lost.bannerLevel = BannerAlarm;
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
@@ -361,6 +376,13 @@ static void screenshots() {
   s.capacityWh = 950; s.whPer100mSingle = 18; s.pairedSender = 0xA41C;
   ui.handle(UiSelect, s, m, 0);
   shot("8-settings", ui, m, s);
+  {
+    DpvUi u = ui;
+    DpvSettings d = s;
+    d.cells = 13; d.maxWatts = 1000;
+    while (u.item() != DpvUi::ItemMaxWatts) u.handle(UiNext, d, m, 0);
+    shot("y-settings-dpv", u, m, d);
+  }
   ui.handle(UiNext, s, m, 0); ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
   shot("9-settings-editing", ui, m, s);
   ui.handle(UiSelect, s, m, 0);

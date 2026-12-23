@@ -5,6 +5,7 @@ static const float DIVE_PAUSE_METRES = 0.3f;  // Lower than the start, so waves 
 static const uint32_t NEW_DIVE_AFTER_MS = 10 * 60 * 1000;
 
 // Used by the simulator only, when the real values have not been set
+static const float SIM_MAX_WATTS = 800;
 static const float SIM_WH_PER_100M_SINGLE = 20;
 static const float SIM_WH_PER_100M_DOUBLES = 30;
 
@@ -82,7 +83,9 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
 
   float capacity = settings.capacityWh;
   float per100m = settings.doubles ? settings.whPer100mDoubles : settings.whPer100mSingle;
+  float maxWatts = settings.maxWatts;
   if (simulated) {
+    if (maxWatts <= 0) maxWatts = SIM_MAX_WATTS;
     if (capacity <= 0) capacity = DpvBatterySim::CAPACITY_WH;
     if (per100m <= 0) per100m = settings.doubles ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
   }
@@ -92,6 +95,10 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.chargePercent = capacity > 0 ? 100 * _model.wattHoursLeft / capacity : 0;
   _model.rangeValid = _model.chargeValid && per100m > 0;
   _model.rangeMetres = per100m > 0 ? 100 * _model.wattHoursLeft / per100m : 0;
+
+  float watts = _model.volts * _model.amps;
+  _model.motorValid = valid && maxWatts > 0;
+  _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
   chooseBanner(in, simulated);
 }

@@ -51,9 +51,12 @@ real depth sensor goes below 0.5 m.
 `src/main.cpp` to `SimulatorOff` before diving with it.
 
 Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
-dive mode. Until then they show `--`. Units switches between Metric and Stupid (feet and miles).
-Heading shows `--` until the compass is calibrated: choose Compass, then turn the handset slowly
-through every direction for 30 seconds, mounted as it will be used.
+dive mode. Until then they show `--`. Battery cells is the number of lithium cells in series. The
+volts on the power page turn red outside 3.0 to 4.25 V a cell. The motor bar needs the motor's
+maximum power. All of these are saved for each DPV, and change when you pair a different one. Units
+switches between Metric and Stupid (feet and miles). Heading shows `--` until the compass is
+calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
+mounted as it will be used.
 
 ## Not finished
 

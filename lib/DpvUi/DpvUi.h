@@ -28,7 +28,7 @@ class DpvUi {
     enum Page { PageMain, PageCompass, PageAttitude, PagePower, PageSettings, PageCount };
 
     enum Item {
-      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemSingle, ItemDoubles,
+      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemCells, ItemMaxWatts, ItemSingle, ItemDoubles,
       ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
     };
 

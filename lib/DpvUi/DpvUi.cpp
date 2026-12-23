@@ -6,7 +6,7 @@
 static const uint32_t MENU_IDLE_MS = 60000;
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
-    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Use, single", "Use, doubles",
+    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
     "Water", "Units", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
@@ -43,7 +43,10 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       actions.setSimulator = true;
       actions.simulator = _draftSimulator;
     } else {
-      _draft.pairedSender = settings.pairedSender;  // Pairing may have finished during the edit
+      if (_draft.pairedSender != settings.pairedSender) {  // Pairing finished during the edit
+        static_cast<DpvProfile &>(_draft) = settings;      // Don't give one DPV's settings to another
+        _draft.pairedSender = settings.pairedSender;
+      }
       settings = _draft;
       actions.saveSettings = true;
     }
@@ -94,6 +97,10 @@ void DpvUi::step(const DpvModel &) {
     case ItemCapacity:
       _draft.capacityWh = _draft.capacityWh == 0 ? 200 : (_draft.capacityWh >= 3000 ? 0 : _draft.capacityWh + 25);
       break;
+    case ItemCells: _draft.cells = _draft.cells == 0 ? 6 : (_draft.cells >= 24 ? 0 : _draft.cells + 1); break;
+    case ItemMaxWatts:
+      _draft.maxWatts = _draft.maxWatts == 0 ? 200 : (_draft.maxWatts >= 3000 ? 0 : _draft.maxWatts + 50);
+      break;
     case ItemSingle: _draft.whPer100mSingle = nextUse(_draft.whPer100mSingle); break;
     case ItemDoubles: _draft.whPer100mDoubles = nextUse(_draft.whPer100mDoubles); break;
     case ItemWater: _draft.freshWater = !_draft.freshWater; break;
@@ -123,6 +130,17 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
     case ItemResetCharge: text = _confirming && item == _item ? "Press again" : ""; break;
     case ItemCapacity:
       if (s.capacityWh) { snprintf(out, size, "%u Wh", s.capacityWh); return; }
+      text = "Not set";
+      break;
+    case ItemCells:
+      if (s.cells) {
+        snprintf(out, size, "%uS  %.0f-%.0f V", s.cells, s.cells * CELL_EMPTY_VOLTS, s.cells * CELL_FULL_VOLTS);
+        return;
+      }
+      text = "Not set";
+      break;
+    case ItemMaxWatts:
+      if (s.maxWatts) { snprintf(out, size, "%u W", s.maxWatts); return; }
       text = "Not set";
       break;
     case ItemSingle:
@@ -291,10 +309,27 @@ static void attitudeDial(Canvas &c, float cx, float cy, float r, const DpvModel 
   }
 }
 
+// Power being used now, out of the motor's maximum
+static void motorBar(Canvas &c, int cx, int top, int bottom, const DpvModel &m) {
+  const int width = 22, y = top + 15, height = bottom - 19 - y;
+  c.text(cx, top, "MOTOR", fontSmall, INK_LABEL, AlignCentre);
+  c.roundRect(cx - width / 2, y, width, height, 5, INK_DIM);
+  if (m.motorValid && m.motorPercent >= 1) {
+    int h = (int)(height * fminf(m.motorPercent, 100) / 100);
+    if (h < 6) h = 6;
+    Ink ink = m.motorPercent > 100 ? INK_RED : (m.motorPercent > 90 ? INK_AMBER : INK_GREEN);
+    c.roundRect(cx - width / 2, y + height - h, width, h, 5, ink);
+  }
+  char text[16];
+  if (m.motorValid) snprintf(text, sizeof(text), "%d%%", (int)lroundf(fminf(m.motorPercent, 999)));
+  else snprintf(text, sizeof(text), "--");
+  c.text(cx, bottom - 14, text, fontBody, INK_WHITE, AlignCentre);
+}
+
 void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
-  struct Layout { int top, hero, tape, middle, dialRadius; };
-  static const Layout FULL = {8, 26, 81, 116, 43}, BELOW_BANNER = {29, 45, 95, 126, 38};
+  struct Layout { int top, hero, tape, middle, radius; };
+  static const Layout FULL = {8, 26, 81, 160, 46}, BELOW_BANNER = {29, 45, 95, 167, 40};
   const Layout &at = m.banner ? BELOW_BANNER : FULL;
 
   // Depth and time
@@ -311,31 +346,35 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
 
   compassTape(c, at.tape, m, _lockedHeading);
 
-  attitudeDial(c, 14 + at.dialRadius, 212 - at.dialRadius, at.dialRadius, m);
+  // Motor, attitude and heading, side by side
+  motorBar(c, 35, at.middle - at.radius - 6, at.middle + at.radius + 6, m);
+  attitudeDial(c, 128, at.middle, at.radius, m);
 
-  // Heading, with an arrow on the side to turn to when one is locked
-  const int cx = 214, value = at.middle + 18;
-  c.text(cx, at.middle, "HEADING", fontSmall, INK_LABEL, AlignCentre);
+  const int cx = 250, value = at.middle - 22;
+  if (_lockedHeading < 0) {
+    c.text(cx, value - 19, "HEADING", fontSmall, INK_LABEL, AlignCentre);
+  } else {
+    snprintf(text, sizeof(text), "LOCK %03d\x7f", _lockedHeading);
+    c.text(cx, value - 19, text, fontSmall, INK_YELLOW, AlignCentre);
+  }
   if (!m.headingValid) {
     c.text(cx, value, "--", fontHero, INK_WHITE, AlignCentre);
-  } else {
-    snprintf(text, sizeof(text), "%03d", wholeHeading(m));
-    int width = c.text(cx, value, text, fontHero, INK_WHITE, AlignCentre);
-    c.ring(cx + width / 2 + 3, value + 4, 3, 2, INK_WHITE);
-  }
-  if (_lockedHeading < 0) return;
-  int turn = turnToLock(_lockedHeading, m);
-  if (m.headingValid && onCourse(turn)) {
-    c.text(cx, value + 54, "ON COURSE", fontBody, INK_GREEN, AlignCentre);
     return;
   }
-  snprintf(text, sizeof(text), "LOCK %03d\x7f", _lockedHeading);
-  c.text(cx, value + 54, text, fontBody, INK_YELLOW, AlignCentre);
-  if (!m.headingValid) return;
-  const int side = turn > 0 ? 293 : 131;
-  turnArrow(c, side - 10, value + 22, 20, turn > 0);
-  snprintf(text, sizeof(text), "%d\x7f", turn < 0 ? -turn : turn);
-  c.text(side, value + 54, text, fontBody, INK_YELLOW, AlignCentre);
+  snprintf(text, sizeof(text), "%03d", wholeHeading(m));
+  int width = c.text(cx, value, text, fontHero, INK_WHITE, AlignCentre);
+  c.ring(cx + width / 2 + 3, value + 4, 3, 2, INK_WHITE);
+  if (_lockedHeading < 0) return;
+
+  // The arrow is on the side to turn to
+  int turn = turnToLock(_lockedHeading, m);
+  if (onCourse(turn)) {
+    c.text(cx, value + 53, "ON COURSE", fontBody, INK_GREEN, AlignCentre);
+  } else {
+    snprintf(text, sizeof(text), "%d\x7f", turn < 0 ? -turn : turn);
+    c.text(cx, value + 53, text, fontBody, INK_YELLOW, AlignCentre);
+    turnArrow(c, turn < 0 ? cx - 46 : cx + 32, value + 60, 14, turn > 0);
+  }
 }
 
 // Everything about the DPV's battery and motor
@@ -344,9 +383,9 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   static const Layout FULL = {8, 26, 92, 155}, BELOW_BANNER = {30, 47, 104, 161};
   const Layout &at = m.banner ? BELOW_BANNER : FULL;
   char text[24];
-  auto large = [&](int x, int y, const char *label, Align align) {
+  auto large = [&](int x, int y, const char *label, Align align, Ink ink = INK_WHITE) {
     c.text(x, y, label, fontSmall, INK_LABEL, align);
-    c.text(x, y + 17, text, fontLarge, INK_WHITE, align);
+    c.text(x, y + 17, text, fontLarge, ink, align);
   };
 
   handsetBattery(c, at.top - 3, m.handsetPercent);
@@ -357,7 +396,9 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   c.text(310, at.hero + 10, s.doubles ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
 
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.volts);
-  large(10, at.middle, "VOLTS", AlignLeft);
+  bool outside = m.dpvValid && s.cells &&
+                 (m.volts < s.cells * CELL_EMPTY_VOLTS || m.volts > s.cells * (CELL_FULL_VOLTS + 0.05f));
+  large(10, at.middle, "VOLTS", AlignLeft, outside ? INK_RED : INK_WHITE);
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.amps);
   large(160, at.middle, "AMPS", AlignCentre);
   snprintf(text, sizeof(text), m.dpvValid ? "%.0f" : "--", m.volts * m.amps);
