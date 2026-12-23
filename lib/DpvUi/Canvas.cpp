@@ -1,3 +1,6 @@
+// The page is drawn again for each strip, so the shapes below work out which
+// pixels a row needs before looking at any. Speed matters more than size here.
+#pragma GCC optimize("O2")
 #include "Canvas.h"
 #include <math.h>
 #include <string.h>
@@ -39,6 +42,9 @@ void Canvas::roundRect(int x, int y, int w, int h, float radius, Ink ink) {
   fillRect(x, y + corner, corner, h - 2 * corner, ink);
   fillRect(x + w - corner, y + corner, corner, h - 2 * corner, ink);
   for (int j = 0; j < corner; j++) {
+    bool upper = y + j >= _top && y + j < _bottom;
+    bool lower = y + h - 1 - j >= _top && y + h - 1 - j < _bottom;
+    if (!upper && !lower) continue;
     for (int i = 0; i < corner; i++) {
       float dx = radius - (i + 0.5f), dy = radius - (j + 0.5f);
       float c = clamp01(radius - sqrtf(dx * dx + dy * dy) + 0.5f);
@@ -58,8 +64,15 @@ void Canvas::line(float x0, float y0, float x1, float y1, float width, Ink ink) 
   int right = minInt((int)ceilf(fmaxf(x0, x1) + half + 1), WIDTH - 1);
   int top = maxInt((int)floorf(fminf(y0, y1) - half - 1), _top);
   int bottom = minInt((int)ceilf(fmaxf(y0, y1) + half + 1), _bottom - 1);
+  const float reach = (half + 1.5f) * sqrtf(lengthSq);  // A pixel more than needed
   for (int y = top; y <= bottom; y++) {
-    for (int x = left; x <= right; x++) {
+    int from = left, to = right;
+    if (fabsf(dy) > 0.01f) {  // Where the line crosses this row
+      float middle = (y + 0.5f - y0) * dx / dy + x0, side = reach / fabsf(dy);
+      from = (int)fmaxf(from, floorf(middle - side));
+      to = (int)fminf(to, ceilf(middle + side));
+    }
+    for (int x = from; x <= to; x++) {
       float px = x + 0.5f - x0, py = y + 0.5f - y0;
       float t = lengthSq > 0 ? clamp01((px * dx + py * dy) / lengthSq) : 0;
       float ex = px - t * dx, ey = py - t * dy;
@@ -72,8 +85,13 @@ void Canvas::line(float x0, float y0, float x1, float y1, float width, Ink ink) 
 void Canvas::ring(float cx, float cy, float radius, float width, Ink ink) {
   float outer = radius + width / 2 + 0.5f, inner = radius - width / 2 - 0.5f;
   for (int y = maxInt((int)(cy - outer), _top); y <= minInt((int)(cy + outer), _bottom - 1); y++) {
+    float dy = y + 0.5f - cy;
+    // The empty middle of this row, a pixel less than it could be
+    float gap = inner > 0 && dy * dy < inner * inner ? sqrtf(inner * inner - dy * dy) - 1 : 0;
+    int gapFrom = (int)ceilf(cx - gap), gapTo = (int)floorf(cx + gap) - 1;
     for (int x = (int)(cx - outer); x <= (int)(cx + outer); x++) {
-      float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+      if (gap > 1 && x == gapFrom && gapTo > x) x = gapTo;
+      float dx = x + 0.5f - cx;
       float dSq = dx * dx + dy * dy;
       if (dSq > outer * outer || (inner > 0 && dSq < inner * inner)) continue;
       blend(x, y, ink, clamp01(width / 2 + 0.5f - fabsf(sqrtf(dSq) - radius)));
@@ -87,11 +105,12 @@ void Canvas::horizon(float cx, float cy, float radius, float rollDegrees, float 
   float nx = -sinf(a), ny = cosf(a);
   for (int y = maxInt((int)(cy - radius), _top); y <= minInt((int)(cy + radius), _bottom - 1); y++) {
     float dy = y + 0.5f - cy;
-    for (int x = (int)(cx - radius); x <= (int)(cx + radius); x++) {
+    uint16_t *p = row(y);
+    for (int x = maxInt((int)(cx - radius), _left); x <= minInt((int)(cx + radius), _right - 1); x++) {
       float dx = x + 0.5f - cx;
       if (dx * dx + dy * dy > radius * radius) continue;
       float below = dx * nx + dy * ny - pitchPixels;
-      blend(x, y, below > 0 ? ground : sky, 1);
+      p[x] = below > 0 ? ground : sky;
       if (below > -2 && below < 2) blend(x, y, INK_WHITE, clamp01(1.5f - fabsf(below)));
     }
   }
@@ -117,8 +136,9 @@ int Canvas::text(int x, int y, const char *s, const Font &font, Ink ink, Align a
     if (c < 32 || c > 127) continue;
     const Glyph &g = font.glyphs[c - 32];
     const uint8_t *data = font.data + g.offset;
-    int i = 0;
-    for (int gy = 0; gy < g.height; gy++) {
+    int first = maxInt(_top - (baseline + g.top), 0), last = minInt(_bottom - (baseline + g.top), g.height);
+    int i = first * g.width;
+    for (int gy = first; gy < last; gy++) {
       for (int gx = 0; gx < g.width; gx++, i++) {
         uint8_t v = (i & 1) ? (data[i >> 1] & 15) : (data[i >> 1] >> 4);
         if (v) blend(x + g.left + gx, baseline + g.top + gy, ink, v / 15.0f);
