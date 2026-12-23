@@ -67,11 +67,12 @@ public:
 	void read();
 
 	/** The same as read(), split up so the caller doesn't have to wait. Leave at
-	 *  least 20 ms between startPressure, startTemperature and finish.
+	 *  least 20 ms between startPressure, startTemperature and finish. finish
+	 *  returns false, keeping the previous values, if a reading failed.
 	 */
 	void startPressure();
 	void startTemperature();
-	void finish();
+	bool finish();
 
 	/** Pressure returned in mbar or mbar*conversion rate.
 	 */
@@ -91,6 +92,7 @@ public:
 	float altitude();
 
 private:
+	/** 0 if it failed, which is also what the sensor sends if no conversion was done */
 	uint32_t readAdc();
 	uint16_t C[8];
 	uint32_t D1, D2;

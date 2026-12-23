@@ -60,7 +60,11 @@ static void press(UiEvent event, uint32_t now) {
   }
   UiActions actions = ui.handle(event, settings, app.model(), now);
   if (actions.saveSettings) save();
-  if (actions.setSimulator) app.setSimulator(actions.simulator);
+  if (actions.setSimulator) {
+    app.setSimulator(actions.simulator);
+    // Even if already off here, as the sender may have been left on before a restart
+    if (actions.simulator == SimulatorOff) radio.requestSimulator(false);
+  }
   if (actions.pair) radio.startPairing(now);
   if (actions.calibrateCompass) {
     calibrationFailed = false;

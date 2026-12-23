@@ -29,7 +29,7 @@ class DpvBleDisplay {
   public:
     bool begin();
     void update(uint32_t now);  // Call often from loop()
-    // Latest reading. False if nothing has been heard for 5 seconds.
+    // Latest reading. False if there has been no new one for 5 seconds.
     bool read(DpvTelemetry &reading, uint32_t now);
     // Both repeat until the sender reports that it worked
     void requestSimulator(bool on);

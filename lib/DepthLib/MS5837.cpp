@@ -34,8 +34,9 @@ bool MS5837::init() {
 		Wire.write(MS5837_PROM_READ+i*2);
 		Wire.endTransmission();
 
-		Wire.requestFrom(MS5837_ADDR,2);
-		C[i] = (Wire.read() << 8) | Wire.read();
+		if ( Wire.requestFrom(MS5837_ADDR,2) != 2 ) return false;
+		C[i] = Wire.read() << 8;
+		C[i] |= Wire.read();
 	}
 
 	// Verify that data is correct with CRC
@@ -70,9 +71,11 @@ void MS5837::startTemperature() {
 	Wire.endTransmission();
 }
 
-void MS5837::finish() {
+bool MS5837::finish() {
 	D2 = readAdc();
+	if ( D1 == 0 || D2 == 0 ) return false;
 	calculate();
+	return true;
 }
 
 uint32_t MS5837::readAdc() {
@@ -80,7 +83,7 @@ uint32_t MS5837::readAdc() {
 	Wire.write(MS5837_ADC_READ);
 	Wire.endTransmission();
 
-	Wire.requestFrom(MS5837_ADDR,3);
+	if ( Wire.requestFrom(MS5837_ADDR,3) != 3 ) return 0;
 	uint32_t value = Wire.read();
 	value = (value << 8) | Wire.read();
 	value = (value << 8) | Wire.read();
@@ -141,7 +144,7 @@ void MS5837::calculate() {
 			}
 		}
 		else if((TEMP/100)>=20){    //High temp
-			Ti = 2*(dT*dT)/(137438953472LL);
+			Ti = (2*int64_t(dT)*int64_t(dT))/(137438953472LL);
 			OFFi = (1*(TEMP-2000)*(TEMP-2000))/16;
 			SENSi = 0;
 		}

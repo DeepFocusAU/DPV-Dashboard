@@ -77,7 +77,12 @@ static void stepDepth(SensorData &data, uint32_t now) {
       break;
     case Finish:
       sensor.setFluidDensity(density);
-      sensor.finish();
+      if (!sensor.finish()) {
+        Serial.println("Depth reading failed");
+        state = Missing;
+        data.depthValid = false;
+        break;
+      }
       data.depth = sensor.depth();
       data.waterTemperature = sensor.temperature();
       data.depthValid = true;
