@@ -51,6 +51,7 @@ static void applyScreenSettings() {
 static void save() {
   if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
   sensorsSetWater(settings.freshWater);
+  radio.setListening(!settings.compassOnly());
   applyScreenSettings();
 }
 
@@ -143,6 +144,7 @@ void setup() {
   buttonsBegin();
   sensorsBegin(settings.freshWater, compassLoad());
   radio.setPaired(settings.pairedSender);
+  radio.setListening(!settings.compassOnly());
   app.setSimulator(START_SIMULATOR);
   if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");

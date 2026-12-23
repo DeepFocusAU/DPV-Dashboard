@@ -94,7 +94,7 @@ class DpvApp {
 
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
-    void chooseBanner(bool dpvSimulated);
+    void chooseBanner(bool dpvSimulated, bool compassOnly);
 
     SimulatorMode _mode = SimulatorOff;
     bool _reallyUnderWater = false;

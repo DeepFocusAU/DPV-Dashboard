@@ -11,6 +11,14 @@ enum SimulatorMode : uint8_t {
   SimulatorModeCount
 };
 
+// Saved as a number, so keep the order
+enum DiveMode : uint8_t {
+  DiveSingle,
+  DiveDoubles,
+  DiveCompass,  // No DPV: everything about it is hidden and its radio is off
+  DiveModeCount
+};
+
 // Describes one DPV. Saved separately for each one, by its sender's id, and
 // swapped when a different sender is paired.
 struct DpvProfile {
@@ -27,13 +35,16 @@ static const float CELL_FULL_VOLTS = 4.2f;
 // Saved on the display. The simulator mode is deliberately not in here: a
 // restart always goes back to START_SIMULATOR in src/main.cpp.
 struct DpvSettings : DpvProfile {
-  bool doubles = false;
+  DiveMode diveMode = DiveSingle;
   bool freshWater = false;
   bool imperial = false;           // Display only: everything is stored in metric
   uint8_t brightness = 4;          // 1-4 = 25-100%
   uint8_t screenTimeout = 0;       // Index into SCREEN_TIMEOUT_MINUTES
   bool flipScreen = false;
   uint16_t pairedSender = 0;       // 0 = not paired
+
+  bool doubles() const { return diveMode == DiveDoubles; }
+  bool compassOnly() const { return diveMode == DiveCompass; }
 };
 
 static const uint8_t SCREEN_TIMEOUT_MINUTES[] = {0, 1, 5, 10, 30, 60};

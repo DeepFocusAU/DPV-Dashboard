@@ -34,7 +34,7 @@ DpvSettings settingsLoad() {
   DpvSettings s;
   Preferences p;
   if (!p.begin(SPACE, true)) return s;  // Nothing saved yet
-  s.doubles = p.getBool("mode", s.doubles);
+  s.diveMode = (DiveMode)(p.getUChar("mode", s.diveMode) % DiveModeCount);
   s.freshWater = p.getBool("fresh", s.freshWater);
   s.imperial = p.getBool("imperial", s.imperial);
   s.brightness = constrain(p.getUChar("bright", s.brightness), 1, 4);
@@ -58,7 +58,7 @@ bool settingsSave(const DpvSettings &s) {
   ok = p.putUShort(ProfileKey("watts", s.pairedSender), s.maxWatts) > 0 && ok;
   ok = p.putUChar(ProfileKey("single", s.pairedSender), s.whPer100mSingle) > 0 && ok;
   ok = p.putUChar(ProfileKey("doubles", s.pairedSender), s.whPer100mDoubles) > 0 && ok;
-  ok = p.putBool("mode", s.doubles) > 0 && ok;
+  ok = p.putUChar("mode", s.diveMode) > 0 && ok;
   ok = p.putBool("fresh", s.freshWater) > 0 && ok;
   ok = p.putBool("imperial", s.imperial) > 0 && ok;
   ok = p.putUChar("bright", s.brightness) > 0 && ok;

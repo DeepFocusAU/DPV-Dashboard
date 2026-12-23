@@ -11,6 +11,20 @@ static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
+// DPV settings are hidden, but kept, when there is no DPV
+static bool shown(DpvUi::Item item, const DpvSettings &s) {
+  switch (item) {
+    case DpvUi::ItemPair:
+    case DpvUi::ItemResetCharge:
+    case DpvUi::ItemCapacity:
+    case DpvUi::ItemCells:
+    case DpvUi::ItemMaxWatts:
+    case DpvUi::ItemSingle:
+    case DpvUi::ItemDoubles: return !s.compassOnly();
+    default: return true;
+  }
+}
+
 static int wholeHeading(const DpvModel &m) { return (int)(m.heading + 0.5f) % 360; }
 
 UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now) {
@@ -18,7 +32,10 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
   _lastEventAt = now;
 
   if (!_inMenu) {
-    if (event == UiNext) _page = (Page)((_page + 1) % PageCount);
+    if (event == UiNext) {
+      _page = (Page)((_page + 1) % PageCount);
+      if (_page == PagePower && settings.compassOnly()) _page = PageSettings;
+    }
     if (event == UiSelect && _page == PageCompass) {
       if (_lockedHeading >= 0) _lockedHeading = -1;
       else if (model.headingValid) _lockedHeading = wholeHeading(model);
@@ -32,8 +49,8 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
 
   if (event != UiSelect) {
     _confirming = false;
-    if (_editing) step(model);
-    else _item = (Item)((_item + 1) % ItemCount);
+    if (_editing) step(settings);
+    else do _item = (Item)((_item + 1) % ItemCount); while (!shown(_item, settings));
     return actions;
   }
 
@@ -90,10 +107,13 @@ void DpvUi::tick(uint32_t now) {
 
 static uint8_t nextUse(uint8_t v) { return v == 0 ? 5 : (v >= 100 ? 0 : v + 1); }
 
-void DpvUi::step(const DpvModel &) {
+void DpvUi::step(const DpvSettings &settings) {
   switch (_item) {
-    case ItemDiveMode: _draft.doubles = !_draft.doubles; break;
-    case ItemSimulator: _draftSimulator = (SimulatorMode)((_draftSimulator + 1) % SimulatorModeCount); break;
+    case ItemDiveMode: _draft.diveMode = (DiveMode)((_draft.diveMode + 1) % DiveModeCount); break;
+    case ItemSimulator:
+      _draftSimulator = (SimulatorMode)((_draftSimulator + 1) % SimulatorModeCount);
+      if (settings.compassOnly() && _draftSimulator > SimulatorHandset) _draftSimulator = SimulatorOff;
+      break;
     case ItemCapacity:
       _draft.capacityWh = _draft.capacityWh == 0 ? 200 : (_draft.capacityWh >= 3000 ? 0 : _draft.capacityWh + 25);
       break;
@@ -113,12 +133,13 @@ void DpvUi::step(const DpvModel &) {
 }
 
 void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, char *out, size_t size) const {
+  static const char *const MODE_NAMES[] = {"Single", "Doubles", "Compass"};
   static const char *const SIMULATOR_NAMES[] = {"Off", "Handset only", "Sender only", "Both"};
   bool edited = _editing && item == _item;
   const DpvSettings &s = edited ? _draft : saved;
   const char *text = "";
   switch (item) {
-    case ItemDiveMode: text = s.doubles ? "Doubles" : "Single"; break;
+    case ItemDiveMode: text = MODE_NAMES[s.diveMode]; break;
     case ItemSimulator:
       text = !m.simulatorAllowed ? "Surface only" : SIMULATOR_NAMES[edited ? _draftSimulator : m.simulator];
       break;
@@ -206,7 +227,7 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
     c.text(Canvas::WIDTH / 2, 6, m.banner, fontSmall, m.bannerLevel == BannerAlarm ? INK_WHITE : INK_BLACK,
            AlignCentre);
   }
-  dpvBattery(c, m);
+  if (!s.compassOnly()) dpvBattery(c, m);  // Without it, pages use the space
   if (_page == PageMain) renderMain(c, m, s);
   if (_page == PageCompass) renderCompass(c, m, s);
   if (_page == PageAttitude) renderAttitude(c, m, s);
@@ -214,13 +235,18 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
+static long temperatureShown(const DpvModel &m, const DpvSettings &s) {
+  return lroundf(s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature);
+}
+
 // Water temperature and the handset's own battery, between the labels at the top
 // of the main, compass and power pages. y is the top of those labels.
-static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s) {
+static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s, bool temperature = true) {
   char text[16];
-  if (m.depthValid) {
-    float degrees = s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature;
-    snprintf(text, sizeof(text), "%ld\x7f%c", lroundf(degrees), s.imperial ? 'F' : 'C');
+  if (!temperature) {
+    text[0] = 0;
+  } else if (m.depthValid) {
+    snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
   } else {
     snprintf(text, sizeof(text), "--");
   }
@@ -229,7 +255,7 @@ static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s) {
   int percent = m.handsetPercent;
   if (percent < 0) return;  // Running from USB
   y -= 3;
-  const int left = 176, width = 42;
+  const int left = temperature ? 176 : 138, width = 42;
   if (percent > 100) percent = 100;
   c.roundRect(left, y, width, 16, 5, INK_DIM);
   c.roundRect(left + width + 1, y + 5, 2, 6, 1, INK_LABEL);
@@ -355,10 +381,15 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   char text[24];
   struct Layout { int top, hero, tape, middle, radius; };
   static const Layout FULL = {8, 26, 81, 160, 46}, BELOW_BANNER = {29, 45, 95, 167, 40};
-  const Layout &at = m.banner ? BELOW_BANNER : FULL;
+  Layout at = m.banner ? BELOW_BANNER : FULL;
+  const bool noDpv = s.compassOnly();
+  if (noDpv) {
+    at.middle += 10;
+    at.radius += 8;
+  }
 
   // Depth and time
-  topRow(c, at.top, m, s);
+  topRow(c, at.top, m, s, !noDpv);
   c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
   formatDepth(m, s, text, sizeof(text));
   int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
@@ -371,8 +402,15 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
 
   compassTape(c, at.tape, m, _lockedHeading);
 
-  // Motor, attitude and heading, side by side
-  motorBar(c, 35, at.middle - at.radius - 6, at.middle + at.radius + 6, m);
+  // Motor (or temperature without a DPV), attitude and heading, side by side
+  if (noDpv) {
+    c.text(38, at.middle - 32, s.imperial ? "TEMP \x7f" "F" : "TEMP \x7f" "C", fontSmall, INK_LABEL, AlignCentre);
+    if (m.depthValid) snprintf(text, sizeof(text), "%ld", temperatureShown(m, s));
+    else snprintf(text, sizeof(text), "--");
+    c.text(38, at.middle - 12, text, fontLarge, INK_WHITE, AlignCentre);
+  } else {
+    motorBar(c, 35, at.middle - at.radius - 6, at.middle + at.radius + 6, m);
+  }
   attitudeDial(c, 128, at.middle, at.radius, m);
 
   const int cx = 250, value = at.middle - 22;
@@ -418,7 +456,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   formatRange(m, s, text, sizeof(text));
   c.text(8, at.hero, text, fontHero, INK_WHITE);
   c.text(310, at.top, "DPV MODE", fontSmall, INK_LABEL, AlignRight);
-  c.text(310, at.hero + 10, s.doubles ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
+  c.text(310, at.hero + 10, s.doubles() ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
 
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.volts);
   bool outside = m.dpvValid && s.cells &&
@@ -434,7 +472,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   snprintf(text, sizeof(text), m.dpvValid ? "%d" : "--", (int)m.wattHoursUsed);
   large(160, at.bottom, "USED Wh", AlignCentre);
   // The figure from settings that range is worked out from
-  int use = s.doubles ? s.whPer100mDoubles : s.whPer100mSingle;
+  int use = s.doubles() ? s.whPer100mDoubles : s.whPer100mSingle;
   snprintf(text, sizeof(text), use ? "%ld" : "--", s.imperial ? lroundf(use * METRES_PER_MILE / 100) : (long)use);
   large(310, at.bottom, s.imperial ? "SET Wh/mi" : "SET Wh/100m", AlignRight);
 }
@@ -444,8 +482,13 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
   static const char *const CARDINALS[] = {"N", "E", "S", "W"};
   struct Layout { int top, value, cy, radius; };
   static const Layout FULL = {8, 24, 132, 106}, BELOW_BANNER = {30, 45, 139, 94};
-  const Layout &at = m.banner ? BELOW_BANNER : FULL;
-  const int cx = 160, cy = at.cy, r = at.radius, bottom = 216;
+  Layout at = m.banner ? BELOW_BANNER : FULL;
+  const int extra = s.compassOnly() ? 20 : 0;
+  if (extra) {
+    at.cy += 8;
+    at.radius += 8;
+  }
+  const int cx = 160, cy = at.cy, r = at.radius, bottom = 216 + extra;
   char text[24];
 
   topRow(c, at.top, m, s);
@@ -488,12 +531,12 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
     c.ring(cx + width / 2 + 3, cy - 18, 3, 2, INK_WHITE);
   }
 
-  c.text(10, 176, "LOCK", fontSmall, INK_LABEL);
+  c.text(10, 176 + extra, "LOCK", fontSmall, INK_LABEL);
   if (_lockedHeading < 0) {
-    c.text(10, 193, "--", fontBody, INK_WHITE);
+    c.text(10, 193 + extra, "--", fontBody, INK_WHITE);
   } else {
     snprintf(text, sizeof(text), "%03d\x7f", _lockedHeading);
-    c.text(10, 193, text, fontBody, INK_YELLOW);
+    c.text(10, 193 + extra, text, fontBody, INK_YELLOW);
   }
 
   if (_lockedHeading >= 0 && m.headingValid) {
@@ -518,8 +561,15 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   char text[24];
   struct Layout { int radius, top, depth, time, heading, rollPitch; };
   static const Layout FULL = {92, 8, 25, 58, 107, 158}, BELOW_BANNER = {81, 30, 45, 75, 120, 165};
-  const Layout &at = m.banner ? BELOW_BANNER : FULL;
-  const float r = at.radius, cx = 102, cy = 196 - r, pixelsPerDegree = 2.4f;
+  Layout at = m.banner ? BELOW_BANNER : FULL;
+  const int extra = s.compassOnly() ? 20 : 0;
+  if (extra) {
+    at.radius += 6;
+    at.time += 5;
+    at.heading += 10;
+    at.rollPitch += 16;
+  }
+  const float r = at.radius, cx = 102, cy = 196 + extra - r, pixelsPerDegree = 2.4f;
 
   if (m.attitudeValid) {
     c.horizon(cx, cy, r, m.roll, m.pitch * pixelsPerDegree, INK_SKY, INK_GROUND);
@@ -572,18 +622,25 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.pitch));
   labelled(c, 310, at.rollPitch, "PITCH", text, AlignRight);
 
-  compassTape(c, 201, m, _lockedHeading);
+  compassTape(c, 201 + extra, m, _lockedHeading);
 }
 
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
-  const int rowHeight = 30, top = m.banner ? 27 : 1, visible = m.banner ? 6 : 7;
+  const int rowHeight = 30, top = m.banner ? 27 : 1, visible = (m.banner ? 6 : 7) + (s.compassOnly() ? 1 : 0);
   const int height = visible * rowHeight - 2;
-  int first = _inMenu ? _item - 3 : 0;
-  if (first > ItemCount - visible) first = ItemCount - visible;
+  Item items[ItemCount];
+  int count = 0, position = 0;
+  for (int i = 0; i < ItemCount; i++) {
+    if (!shown((Item)i, s)) continue;
+    if (i == _item) position = count;
+    items[count++] = (Item)i;
+  }
+  int first = _inMenu ? position - 3 : 0;
+  if (first > count - visible) first = count - visible;
   if (first < 0) first = 0;
 
-  for (int i = 0; i < visible; i++) {
-    Item item = (Item)(first + i);
+  for (int i = 0; i < visible && i < count; i++) {
+    Item item = items[first + i];
     int y = top + i * rowHeight;
     bool selected = _inMenu && item == _item;
     bool editingThis = selected && _editing;
@@ -598,5 +655,5 @@ void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   }
   // Scroll position
   c.roundRect(314, top, 3, height, 1.5f, INK_DIM);
-  c.roundRect(314, top + first * height / ItemCount, 3, visible * height / ItemCount, 1.5f, INK_LABEL);
+  c.roundRect(314, top + first * height / count, 3, (visible < count ? visible : count) * height / count, 1.5f, INK_LABEL);
 }

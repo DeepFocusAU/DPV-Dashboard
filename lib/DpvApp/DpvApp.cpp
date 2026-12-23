@@ -40,6 +40,10 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   // Never show made up data on a real dive
   _reallyUnderWater = in.depthValid && in.depth > DIVE_START_METRES;
   if (_reallyUnderWater && _mode != SimulatorOff) setSimulator(SimulatorOff);
+  if (settings.compassOnly()) {  // No sender to simulate with
+    if (_mode == SimulatorSender) setSimulator(SimulatorOff);
+    if (_mode == SimulatorBoth) setSimulator(SimulatorHandset);
+  }
   _model.simulator = _mode;
   _model.simulatorAllowed = !_reallyUnderWater;
 
@@ -68,24 +72,24 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.diveSeconds = _timer.seconds();
 
   const DpvTelemetry &t = in.telemetry;
-  bool valid = in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);
+  bool valid = !settings.compassOnly() && in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);
   bool simulated = valid && (t.flags & DPV_FLAG_SIMULATED);
   // While waiting for the sender to start simulating, don't mix in real data
   if (senderShouldSimulate() && !simulated) valid = false;
 
-  _model.signalLost = !in.linkFresh;
+  _model.signalLost = !settings.compassOnly() && !in.linkFresh;
   _model.dpvValid = valid;
   _model.volts = t.centivolts / 100.0f;
   _model.amps = t.deciamps / 10.0f;
   _model.wattHoursUsed = t.deciWattHours / 10.0f;
 
   float capacity = settings.capacityWh;
-  float per100m = settings.doubles ? settings.whPer100mDoubles : settings.whPer100mSingle;
+  float per100m = settings.doubles() ? settings.whPer100mDoubles : settings.whPer100mSingle;
   float maxWatts = settings.maxWatts;
   if (simulated) {
     if (maxWatts <= 0) maxWatts = SIM_MAX_WATTS;
     if (capacity <= 0) capacity = DpvBatterySim::CAPACITY_WH;
-    if (per100m <= 0) per100m = settings.doubles ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
+    if (per100m <= 0) per100m = settings.doubles() ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
   }
   float left = capacity - _model.wattHoursUsed;
   _model.wattHoursLeft = left > 0 ? left : 0;
@@ -98,10 +102,10 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.motorValid = valid && maxWatts > 0;
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
-  chooseBanner(simulated);
+  chooseBanner(simulated, settings.compassOnly());
 }
 
-void DpvApp::chooseBanner(bool dpvSimulated) {
+void DpvApp::chooseBanner(bool dpvSimulated, bool compassOnly) {
   _model.bannerLevel = BannerWarning;
   if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIMULATOR: WAITING FOR SENDER";
   // Other made up data is not marked, except on a real dive
@@ -109,7 +113,7 @@ void DpvApp::chooseBanner(bool dpvSimulated) {
   else {
     _model.bannerLevel = BannerAlarm;
     if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
-    else if (!_model.dpvValid && !_model.signalLost) _model.banner = "DPV SENDER HAS NO SENSOR";
+    else if (!_model.dpvValid && !_model.signalLost && !compassOnly) _model.banner = "DPV SENDER HAS NO SENSOR";
     else if (_model.chargeValid && _model.chargePercent < CHARGE_ALARM_PERCENT) _model.banner = "DPV BATTERY LOW";
     else _model.banner = nullptr;
   }

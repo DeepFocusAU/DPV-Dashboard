@@ -31,6 +31,8 @@ class DpvBleDisplay {
     void update(uint32_t now);  // Call often from loop()
     // Latest reading. False if there has been no new one for 5 seconds.
     bool read(DpvTelemetry &reading, uint32_t now);
+    // Off saves power. Nothing is heard or sent until it is turned on again.
+    void setListening(bool on) { _listening = on; }
     // Both repeat until the sender reports that it worked
     void requestSimulator(bool on);
     void requestEnergyReset(uint32_t now);  // Gives up after 10 seconds
@@ -46,6 +48,7 @@ class DpvBleDisplay {
   private:
     enum Request : uint8_t { NoRequest, RequestOn, RequestOff };
     Request _request = NoRequest;
+    bool _listening = true;
     bool _broadcasting = false;
     uint32_t _checkedAt = 0;
     uint8_t _resetToken = 0;
