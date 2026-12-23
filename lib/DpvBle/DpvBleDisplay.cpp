@@ -110,6 +110,16 @@ void DpvBleDisplay::update(uint32_t now) {
   if (now - _checkedAt < CHECK_INTERVAL_MS) return;
   _checkedAt = now;
 
+  if (!_listening) {
+    if (NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->stop();
+    if (_broadcasting) NimBLEDevice::getAdvertising()->stop();
+    _broadcasting = _resetting = _pairing = false;
+    portENTER_CRITICAL(&lock);
+    pairingActive = false;
+    heard = false;
+    portEXIT_CRITICAL(&lock);
+    return;
+  }
   if (!NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->start(0);
 
   if (_pairing && now - _pairingAt > PAIRING_MS) {

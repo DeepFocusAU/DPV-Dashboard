@@ -75,6 +75,10 @@ switches between Metric and Stupid (feet and miles). Heading shows `--` until th
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
 mounted as it will be used.
 
+Settings > Dive mode is Single, Doubles or Compass. Compass is for use without a DPV: the power page,
+charge, motor power, DPV alarms and DPV settings are hidden, the radio stops listening, and the main
+page shows temperature in place of motor power. Saved DPV settings are kept.
+
 ## Not finished
 
 - Real voltage and current sensing: add a class to `sender/src/ReadingSource.h`.

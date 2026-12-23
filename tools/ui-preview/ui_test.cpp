@@ -167,7 +167,7 @@ static void testApp() {
   s.capacityWh = 500; s.whPer100mSingle = 20; s.whPer100mDoubles = 40;
   app.update(in, s);
   CHECK(app.model().chargePercent == 80 && app.model().rangeMetres == 2000);
-  s.doubles = true;
+  s.diveMode = DiveDoubles;
   app.update(in, s);
   CHECK(app.model().rangeMetres == 1000);
 
@@ -209,6 +209,25 @@ static void testApp() {
   none.depthValid = false;
   app.update(none, s);
   CHECK(!app.model().depthValid && !strcmp(app.model().banner, "NO DEPTH SENSOR") && !app.model().signalLost);
+  none = DpvInputs();
+  none.now = in.now + 200000;
+
+  // Compass mode ignores the DPV, whether or not one is heard
+  s.diveMode = DiveCompass;
+  none.depthValid = true;
+  for (bool fresh : {true, false}) {
+    none.linkFresh = fresh;
+    app.update(none, s);
+    CHECK(!app.model().dpvValid && !app.model().chargeValid && !app.model().motorValid && !app.model().rangeValid);
+    CHECK(!app.model().signalLost && !app.model().banner);
+  }
+  CHECK(app.setSimulator(SimulatorBoth));
+  app.update(none, s);
+  CHECK(app.simulator() == SimulatorHandset && !app.senderShouldSimulate());
+  CHECK(app.setSimulator(SimulatorSender));
+  app.update(none, s);
+  CHECK(app.simulator() == SimulatorOff);
+  s.diveMode = DiveDoubles;
   none = DpvInputs();
   none.now = in.now + 200000;
 
@@ -306,8 +325,8 @@ static void testUi() {
   ui.handle(UiSelect, s, m, now); CHECK(ui.inMenu() && ui.item() == DpvUi::ItemDiveMode);
 
   ui.handle(UiSelect, s, m, now);
-  ui.handle(UiNext, s, m, now); CHECK(!s.doubles);  // Not applied until saved
-  UiActions a = ui.handle(UiSelect, s, m, now); CHECK(s.doubles && a.saveSettings && !ui.editing());
+  ui.handle(UiNext, s, m, now); CHECK(!s.doubles());  // Not applied until saved
+  UiActions a = ui.handle(UiSelect, s, m, now); CHECK(s.doubles() && a.saveSettings && !ui.editing());
 
   ui.handle(UiNext, s, m, now); CHECK(ui.item() == DpvUi::ItemSimulator);
   ui.handle(UiSelect, s, m, now);
@@ -358,7 +377,7 @@ static void testUi() {
     p.pairedSender = 0xA41C;
     u.handle(UiNext, p, m, now);
     u.handle(UiSelect, p, m, now);
-    CHECK(p.doubles && p.pairedSender == 0xA41C);
+    CHECK(p.doubles() && p.pairedSender == 0xA41C);
 
     // Another DPV's settings arrive while the old one's are being edited
     while (u.item() != DpvUi::ItemCapacity) u.handle(UiNext, p, m, now);
@@ -369,12 +388,30 @@ static void testUi() {
     CHECK(p.capacityWh == 700 && p.cells == 14 && p.maxWatts == 1200 && p.pairedSender == 0xB007);
   }
 
+  {
+    DpvUi u;
+    DpvSettings c;
+    c.diveMode = DiveCompass; c.capacityWh = 950;
+    while (u.page() != DpvUi::PageSettings) { u.handle(UiNext, c, m, now); CHECK(u.page() != DpvUi::PagePower); }
+    u.handle(UiSelect, c, m, now); CHECK(u.item() == DpvUi::ItemDiveMode);
+    u.handle(UiNext, c, m, now); CHECK(u.item() == DpvUi::ItemSimulator);
+    DpvModel free;
+    u.handle(UiSelect, c, free, now);
+    u.handle(UiNext, c, free, now); u.handle(UiNext, c, free, now);
+    CHECK(u.handle(UiSelect, c, free, now).simulator == SimulatorOff);  // The sender's modes are skipped
+    u.handle(UiNext, c, m, now); CHECK(u.item() == DpvUi::ItemWater);
+    while (u.item() != DpvUi::ItemDiveMode) u.handle(UiNext, c, m, now);
+    u.handle(UiSelect, c, m, now); u.handle(UiNext, c, m, now); u.handle(UiSelect, c, m, now);
+    CHECK(c.diveMode == DiveSingle && c.capacityWh == 950);
+    u.handle(UiNext, c, m, now); u.handle(UiNext, c, m, now); CHECK(u.item() == DpvUi::ItemPair);
+  }
+
   ui.handle(UiSelect, s, m, 1000);
   ui.handle(UiSelect, s, m, 1000);
-  bool before = s.doubles;
+  DiveMode before = s.diveMode;
   ui.handle(UiNext, s, m, 1000);
   ui.tick(60000); CHECK(ui.inMenu());
-  ui.tick(62000); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain && s.doubles == before);
+  ui.tick(62000); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain && s.diveMode == before);
 }
 
 static void screenshots() {
@@ -494,9 +531,28 @@ static void screenshots() {
   shot("t-power-imperial", ui, m, s);
   s.imperial = false;
   shot("u-power", ui, m, s);
-  s.doubles = true; wide.wattHoursUsed = 2999;
+  s.diveMode = DiveDoubles; wide.wattHoursUsed = 2999;
   shot("v-power-extreme", ui, wide, s);
   shot("w-power-no-signal", ui, lost, s);
+
+  s.diveMode = DiveCompass;
+  m.compass = CompassReady;
+  DpvModel alarm = wide;
+  alarm.banner = "NO DEPTH SENSOR"; alarm.bannerLevel = BannerAlarm;
+  ui = DpvUi();
+  shot("zc-main", ui, m, s);
+  shot("zc-main-extreme", ui, wide, s);
+  shot("zc-main-alarm", ui, alarm, s);
+  ui.handle(UiNext, s, m, 0);
+  ui.handle(UiSelect, s, wide, 0);
+  shot("zc-compass", ui, m, s);
+  shot("zc-compass-alarm", ui, alarm, s);
+  ui.handle(UiNext, s, m, 0);
+  shot("zc-attitude", ui, m, s);
+  shot("zc-attitude-alarm", ui, alarm, s);
+  ui.handle(UiSelect, s, m, 0);
+  shot("zc-settings", ui, m, s);
+  shot("zc-settings-alarm", ui, alarm, s);
 }
 
 int main(int argc, char **argv) {
