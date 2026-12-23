@@ -29,10 +29,10 @@ static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static SensorData shared;
 static volatile float density = DENSITY_SALT;
 static volatile bool startCalibration = false;
-static SurfacePressure surface;
 static CompassCalibration calibration;
 static CompassCalibration finishedCalibration;
 static bool calibrationFinished = false;
+static SurfacePressure surface;
 
 static Vec3 toHandset(Vec3 v) {
   static const Vec3 chipDown = cross(CHIP_FORWARD, CHIP_RIGHT);

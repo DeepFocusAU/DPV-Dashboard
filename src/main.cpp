@@ -27,6 +27,7 @@ static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
 static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
+static float savedSurface = 0;  // Millibar
 
 static DpvSettings settings;
 static DpvApp app;
@@ -86,8 +87,6 @@ static int handsetPercent() {
   float x = 1.33f * constrain((average - 3.0f) / 1.2f, 0.0f, 1.0f);
   return min(100, (int)(101 - 101 / powf(1 + powf(x, 4.5f), 3)));
 }
-
-static float savedSurface = 0;
 
 static void updateApp(uint32_t now) {
   DpvInputs in;
