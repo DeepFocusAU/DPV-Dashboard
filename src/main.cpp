@@ -103,6 +103,7 @@ static void updateApp(uint32_t now) {
   in.linkFresh = radio.read(in.telemetry, now);
   app.update(in, settings);
   app.model().pairing = radio.pairing();
+  app.model().pairingFailed = radio.pairingFailed();
   app.model().handsetPercent = handsetPercent();
   app.model().calibrationSeconds = sensors.calibrationSeconds;
   app.model().compass = !sensors.motionValid       ? CompassNoSensor
@@ -172,8 +173,15 @@ void loop() {
   radio.update(now);
   if (pressed || now - frameAt >= FRAME_MS) {
     frameAt = now;
-    ui.tick(now);
+    ui.tick(now, app.model());
     updateApp(now);
+    if (app.newAlarm()) {
+      lastPressAt = now;
+      if (!screenOn) {
+        screenOn = true;
+        applyScreenSettings();
+      }
+    }
     uint32_t timeout = SCREEN_TIMEOUT_MINUTES[settings.screenTimeout] * 60000UL;
     if (screenOn && timeout && now - lastPressAt > timeout) {
       screenOn = false;

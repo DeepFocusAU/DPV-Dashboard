@@ -5,6 +5,7 @@
 #include <DpvApp.h>
 #include <DpvAttitude.h>
 #include <DpvUi.h>
+#include <initializer_list>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -236,18 +237,29 @@ static void testApp() {
     DpvApp surface;
     DpvInputs i;
     surface.update(i, s);
-    CHECK(!surface.model().atSurface);  // Unknown without a sensor
+    CHECK(!surface.model().diving && !surface.newAlarm());
     i.depthValid = true; i.pressure = 1009;
-    const struct { float depth; bool atSurface; } STEPS[] = {
-        {-0.04f, true}, {0.4f, true}, {0.6f, false}, {0.4f, false}, {5, false}, {0.35f, false}, {0.2f, true}, {0.4f, true}};
+    const struct { float depth; bool diving; } STEPS[] = {
+        {-0.04f, false}, {0.4f, false}, {0.6f, true}, {0.4f, true}, {5, true}, {0.35f, true}, {0.2f, false}, {0.4f, false}};
     for (auto step : STEPS) {
       i.now += 1000; i.depth = step.depth;
       surface.update(i, s);
-      CHECK(surface.model().atSurface == step.atSurface && surface.model().pressure == 1009);
+      CHECK(surface.model().diving == step.diving && surface.model().pressure == 1009);
     }
     i.depth = 5; surface.update(i, s);
-    i.depthValid = false; surface.update(i, s);
-    CHECK(!surface.model().depthValid && !surface.model().atSurface);
+    CHECK(!surface.newAlarm());
+    // Losing the sensor is an alarm, once, and the time keeps going
+    uint32_t seconds = surface.model().diveSeconds;
+    i.depthValid = false; i.now += 1000; surface.update(i, s);
+    CHECK(!surface.model().depthValid && surface.model().diving && surface.newAlarm());
+    run(surface, i, s, 60);
+    CHECK(surface.model().diveSeconds == seconds + 61 && !surface.newAlarm());
+    i.depthValid = true; surface.update(i, s);
+    i.linkFresh = true; surface.update(i, s); CHECK(!surface.newAlarm());
+    i.linkFresh = false; surface.update(i, s); CHECK(surface.newAlarm());
+    surface.update(i, s); CHECK(!surface.newAlarm());
+    i.linkFresh = true; i.depth = 0; surface.update(i, s);
+    i.linkFresh = false; surface.update(i, s); CHECK(surface.model().signalLost && !surface.newAlarm());  // Surfaced
   }
 
   // Both: nothing real is shown while waiting for the sender to switch over
@@ -306,6 +318,39 @@ static void testUi() {
   a = ui.handle(UiSelect, s, m, now); CHECK(a.resetCharge);
   ui.handle(UiSelect, s, m, now); ui.handle(UiNext, s, m, now);  // Moving away cancels
   CHECK(ui.item() == DpvUi::ItemCapacity);
+  {
+    DpvUi u;
+    DpvModel lost; lost.signalLost = true;
+    u.handle(UiSelect, s, lost, now);
+    while (u.item() != DpvUi::ItemResetCharge) u.handle(UiNext, s, lost, now);
+    u.handle(UiSelect, s, lost, now);
+    CHECK(!u.handle(UiSelect, s, lost, now).resetCharge);  // Nobody to hear it
+  }
+  {
+    // A digit at a time, with single presses
+    DpvUi u;
+    DpvSettings d;
+    int presses = 0;
+    auto set = [&](DpvUi::Item item, std::initializer_list<int> digits) {
+      while (u.item() != item) u.handle(UiNext, d, m, now);
+      u.handle(UiSelect, d, m, now); presses = 1;
+      UiActions last;
+      for (int n : digits) {
+        CHECK(u.editing() && !last.saveSettings);
+        for (int i = 0; i < n; i++, presses++) u.handle(UiNext, d, m, now);
+        last = u.handle(UiSelect, d, m, now); presses++;
+      }
+      CHECK(!u.editing() && last.saveSettings);
+    };
+    u.handle(UiSelect, d, m, now);
+    set(DpvUi::ItemCapacity, {0, 9, 2}); CHECK(d.capacityWh == 950 && presses == 15);
+    set(DpvUi::ItemMaxWatts, {1, 2, 1}); CHECK(d.maxWatts == 1250);
+    set(DpvUi::ItemSingle, {1, 8}); CHECK(d.whPer100mSingle == 18);
+    set(DpvUi::ItemSingle, {9, 3}); CHECK(d.whPer100mSingle == 1);  // Each digit goes round by itself
+    set(DpvUi::ItemCapacity, {4, 1, 3}); CHECK(d.capacityWh == 25);
+    d.whPer100mDoubles = 100;  // The old limit
+    set(DpvUi::ItemDoubles, {2, 5}); CHECK(d.whPer100mDoubles == 25);
+  }
 
   DpvModel compass; compass.compass = CompassNotCalibrated;
   {
@@ -325,9 +370,12 @@ static void testUi() {
       ui.handle(UiNextHeld, s, m, now);
       ui.render(canvas, m, s);
     }
-    ui.handle(UiSelect, s, m, now);
-    CHECK(s.cells <= 24 && s.maxWatts <= 3000);
-    CHECK(s.capacityWh <= 3000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
+    while (ui.editing()) {
+      ui.handle(UiSelect, s, m, now);
+      for (int i = 0; ui.editing() && i < 13; i++) ui.handle(UiNext, s, m, now);
+    }
+    CHECK(s.cells <= 24 && s.maxWatts < 4000);
+    CHECK(s.capacityWh < 4000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
   }
   ui.handle(UiSelect, s, m, now); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain);
@@ -349,7 +397,7 @@ static void testUi() {
     u.handle(UiSelect, p, m, now);
     u.handle(UiNext, p, m, now);
     p.pairedSender = 0xB007; p.capacityWh = 700; p.cells = 14; p.maxWatts = 1200;
-    u.handle(UiSelect, p, m, now);
+    while (u.editing()) u.handle(UiSelect, p, m, now);
     CHECK(p.capacityWh == 700 && p.cells == 14 && p.maxWatts == 1200 && p.pairedSender == 0xB007);
   }
 
@@ -375,8 +423,17 @@ static void testUi() {
   ui.handle(UiSelect, s, m, 1000);
   DiveMode before = s.diveMode;
   ui.handle(UiNext, s, m, 1000);
-  ui.tick(60000); CHECK(ui.inMenu());
-  ui.tick(62000); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain && s.diveMode == before);
+  ui.tick(60000, m); CHECK(ui.inMenu());
+  {
+    DpvUi u = ui;
+    DpvModel dive; dive.diving = true;
+    u.tick(15000, dive); CHECK(u.inMenu());
+    u.tick(17000, dive); CHECK(!u.inMenu() && u.page() == DpvUi::PageMain);  // Depth comes back sooner
+    u = ui;
+    dive.compass = CompassCalibrating;
+    u.tick(17000, dive); CHECK(u.inMenu());
+  }
+  ui.tick(62000, m); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain && s.diveMode == before);
 }
 
 static void screenshots() {
@@ -388,6 +445,7 @@ static void screenshots() {
 
   DpvModel m;
   m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
+  m.diving = true;
   m.waterTemperature = 19.4f; m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
   m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
   m.motorValid = true; m.motorPercent = 60;
@@ -405,7 +463,7 @@ static void screenshots() {
     shot("p-main-turn-right", dash, m, s);
     h.heading = 286;
     shot("q-main-on-course", dash, h, s);
-    h.heading = 88; h.banner = "SIMULATOR: WAITING FOR SENDER";
+    h.heading = 88; h.banner = "SIM: WAITING FOR SENDER";
     shot("r-main-turn-left", dash, h, s);
     h.headingValid = false; h.banner = nullptr;
     shot("s-main-lock-no-heading", dash, h, s);
@@ -473,7 +531,28 @@ static void screenshots() {
   m.compass = CompassCalibrating; m.calibrationSeconds = 24;
   while (ui.item() != DpvUi::ItemCompass) ui.handle(UiNext, s, m, 0);
   shot("a-settings-calibrating", ui, m, s);
-  m.banner = "SIMULATOR: WAITING FOR SENDER"; m.handsetPercent = 100;
+  for (bool imperial : {false, true}) {
+    DpvUi u;
+    DpvSettings d;
+    d.imperial = imperial;
+    d.capacityWh = 950; d.whPer100mDoubles = 25; d.maxWatts = 1250;
+    u.handle(UiSelect, d, m, 0);
+    for (auto item : {DpvUi::ItemCapacity, DpvUi::ItemDoubles}) {
+      while (u.item() != item) u.handle(UiNext, d, m, 0);
+      u.handle(UiSelect, d, m, 0);
+      for (int digit = 0; u.editing(); digit++) {
+        shot(("zd-" + std::to_string(imperial) + "-" + std::to_string(item) + "-" + std::to_string(digit)).c_str(), u, m, d);
+        u.handle(UiSelect, d, m, 0);
+      }
+    }
+  }
+  {
+    DpvModel l = m;
+    l.depthValid = false; l.banner = "NO DEPTH SENSOR"; l.bannerLevel = BannerAlarm; l.signalLost = true;
+    l.dpvValid = l.chargeValid = l.motorValid = l.rangeValid = false;
+    shot("zd-lost-in-dive", DpvUi(), l, s);
+  }
+  m.banner = "SIM: WAITING FOR SENDER"; m.handsetPercent = 100;
   shot("d-settings-banner", ui, m, s);
   while (ui.item() != DpvUi::ItemUnits) ui.handle(UiNext, s, m, 0);
   ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
@@ -500,7 +579,7 @@ static void screenshots() {
   {
     DpvSettings p;
     DpvModel top = m;
-    top.atSurface = true; top.pressure = 1012.6f; top.depth = 0; top.diveSeconds = 0;
+    top.diving = false; top.pressure = 1012.6f; top.depth = 0; top.diveSeconds = 0;
     DpvModel after = top;
     after.diveSeconds = 7384; after.banner = "DPV BATTERY LOW"; after.bannerLevel = BannerAlarm; after.chargePercent = 8;
     DpvUi u;

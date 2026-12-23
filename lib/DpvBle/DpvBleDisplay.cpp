@@ -94,6 +94,7 @@ void DpvBleDisplay::startPairing(uint32_t now) {
   pairingActive = true;
   portEXIT_CRITICAL(&lock);
   _pairing = true;
+  _pairingFailed = false;
   _pairingAt = now;
 }
 
@@ -126,6 +127,7 @@ void DpvBleDisplay::update(uint32_t now) {
     _newlyPaired = strongestId;  // 0 if none was heard, which keeps the old pairing
     portEXIT_CRITICAL(&lock);
     _pairing = false;
+    _pairingFailed = !_newlyPaired;
     if (_newlyPaired) setPaired(_newlyPaired);
   }
 
