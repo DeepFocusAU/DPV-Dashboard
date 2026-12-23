@@ -3,13 +3,37 @@
 
 static const char *const SPACE = "dpv";
 
+// Each DPV's settings have its sender id in their names. 0000 is before pairing.
+struct ProfileKey {
+  char text[16];
+  ProfileKey(const char *name, uint16_t sender) { snprintf(text, sizeof(text), "%s%04X", name, sender); }
+  operator const char *() const { return text; }
+};
+
+static bool loadProfile(Preferences &p, uint16_t sender, DpvProfile &d) {
+  if (!p.isKey(ProfileKey("cap", sender))) return false;
+  d.capacityWh = p.getUShort(ProfileKey("cap", sender), 0);
+  d.cells = p.getUChar(ProfileKey("cells", sender), 0);
+  d.maxWatts = p.getUShort(ProfileKey("watts", sender), 0);
+  d.whPer100mSingle = p.getUChar(ProfileKey("single", sender), 0);
+  d.whPer100mDoubles = p.getUChar(ProfileKey("doubles", sender), 0);
+  return true;
+}
+
+void settingsSelectDpv(DpvSettings &s, uint16_t sender) {
+  DpvProfile saved;
+  Preferences p;
+  bool found = p.begin(SPACE, true) && loadProfile(p, sender, saved);
+  p.end();
+  // What was entered before the first pairing is kept for the DPV then paired
+  if (found || (s.pairedSender && s.pairedSender != sender)) static_cast<DpvProfile &>(s) = saved;
+  s.pairedSender = sender;
+}
+
 DpvSettings settingsLoad() {
   DpvSettings s;
   Preferences p;
   if (!p.begin(SPACE, true)) return s;  // Nothing saved yet
-  s.capacityWh = p.getUShort("capacity", s.capacityWh);
-  s.whPer100mSingle = p.getUChar("single", s.whPer100mSingle);
-  s.whPer100mDoubles = p.getUChar("doubles", s.whPer100mDoubles);
   s.doubles = p.getBool("mode", s.doubles);
   s.freshWater = p.getBool("fresh", s.freshWater);
   s.imperial = p.getBool("imperial", s.imperial);
@@ -18,6 +42,11 @@ DpvSettings settingsLoad() {
   s.sleepAfter = p.getUChar("sleep", s.sleepAfter) % SLEEP_COUNT;
   s.flipScreen = p.getBool("flip", s.flipScreen);
   s.pairedSender = p.getUShort("sender", s.pairedSender);
+  if (!loadProfile(p, s.pairedSender, s)) {  // Saved by firmware that had one set for all DPVs
+    s.capacityWh = p.getUShort("capacity", 0);
+    s.whPer100mSingle = p.getUChar("single", 0);
+    s.whPer100mDoubles = p.getUChar("doubles", 0);
+  }
   p.end();
   return s;
 }
@@ -25,9 +54,11 @@ DpvSettings settingsLoad() {
 bool settingsSave(const DpvSettings &s) {
   Preferences p;
   if (!p.begin(SPACE, false)) return false;
-  bool ok = p.putUShort("capacity", s.capacityWh) > 0;
-  ok = p.putUChar("single", s.whPer100mSingle) > 0 && ok;
-  ok = p.putUChar("doubles", s.whPer100mDoubles) > 0 && ok;
+  bool ok = p.putUShort(ProfileKey("cap", s.pairedSender), s.capacityWh) > 0;
+  ok = p.putUChar(ProfileKey("cells", s.pairedSender), s.cells) > 0 && ok;
+  ok = p.putUShort(ProfileKey("watts", s.pairedSender), s.maxWatts) > 0 && ok;
+  ok = p.putUChar(ProfileKey("single", s.pairedSender), s.whPer100mSingle) > 0 && ok;
+  ok = p.putUChar(ProfileKey("doubles", s.pairedSender), s.whPer100mDoubles) > 0 && ok;
   ok = p.putBool("mode", s.doubles) > 0 && ok;
   ok = p.putBool("fresh", s.freshWater) > 0 && ok;
   ok = p.putBool("imperial", s.imperial) > 0 && ok;

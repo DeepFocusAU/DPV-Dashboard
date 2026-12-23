@@ -11,12 +11,22 @@ enum SimulatorMode : uint8_t {
   SimulatorModeCount
 };
 
-// Saved on the display. The simulator mode is deliberately not in here: a
-// restart always goes back to START_SIMULATOR in src/main.cpp.
-struct DpvSettings {
+// Describes one DPV. Saved separately for each one, by its sender's id, and
+// swapped when a different sender is paired.
+struct DpvProfile {
   uint16_t capacityWh = 0;         // 0 = not set, so no percentage or range is shown
+  uint8_t cells = 0;               // Lithium cells in series, 0 = not set
+  uint16_t maxWatts = 0;           // Motor at full power, 0 = not set
   uint8_t whPer100mSingle = 0;     // 0 = not set
   uint8_t whPer100mDoubles = 0;    // 0 = not set
+};
+
+static const float CELL_EMPTY_VOLTS = 3.0f;
+static const float CELL_FULL_VOLTS = 4.2f;
+
+// Saved on the display. The simulator mode is deliberately not in here: a
+// restart always goes back to START_SIMULATOR in src/main.cpp.
+struct DpvSettings : DpvProfile {
   bool doubles = false;
   bool freshWater = false;
   bool imperial = false;           // Display only: everything is stored in metric

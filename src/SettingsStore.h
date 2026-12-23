@@ -6,6 +6,8 @@
 
 DpvSettings settingsLoad();
 bool settingsSave(const DpvSettings &s);
+// Switches to another DPV, bringing back what was saved for it
+void settingsSelectDpv(DpvSettings &s, uint16_t sender);
 CompassCalibration compassLoad();
 bool compassSave(const CompassCalibration &c);
 

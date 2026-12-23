@@ -163,7 +163,7 @@ static void updateApp(uint32_t now) {
 
   uint16_t sender;
   if (radio.takePaired(sender)) {
-    settings.pairedSender = sender;
+    settingsSelectDpv(settings, sender);
     save();
   }
 }
