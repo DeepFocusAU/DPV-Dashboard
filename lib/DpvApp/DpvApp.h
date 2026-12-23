@@ -16,9 +16,10 @@ enum BannerLevel : uint8_t { BannerWarning, BannerAlarm };
 struct DpvModel {
   bool depthValid = false;
   float depth = 0;
-  float waterTemperature = 0;
+  float waterTemperature = 0;  // From the depth sensor, so valid with it
   uint32_t diveSeconds = 0;
 
+  bool signalLost = false;  // Nothing heard from the DPV. Shown in place of its charge.
   bool dpvValid = false;
   float volts = 0;
   float amps = 0;
@@ -105,7 +106,6 @@ class DpvApp {
     bool setSimulator(SimulatorMode mode);
     SimulatorMode simulator() const { return _mode; }
     bool senderShouldSimulate() const { return _mode == SimulatorSender || _mode == SimulatorBoth; }
-    void resetSimulatedCharge() { _battery.reset(); }
 
     void update(const DpvInputs &in, const DpvSettings &settings);
     const DpvModel &model() const { return _model; }
@@ -113,13 +113,13 @@ class DpvApp {
 
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
-    void chooseBanner(const DpvInputs &in, bool dpvSimulated);
+    void chooseBanner(bool dpvSimulated);
 
     SimulatorMode _mode = SimulatorOff;
     bool _reallyUnderWater = false;
+    bool _depthAnswered = false;  // Since the simulator was started
     uint32_t _lastAt = 0;
     DiveTimer _timer;
-    DpvBatterySim _battery;
     DpvDiveSim _dive;
     DpvModel _model;
 };

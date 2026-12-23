@@ -184,17 +184,33 @@ static void testApp() {
   app.update(in, s);
   CHECK(!app.model().dpvValid && !app.model().rangeValid);
 
-  // Handset simulator needs no sender or sensor, and has no banner of its own
+  // The handset simulator makes up the dive only: the DPV still needs its sender,
+  // and heading and attitude are real
   DpvInputs none;
   none.now = in.now;
   CHECK(app.setSimulator(SimulatorHandset));
   run(app, none, s, 90);
-  CHECK(app.model().dpvValid && app.model().depthValid && app.model().depth > 15);
-  CHECK(app.model().diveSeconds > 60 && !app.model().banner);
-  s.capacityWh = 1;  // Alarms still work
-  run(app, none, s, 300);
-  CHECK(app.model().banner && !strcmp(app.model().banner, "DPV BATTERY LOW"));
-  s.capacityWh = 500;
+  CHECK(app.model().depthValid && app.model().depth > 15 && app.model().diveSeconds > 60);
+  CHECK(app.model().waterTemperature > 10 && !app.model().attitudeValid && !app.model().headingValid);
+  CHECK(!app.model().dpvValid && app.model().signalLost && !app.model().banner);
+  none.attitudeValid = none.headingValid = true; none.roll = 7; none.heading = 123;
+  none.linkFresh = true; none.telemetry.centivolts = 5000; none.telemetry.flags = DPV_FLAG_SIMULATED;
+  app.update(none, s);
+  CHECK(app.model().roll == 7 && app.model().heading == 123 && app.model().volts == 50);
+  CHECK(!app.model().banner && !app.model().signalLost);
+  none.telemetry.deciWattHours = 4600;
+  app.update(none, s);
+  CHECK(!strcmp(app.model().banner, "DPV BATTERY LOW"));  // Alarms still work
+
+  // A depth sensor that answers takes over for good, and restarts the time
+  none.depthValid = true; none.depth = 0.2f; none.waterTemperature = 21;
+  app.update(none, s);
+  CHECK(app.model().depth == 0.2f && app.model().waterTemperature == 21 && app.model().diveSeconds == 0);
+  none.depthValid = false;
+  app.update(none, s);
+  CHECK(!app.model().depthValid && !strcmp(app.model().banner, "NO DEPTH SENSOR") && !app.model().signalLost);
+  none = DpvInputs();
+  none.now = in.now + 200000;
 
   // Both: nothing real is shown while waiting for the sender to switch over
   CHECK(app.setSimulator(SimulatorBoth) && app.senderShouldSimulate());
@@ -370,7 +386,7 @@ static void screenshots() {
 
   DpvModel m;
   m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
-  m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
+  m.waterTemperature = 19.4f; m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
   m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
   m.motorValid = true; m.motorPercent = 60;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
@@ -394,7 +410,7 @@ static void screenshots() {
     h = m; h.heading = 286;
     shot("g-compass-on-course", u, h, s);
     h.heading = 88; h.depth = 123.4f; h.diveSeconds = 7384;
-    h.banner = "NO DPV SIGNAL"; h.bannerLevel = BannerAlarm; h.chargeValid = false;
+    h.banner = "DPV BATTERY LOW"; h.bannerLevel = BannerAlarm; h.chargePercent = 8;
     shot("h-compass-alarm", u, h, s);
     h.heading = 330;
     shot("i-compass-turn-left", u, h, s);
@@ -417,12 +433,13 @@ static void screenshots() {
   low.banner = "DPV BATTERY LOW"; low.bannerLevel = BannerAlarm;
   shot("6-main-low-battery", ui, low, s);
   DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
-  lost.banner = "NO DPV SIGNAL"; lost.bannerLevel = BannerAlarm;
+  lost.signalLost = true;
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
   second.handle(UiNext, s, m, 0);
   second.handle(UiNext, s, m, 0);
   shot("c-attitude-no-signal", second, lost, s);
+  shot("c-attitude-low-battery", second, low, s);
 
   for (int i = 0; i < 3; i++) {
     DpvModel third = m;
@@ -431,6 +448,11 @@ static void screenshots() {
   }
 
   app.setSimulator(SimulatorHandset);
+  in.linkFresh = in.attitudeValid = in.headingValid = true;
+  in.heading = 48; in.roll = -8; in.pitch = 3;
+  DpvBatterySim battery;
+  battery.step(600000);
+  battery.fill(in.telemetry);
   run(app, in, s, 130);
   shot("7-simulator", ui, app.model(), s);
   s.capacityWh = 950; s.whPer100mSingle = 18; s.pairedSender = 0xA41C;
