@@ -5,7 +5,7 @@ heading and attitude. Bluetooth stands in for the final underwater radio during 
 
 | Folder | What it is |
 |---|---|
-| `/` (this project) | Handset firmware: LOLIN D32 Pro with LOLIN TFT 2.4 shield (ILI9341) |
+| `/` (this project) | Handset firmware: LOLIN D32 Pro with an Adafruit 2.0" (ST7789) or LOLIN 2.4" (ILI9341) screen |
 | `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB). Only simulated readings for now |
 | `lib/` | Code shared by both, and the interface |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
@@ -15,19 +15,24 @@ heading and attitude. Bluetooth stands in for the final underwater radio during 
 
 | Part | D32 Pro pins |
 |---|---|
-| Screen | TFT port cable (CS 14, DC 27, RST 33, backlight 32) |
+| Adafruit 2.0" screen | SCK 18, MOSI 23, LCD CS 14, D/C 27, RESET 33, VIN 3.3 V, GND. Optional: BACKLIGHT 32 |
+| or LOLIN 2.4" screen | TFT port cable, which uses the same pins |
 | NEXT button | GPIO 2 to 3.3 V |
 | SELECT button | GPIO 34 to 3.3 V, plus **10k from GPIO 34 to GND** (without it, false presses) |
 | Blue Robotics Bar30 | SDA 21, SCL 22, 3.3 V |
 | Adafruit LSM9DS1 | SDA 21, SCL 22, 3.3 V |
+
+Without the BACKLIGHT wire the Adafruit screen works, but at full brightness only, and turning the screen
+off blanks the picture and leaves the backlight on.
 
 A Bar02 needs `DEPTH_MODEL` changed in `src/Sensors.cpp`. A Bar100 is not supported. How the LSM9DS1
 is mounted is set in the same file.
 
 ## Load the firmware
 
-    pio run -t upload              (handset)
-    pio run -d sender -t upload    (sender)
+    pio run -t upload                (handset with Adafruit 2.0" screen)
+    pio run -e lolin_24 -t upload    (handset with LOLIN 2.4" screen)
+    pio run -d sender -t upload      (sender)
 
 ## Use
 
