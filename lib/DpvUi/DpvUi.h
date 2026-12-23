@@ -2,7 +2,7 @@
   DpvUi.h - The five pages and the settings menu, driven by two buttons.
 
   NEXT    changes page; in settings moves down, or steps the value being edited
-  SELECT  opens settings; in settings starts editing, then saves. Long numbers
+  SELECT  opens settings; in settings opens a menu, or starts editing, then saves. Long numbers
           are set a digit at a time, and SELECT goes to the next digit first.
           On the compass page, locks or clears a heading instead
 */
@@ -29,9 +29,13 @@ class DpvUi {
     enum Page { PageMain, PageCompass, PageAttitude, PagePower, PageSettings, PageCount };
 
     enum Item {
+      ItemDpvMenu, ItemHandsetMenu,
       ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemCells, ItemMaxWatts, ItemSingle, ItemDoubles,
       ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemBack, ItemCount
     };
+
+    // The settings are split up so everything is a few presses away
+    enum Menu { MenuTop, MenuDpv, MenuHandset };
 
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
     // Leaves the menu if it has been left alone
@@ -59,6 +63,7 @@ class DpvUi {
     uint8_t _digit = 0;  // Being edited, for values set a digit at a time
     bool _confirming = false;
     int _lockedHeading = -1;
+    Menu _menu = MenuTop;
     Item _item = ItemDiveMode;
     DpvSettings _draft;  // Value being edited, applied on save
     SimulatorMode _draftSimulator = SimulatorOff;

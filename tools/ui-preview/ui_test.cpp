@@ -40,6 +40,36 @@ static void shot(const char *name, const DpvUi &ui, const DpvModel &m, const Dpv
   fclose(f);
 }
 
+// Presses the buttons needed to select an item, in whichever menu it is. Returns how many.
+static int select(DpvUi &u, DpvUi::Item item, DpvSettings &s, const DpvModel &m, uint32_t now = 0) {
+  int presses = 0;
+  auto find = [&](DpvUi::Item wanted) {
+    DpvUi::Item from = u.item();
+    while (u.item() != wanted) {
+      u.handle(UiNext, s, m, now);
+      presses++;
+      if (u.item() == from) return false;
+    }
+    return true;
+  };
+  auto select = [&] { u.handle(UiSelect, s, m, now); presses++; };
+  if (find(item)) return presses;
+  if (!find(DpvUi::ItemHandsetMenu)) {  // Not in the first menu
+    find(DpvUi::ItemBack);
+    select();
+    if (find(item)) return presses;
+  }
+  for (DpvUi::Item menu : {DpvUi::ItemDpvMenu, DpvUi::ItemHandsetMenu}) {
+    if (!find(menu)) continue;
+    select();
+    if (find(item)) return presses;
+    find(DpvUi::ItemBack);
+    select();
+  }
+  CHECK(!"item found");
+  return presses;
+}
+
 // What the sensor would read in a given attitude, worked out from the rotation
 // matrix independently of the code under test. Field dips 60 degrees, as in
 // southern Australia (negative dip, pointing up).
@@ -426,14 +456,14 @@ static void testUi() {
   ui.handle(UiNext, s, m, now); CHECK(!s.doubles());  // Not applied until saved
   UiActions a = ui.handle(UiSelect, s, m, now); CHECK(s.doubles() && a.saveSettings && !ui.editing());
 
-  ui.handle(UiNext, s, m, now); CHECK(ui.item() == DpvUi::ItemSimulator);
+  select(ui, DpvUi::ItemSimulator, s, m, now);
   ui.handle(UiSelect, s, m, now);
   for (int i = 0; i < 3; i++) { a = ui.handle(UiNext, s, m, now); CHECK(!a.setSimulator); }
   a = ui.handle(UiSelect, s, m, now); CHECK(a.setSimulator && a.simulator == SimulatorBoth);
   m.simulatorAllowed = false;
   ui.handle(UiSelect, s, m, now); CHECK(!ui.editing());
 
-  ui.handle(UiNext, s, m, now); a = ui.handle(UiSelect, s, m, now); CHECK(a.pair);
+  select(ui, DpvUi::ItemPair, s, m, now); a = ui.handle(UiSelect, s, m, now); CHECK(a.pair);
   ui.handle(UiNext, s, m, now); a = ui.handle(UiSelect, s, m, now); CHECK(!a.resetCharge);
   a = ui.handle(UiSelect, s, m, now); CHECK(a.resetCharge);
   ui.handle(UiSelect, s, m, now); ui.handle(UiNext, s, m, now);  // Moving away cancels
@@ -442,7 +472,7 @@ static void testUi() {
     DpvUi u;
     DpvModel lost; lost.signalLost = true;
     u.handle(UiSelect, s, lost, now);
-    while (u.item() != DpvUi::ItemResetCharge) u.handle(UiNext, s, lost, now);
+    select(u, DpvUi::ItemResetCharge, s, lost, now);
     u.handle(UiSelect, s, lost, now);
     CHECK(!u.handle(UiSelect, s, lost, now).resetCharge);  // Nobody to hear it
   }
@@ -452,7 +482,7 @@ static void testUi() {
     DpvSettings d;
     int presses = 0;
     auto set = [&](DpvUi::Item item, std::initializer_list<int> digits) {
-      while (u.item() != item) u.handle(UiNext, d, m, now);
+      select(u, item, d, m, now);
       u.handle(UiSelect, d, m, now); presses = 1;
       UiActions last;
       for (int n : digits) {
@@ -476,16 +506,20 @@ static void testUi() {
   {
     DpvUi u;
     u.handle(UiSelect, s, compass, now);
-    while (u.item() != DpvUi::ItemCompass) u.handle(UiNext, s, compass, now);
+    select(u, DpvUi::ItemCompass, s, compass, now);
     CHECK(u.handle(UiSelect, s, compass, now).calibrateCompass);
     compass.compass = CompassCalibrating;
     CHECK(!u.handle(UiSelect, s, compass, now).calibrateCompass);
   }
 
   // Every value can be stepped all the way round without leaving its limits
-  for (; ui.item() != DpvUi::ItemBack; ui.handle(UiNext, s, m, now)) {
+  m.simulatorAllowed = true;
+  for (int i = 0; i < DpvUi::ItemBack; i++) {
+    DpvUi::Item item = (DpvUi::Item)i;
+    if (item == DpvUi::ItemDpvMenu || item == DpvUi::ItemHandsetMenu || item == DpvUi::ItemDiveMode) continue;
+    select(ui, item, s, m, now);
     ui.handle(UiSelect, s, m, now);
-    if (!ui.editing()) { CHECK(ui.item() == DpvUi::ItemCompass); continue; }
+    if (!ui.editing()) { CHECK(item == DpvUi::ItemCompass || item == DpvUi::ItemPair || item == DpvUi::ItemResetCharge); continue; }
     for (int i = 0; i < 300; i++) {
       ui.handle(UiNextHeld, s, m, now);
       ui.render(canvas, m, s);
@@ -499,7 +533,24 @@ static void testUi() {
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
     CHECK(s.sleepAfter < SLEEP_COUNT);
   }
+  // Back to the first menu, then out with a second press
+  select(ui, DpvUi::ItemPair, s, m, now); select(ui, DpvUi::ItemBack, s, m, now);
+  ui.handle(UiSelect, s, m, now); CHECK(ui.inMenu() && ui.item() == DpvUi::ItemBack);
   ui.handle(UiSelect, s, m, now); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain);
+  {
+    // Common tasks stay short
+    DpvUi u;
+    DpvSettings d;
+    u.handle(UiSelect, d, m, now);
+    CHECK(select(u, DpvUi::ItemCompass, d, m, now) == 1);
+    CHECK(select(u, DpvUi::ItemBack, d, m, now) == 3);
+    u.handle(UiSelect, d, m, now); u.handle(UiSelect, d, m, now); CHECK(u.inMenu() && u.item() == DpvUi::ItemDiveMode);
+    // Left alone inside a menu, it opens at the first one again
+    select(u, DpvUi::ItemUnits, d, m, now);
+    u.tick(now + 61000, m); CHECK(!u.inMenu());
+    u.handle(UiSelect, d, m, now); CHECK(u.item() == DpvUi::ItemDiveMode);
+    u.handle(UiNext, d, m, now); CHECK(u.item() == DpvUi::ItemCompass);
+  }
 
   // Pairing finishes in the background, possibly while something else is being edited
   {
@@ -514,7 +565,7 @@ static void testUi() {
     CHECK(p.doubles() && p.pairedSender == 0xA41C);
 
     // Another DPV's settings arrive while the old one's are being edited
-    while (u.item() != DpvUi::ItemCapacity) u.handle(UiNext, p, m, now);
+    select(u, DpvUi::ItemCapacity, p, m, now);
     u.handle(UiSelect, p, m, now);
     u.handle(UiNext, p, m, now);
     p.pairedSender = 0xB007; p.capacityWh = 700; p.cells = 14; p.maxWatts = 1200;
@@ -528,16 +579,19 @@ static void testUi() {
     c.diveMode = DiveCompass; c.capacityWh = 950;
     while (u.page() != DpvUi::PageSettings) { u.handle(UiNext, c, m, now); CHECK(u.page() != DpvUi::PagePower); }
     u.handle(UiSelect, c, m, now); CHECK(u.item() == DpvUi::ItemDiveMode);
-    u.handle(UiNext, c, m, now); CHECK(u.item() == DpvUi::ItemSimulator);
+    for (auto item : {DpvUi::ItemCompass, DpvUi::ItemHandsetMenu, DpvUi::ItemBack, DpvUi::ItemDiveMode}) {
+      u.handle(UiNext, c, m, now); CHECK(u.item() == item);  // No DPV menu
+    }
+    select(u, DpvUi::ItemSimulator, c, m, now);
     DpvModel free;
     u.handle(UiSelect, c, free, now);
     u.handle(UiNext, c, free, now); u.handle(UiNext, c, free, now);
     CHECK(u.handle(UiSelect, c, free, now).simulator == SimulatorOff);  // The sender's modes are skipped
-    u.handle(UiNext, c, m, now); CHECK(u.item() == DpvUi::ItemWater);
-    while (u.item() != DpvUi::ItemDiveMode) u.handle(UiNext, c, m, now);
+    select(u, DpvUi::ItemBack, c, m, now); u.handle(UiSelect, c, m, now);
+    select(u, DpvUi::ItemDiveMode, c, m, now);
     u.handle(UiSelect, c, m, now); u.handle(UiNext, c, m, now); u.handle(UiSelect, c, m, now);
     CHECK(c.diveMode == DiveSingle && c.capacityWh == 950);
-    u.handle(UiNext, c, m, now); u.handle(UiNext, c, m, now); CHECK(u.item() == DpvUi::ItemPair);
+    select(u, DpvUi::ItemDpvMenu, c, m, now); u.handle(UiSelect, c, m, now); CHECK(u.item() == DpvUi::ItemPair);
   }
 
   ui.handle(UiSelect, s, m, 1000);
@@ -643,14 +697,28 @@ static void screenshots() {
     DpvUi u = ui;
     DpvSettings d = s;
     d.cells = 13; d.maxWatts = 1000;
-    while (u.item() != DpvUi::ItemMaxWatts) u.handle(UiNext, d, m, 0);
+    select(u, DpvUi::ItemMaxWatts, d, m, 0);
     shot("y-settings-dpv", u, m, d);
   }
-  ui.handle(UiNext, s, m, 0); ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
+  {
+    DpvUi u = ui;
+    DpvSettings d = s;
+    select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);
+    select(u, DpvUi::ItemSingle, d, m); shot("ze-dpv-menu-end", u, m, d);
+    select(u, DpvUi::ItemWater, d, m); shot("ze-handset-menu", u, m, d);
+    for (int percent : {33, 8}) {
+      DpvModel low = m;
+      low.handsetPercent = percent;
+      shot(("ze-low-main-" + std::to_string(percent)).c_str(), DpvUi(), low, s);
+      u = DpvUi(); u.handle(UiNext, d, m, 0);
+      shot(("ze-low-compass-" + std::to_string(percent)).c_str(), u, low, s);
+    }
+  }
+  select(ui, DpvUi::ItemSimulator, s, m); ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
   shot("9-settings-editing", ui, m, s);
   ui.handle(UiSelect, s, m, 0);
   m.compass = CompassCalibrating; m.calibrationSeconds = 24;
-  while (ui.item() != DpvUi::ItemCompass) ui.handle(UiNext, s, m, 0);
+  select(ui, DpvUi::ItemCompass, s, m, 0);
   shot("a-settings-calibrating", ui, m, s);
   for (bool imperial : {false, true}) {
     DpvUi u;
@@ -659,7 +727,7 @@ static void screenshots() {
     d.capacityWh = 950; d.whPer100mDoubles = 25; d.maxWatts = 1250;
     u.handle(UiSelect, d, m, 0);
     for (auto item : {DpvUi::ItemCapacity, DpvUi::ItemDoubles}) {
-      while (u.item() != item) u.handle(UiNext, d, m, 0);
+      select(u, item, d, m, 0);
       u.handle(UiSelect, d, m, 0);
       for (int digit = 0; u.editing(); digit++) {
         shot(("zd-" + std::to_string(imperial) + "-" + std::to_string(item) + "-" + std::to_string(digit)).c_str(), u, m, d);
@@ -675,7 +743,7 @@ static void screenshots() {
   }
   m.banner = "SIM: WAITING FOR SENDER"; m.handsetPercent = 100;
   shot("d-settings-banner", ui, m, s);
-  while (ui.item() != DpvUi::ItemUnits) ui.handle(UiNext, s, m, 0);
+  select(ui, DpvUi::ItemUnits, s, m, 0);
   ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
   CHECK(!s.imperial);
   UiActions a = ui.handle(UiSelect, s, m, 0);
