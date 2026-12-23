@@ -1,14 +1,20 @@
 /*
   DPV sender unit.
-  Sends one reading a second. The simulator always starts off and is switched
-  from the display's settings menu, or by typing "sim on" / "sim off" over USB.
+  Sends one reading a second. The simulator starts off, except on the ESP32-C3
+  test sender (DPV_START_SIMULATOR). It is switched from the display's settings
+  menu, or by typing "sim on" / "sim off" over USB.
 */
 #include <Arduino.h>
 #include <DpvBle.h>
 #include "ReadingSource.h"
 
-#ifdef DPV_T_DISPLAY
+#if defined(DPV_T_DISPLAY) || defined(DPV_C3_OLED)
+#define DPV_HAS_SCREEN
 #include "SenderScreen.h"
+#endif
+
+#ifndef DPV_LED_ON
+#define DPV_LED_ON HIGH
 #endif
 
 static DpvBleSender radio;
@@ -21,7 +27,7 @@ static uint32_t nextReadingAt = 0;
 
 static void setLed(bool on) {
 #ifdef DPV_LED_PIN
-  digitalWrite(DPV_LED_PIN, on);
+  digitalWrite(DPV_LED_PIN, on ? DPV_LED_ON : !DPV_LED_ON);
 #else
   (void)on;
 #endif
@@ -54,19 +60,25 @@ static void readSerial() {
 void setup() {
   setCpuFrequencyMhz(80);
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(1);  // Don't hold up the radio if the PC stops reading
+#endif
 #ifdef DPV_LED_PIN
   pinMode(DPV_LED_PIN, OUTPUT);
 #endif
   setLed(false);
 
   reading.senderId = (uint16_t)(ESP.getEfuseMac() >> 32);
-#ifdef DPV_T_DISPLAY
+#ifdef DPV_HAS_SCREEN
   senderScreenBegin();
 #endif
   bool ok = radio.begin(reading.senderId);
   Serial.printf("\nDPV SENDER, id %04X\n", reading.senderId);
   if (!ok) Serial.println("ERROR: Bluetooth did not start correctly");
   Serial.println("Commands: sim on | sim off");
+#ifdef DPV_START_SIMULATOR
+  setSimulator(true);
+#endif
   nextReadingAt = millis();
 }
 
@@ -93,7 +105,7 @@ void loop() {
                   (reading.flags & DPV_FLAG_SIMULATED) ? "  SIMULATED" : "",
                   (reading.flags & DPV_FLAG_NO_SENSOR) ? "  NO SENSOR" : "",
                   ok ? "" : "  ERROR: not sent");
-#ifdef DPV_T_DISPLAY
+#ifdef DPV_HAS_SCREEN
     senderScreenShow(reading, ok);
 #endif
     setLed(ok);

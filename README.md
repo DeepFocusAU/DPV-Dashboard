@@ -6,7 +6,7 @@ heading and attitude. Bluetooth stands in for the final underwater radio during 
 | Folder | What it is |
 |---|---|
 | `/` (this project) | Handset firmware: LOLIN D32 Pro with an Adafruit 2.0" (ST7789) or LOLIN 2.4" (ILI9341) screen |
-| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB). Only simulated readings for now |
+| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB), or a small ESP32-C3 board with a 0.42" OLED as a test sender. Only simulated readings for now |
 | `lib/` | Code shared by both, and the interface |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
 | `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
@@ -32,7 +32,11 @@ is mounted is set in the same file.
 
     pio run -t upload                (handset with Adafruit 2.0" screen)
     pio run -e lolin_24 -t upload    (handset with LOLIN 2.4" screen)
-    pio run -d sender -t upload      (sender)
+    pio run -d sender -t upload      (sender, T-Display)
+    pio run -d sender -e c3_oled -t upload    (test sender, ESP32-C3 with OLED)
+
+The ESP32-C3 test sender starts with its simulator on. Its screen shows the state and sender id, volts and
+amps, energy used and temperature, and the number of the last reading sent.
 
 ## Use
 
