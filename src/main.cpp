@@ -19,8 +19,8 @@
 
 static const uint32_t FRAME_MS = 50;
 static const int BACKLIGHT_CHANNEL = 0;
-// FOR TESTING: starts with made up data, needing no sender or sensors. Set to
-// SimulatorOff before diving with it.
+// FOR TESTING: starts with made up depth, time and temperature while the depth
+// sensor is missing. Set to SimulatorOff before diving with it.
 static const SimulatorMode START_SIMULATOR = SimulatorHandset;
 
 static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
@@ -73,10 +73,7 @@ static void press(UiEvent event, uint32_t now) {
     calibrationFailed = false;
     sensorsStartCompassCalibration();
   }
-  if (actions.resetCharge) {
-    if (app.simulator() == SimulatorHandset) app.resetSimulatedCharge();
-    else radio.requestEnergyReset(now);
-  }
+  if (actions.resetCharge) radio.requestEnergyReset(now);
 }
 
 // LiPo cell voltage to percent, averaged because the ESP32's ADC is noisy

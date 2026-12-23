@@ -181,8 +181,13 @@ static Ink chargeInk(float percent) {
 }
 static Ink powerInk(float percent) { return chargeInk(100 - percent); }
 
-// The DPV's charge, along the bottom of every page
+// The DPV's charge, or a warning if it can't be heard, along the bottom of every page
 static void dpvBattery(Canvas &c, const DpvModel &m) {
+  if (m.signalLost) {
+    c.fillRect(0, 219, Canvas::WIDTH, Canvas::HEIGHT - 219, INK_RED);
+    c.text(Canvas::WIDTH / 2, 225, "NO DPV SIGNAL", fontSmall, INK_WHITE, AlignCentre);
+    return;
+  }
   const int y = 223, width = 242, height = 12;
   c.roundRect(10, y + 1, width, height, height / 2, INK_DIM);
   if (m.chargeValid && m.chargePercent > 0) {
@@ -209,16 +214,27 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
-// The handset's own battery, at the top centre of the main, compass and power pages
-static void handsetBattery(Canvas &c, int y, int percent) {
+// Water temperature and the handset's own battery, between the labels at the top
+// of the main, compass and power pages. y is the top of those labels.
+static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s) {
+  char text[16];
+  if (m.depthValid) {
+    float degrees = s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature;
+    snprintf(text, sizeof(text), "%ld\x7f%c", lroundf(degrees), s.imperial ? 'F' : 'C');
+  } else {
+    snprintf(text, sizeof(text), "--");
+  }
+  c.text(122, y - 2, text, fontBody, INK_WHITE, AlignCentre);
+
+  int percent = m.handsetPercent;
   if (percent < 0) return;  // Running from USB
-  const int left = 138, width = 42;
+  y -= 3;
+  const int left = 176, width = 42;
   if (percent > 100) percent = 100;
   c.roundRect(left, y, width, 16, 5, INK_DIM);
   c.roundRect(left + width + 1, y + 5, 2, 6, 1, INK_LABEL);
   int w = width * percent / 100;
   if (w < 4) w = 4;
-  char text[16];
   snprintf(text, sizeof(text), "%d%%", percent);
   Ink ink = chargeInk(percent);
   // Green and amber need black text, and the empty part white
@@ -342,7 +358,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   const Layout &at = m.banner ? BELOW_BANNER : FULL;
 
   // Depth and time
-  handsetBattery(c, at.top - 3, m.handsetPercent);
+  topRow(c, at.top, m, s);
   c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
   formatDepth(m, s, text, sizeof(text));
   int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
@@ -397,7 +413,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
     c.text(x, y + 17, text, fontLarge, ink, align);
   };
 
-  handsetBattery(c, at.top - 3, m.handsetPercent);
+  topRow(c, at.top, m, s);
   c.text(10, at.top, s.imperial ? "RANGE mi" : "RANGE km", fontSmall, INK_LABEL);
   formatRange(m, s, text, sizeof(text));
   c.text(8, at.hero, text, fontHero, INK_WHITE);
@@ -432,7 +448,7 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
   const int cx = 160, cy = at.cy, r = at.radius, bottom = 216;
   char text[24];
 
-  handsetBattery(c, at.top - 3, m.handsetPercent);
+  topRow(c, at.top, m, s);
   c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
   formatDepth(m, s, text, sizeof(text));
   c.text(10, at.value, text, fontLarge, INK_WHITE);

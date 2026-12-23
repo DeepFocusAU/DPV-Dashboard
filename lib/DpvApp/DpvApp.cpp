@@ -28,7 +28,7 @@ bool DpvApp::setSimulator(SimulatorMode mode) {
   if (mode == _mode) return true;
   _mode = mode;
   _timer.reset();
-  _battery.reset();
+  _depthAnswered = false;
   _dive.reset();
   return true;
 }
@@ -43,39 +43,37 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.simulator = _mode;
   _model.simulatorAllowed = !_reallyUnderWater;
 
-  if (simulatesDepth()) {
+  // Live readings always win. Once the depth sensor has answered, losing it shows
+  // as a fault and not as made up depth.
+  if (simulatesDepth() && in.depthValid && !_depthAnswered) {
+    _depthAnswered = true;
+    _timer.reset();
+  }
+  if (simulatesDepth() && !_depthAnswered) {
     _dive.step(elapsed);
     _model.depthValid = true;
     _model.depth = _dive.depth;
     _model.waterTemperature = _dive.temperatureC;
-    _model.attitudeValid = _model.headingValid = true;
-    _model.heading = _dive.heading;
-    _model.roll = _dive.roll;
-    _model.pitch = _dive.pitch;
   } else {
     _model.depthValid = in.depthValid;
     _model.depth = in.depth > 0 ? in.depth : 0;
     _model.waterTemperature = in.waterTemperature;
-    _model.attitudeValid = in.attitudeValid;
-    _model.headingValid = in.headingValid;
-    _model.heading = in.heading;
-    _model.roll = in.roll;
-    _model.pitch = in.pitch;
   }
+  _model.attitudeValid = in.attitudeValid;
+  _model.headingValid = in.headingValid;
+  _model.heading = in.heading;
+  _model.roll = in.roll;
+  _model.pitch = in.pitch;
   if (_model.depthValid) _timer.update(_model.depth, in.now);
   _model.diveSeconds = _timer.seconds();
 
-  DpvTelemetry t = in.telemetry;
+  const DpvTelemetry &t = in.telemetry;
   bool valid = in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);
-  if (_mode == SimulatorHandset) {
-    _battery.step(elapsed);
-    _battery.fill(t);
-    valid = true;
-  }
   bool simulated = valid && (t.flags & DPV_FLAG_SIMULATED);
   // While waiting for the sender to start simulating, don't mix in real data
   if (senderShouldSimulate() && !simulated) valid = false;
 
+  _model.signalLost = !in.linkFresh;
   _model.dpvValid = valid;
   _model.volts = t.centivolts / 100.0f;
   _model.amps = t.deciamps / 10.0f;
@@ -100,21 +98,18 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.motorValid = valid && maxWatts > 0;
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
-  chooseBanner(in, simulated);
+  chooseBanner(simulated);
 }
 
-void DpvApp::chooseBanner(const DpvInputs &in, bool dpvSimulated) {
+void DpvApp::chooseBanner(bool dpvSimulated) {
   _model.bannerLevel = BannerWarning;
   if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIMULATOR: WAITING FOR SENDER";
   // Other made up data is not marked, except on a real dive
   else if (dpvSimulated && _reallyUnderWater) _model.banner = "SIMULATED DPV DATA";
   else {
     _model.bannerLevel = BannerAlarm;
-    bool signal = in.linkFresh || dpvSimulated;
-    if (!_model.depthValid && !signal) _model.banner = "NO DEPTH SENSOR, NO DPV SIGNAL";
-    else if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
-    else if (!signal) _model.banner = "NO DPV SIGNAL";
-    else if (!_model.dpvValid) _model.banner = "DPV SENDER HAS NO SENSOR";
+    if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
+    else if (!_model.dpvValid && !_model.signalLost) _model.banner = "DPV SENDER HAS NO SENSOR";
     else if (_model.chargeValid && _model.chargePercent < CHARGE_ALARM_PERCENT) _model.banner = "DPV BATTERY LOW";
     else _model.banner = nullptr;
   }
