@@ -70,11 +70,14 @@ void setup() {
 
   reading.senderId = (uint16_t)(ESP.getEfuseMac() >> 32);
 #ifdef DPV_HAS_SCREEN
-  senderScreenBegin();
+  bool screenOk = senderScreenBegin();
 #endif
   bool ok = radio.begin(reading.senderId);
   Serial.printf("\nDPV SENDER, id %04X\n", reading.senderId);
   if (!ok) Serial.println("ERROR: Bluetooth did not start correctly");
+#ifdef DPV_HAS_SCREEN
+  Serial.println(screenOk ? "Screen started" : "ERROR: screen not answering");
+#endif
   Serial.println("Commands: sim on | sim off");
 #ifdef DPV_START_SIMULATOR
   setSimulator(true);

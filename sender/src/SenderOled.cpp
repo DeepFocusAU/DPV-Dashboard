@@ -9,11 +9,14 @@ static const int WIDTH = 72, LINE = 10;
 
 static U8G2_SSD1306_72X40_ER_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
 
-void senderScreenBegin() {
+bool senderScreenBegin() {
   Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.beginTransmission(0x3C);
+  bool found = Wire.endTransmission() == 0;
   oled.setBusClock(400000);
   oled.begin();
   oled.setFont(u8g2_font_5x7_tr);  // 14 characters a line
+  return found;
 }
 
 // Four lines: state and sender id, volts and amps, energy and temperature, reading number

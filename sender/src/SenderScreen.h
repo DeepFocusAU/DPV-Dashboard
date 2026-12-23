@@ -5,7 +5,8 @@
 
 #include <DpvTelemetry.h>
 
-void senderScreenBegin();
+// False if the screen does not answer. The T-Display's can't be checked.
+bool senderScreenBegin();
 void senderScreenShow(const DpvTelemetry &reading, bool sent);
 
 #endif
