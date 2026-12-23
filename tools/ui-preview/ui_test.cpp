@@ -231,6 +231,25 @@ static void testApp() {
   none = DpvInputs();
   none.now = in.now + 200000;
 
+  // Pressure in place of depth, until a dive starts and again once it ends
+  {
+    DpvApp surface;
+    DpvInputs i;
+    surface.update(i, s);
+    CHECK(!surface.model().atSurface);  // Unknown without a sensor
+    i.depthValid = true; i.pressure = 1009;
+    const struct { float depth; bool atSurface; } STEPS[] = {
+        {-0.04f, true}, {0.4f, true}, {0.6f, false}, {0.4f, false}, {5, false}, {0.35f, false}, {0.2f, true}, {0.4f, true}};
+    for (auto step : STEPS) {
+      i.now += 1000; i.depth = step.depth;
+      surface.update(i, s);
+      CHECK(surface.model().atSurface == step.atSurface && surface.model().pressure == 1009);
+    }
+    i.depth = 5; surface.update(i, s);
+    i.depthValid = false; surface.update(i, s);
+    CHECK(!surface.model().depthValid && !surface.model().atSurface);
+  }
+
   // Both: nothing real is shown while waiting for the sender to switch over
   CHECK(app.setSimulator(SimulatorBoth) && app.senderShouldSimulate());
   DpvInputs radio = none;
@@ -534,6 +553,26 @@ static void screenshots() {
   s.diveMode = DiveDoubles; wide.wattHoursUsed = 2999;
   shot("v-power-extreme", ui, wide, s);
   shot("w-power-no-signal", ui, lost, s);
+
+  {
+    DpvSettings p;
+    DpvModel top = m;
+    top.atSurface = true; top.pressure = 1012.6f; top.depth = 0; top.diveSeconds = 0;
+    DpvModel after = top;
+    after.diveSeconds = 7384; after.banner = "DPV BATTERY LOW"; after.bannerLevel = BannerAlarm; after.chargePercent = 8;
+    DpvUi u;
+    shot("zs-main", u, top, p);
+    shot("zs-main-after", u, after, p);
+    p.diveMode = DiveCompass;
+    shot("zs-main-compass-mode", u, top, p);
+    p.diveMode = DiveSingle;
+    u.handle(UiNext, p, top, 0);
+    shot("zs-compass", u, top, p);
+    shot("zs-compass-after", u, after, p);
+    u.handle(UiNext, p, top, 0);
+    shot("zs-attitude", u, top, p);
+    shot("zs-attitude-after", u, after, p);
+  }
 
   s.diveMode = DiveCompass;
   m.compass = CompassReady;

@@ -281,10 +281,14 @@ static void formatTime(uint32_t seconds, char *out, size_t size) {
   snprintf(out, size, "%u:%02u", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
 }
 
-static const char *depthLabel(const DpvSettings &s) { return s.imperial ? "DEPTH ft" : "DEPTH m"; }
+static const char *depthLabel(const DpvModel &m, const DpvSettings &s) {
+  if (m.depthValid && m.atSurface) return "PRESS mbar";
+  return s.imperial ? "DEPTH ft" : "DEPTH m";
+}
 
 static void formatDepth(const DpvModel &m, const DpvSettings &s, char *out, size_t size) {
   if (!m.depthValid) snprintf(out, size, "--");
+  else if (m.atSurface) snprintf(out, size, "%ld", lroundf(m.pressure));
   else if (s.imperial) snprintf(out, size, "%ld", lroundf(m.depth * FEET_PER_METRE));
   else snprintf(out, size, "%.1f", m.depth);
 }
@@ -395,7 +399,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
 
   // Depth and time
   topRow(c, at.top, m, s, !noDpv);
-  c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
+  c.text(10, at.top, depthLabel(m, s), fontSmall, INK_LABEL);
   formatDepth(m, s, text, sizeof(text));
   int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
   c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
@@ -497,7 +501,7 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
   char text[24];
 
   topRow(c, at.top, m, s);
-  c.text(10, at.top, depthLabel(s), fontSmall, INK_LABEL);
+  c.text(10, at.top, depthLabel(m, s), fontSmall, INK_LABEL);
   formatDepth(m, s, text, sizeof(text));
   c.text(10, at.value, text, fontLarge, INK_WHITE);
   c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
@@ -612,7 +616,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   c.ring(cx, cy, 3, 3, INK_AMBER);
 
   formatDepth(m, s, text, sizeof(text));
-  c.text(310, at.top, depthLabel(s), fontSmall, INK_LABEL, AlignRight);
+  c.text(310, at.top, depthLabel(m, s), fontSmall, INK_LABEL, AlignRight);
   c.text(310, at.depth, text, fontLarge, INK_WHITE, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!m.depthValid) snprintf(text, sizeof(text), "--");
