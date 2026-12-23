@@ -60,6 +60,11 @@ dive turns the screen back on.
 At the surface, pages show the depth sensor's pressure in millibar in place of depth. Depth appears
 when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
 
+Zero depth is the air pressure measured in the first 10 seconds after a start or wake, so leave the
+handset still and out of the water that long. It then follows the weather. If the handset starts under
+water, it uses the last air pressure it measured. The one case it can't recognise is starting while held
+still less than about 0.7 m down: depth then reads too shallow by that much, until it comes up.
+
 Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
 dive mode. Until then they show `--`. Battery cells is the number of lithium cells in series. The
 volts on the power page turn red outside 3.0 to 4.25 V a cell. The motor bar needs the motor's

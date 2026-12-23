@@ -1,6 +1,7 @@
 #include "Sensors.h"
 #include <Arduino.h>
 #include <MS5837.h>
+#include <SurfacePressure.h>
 #include <Wire.h>
 #include "Lsm9ds1.h"
 #include "Pins.h"
@@ -10,6 +11,7 @@ static const uint8_t DEPTH_MODEL = MS5837::MS5837_30BA;
 static const uint8_t DEPTH_ADDRESS = 0x76;
 static const float DENSITY_SALT = 1029;  // kg/m^3
 static const float DENSITY_FRESH = 997;
+static const float GRAVITY = 9.80665f;
 
 static const uint32_t STEP_MS = 20;
 static const uint32_t RETRY_MS = 1000;
@@ -27,6 +29,7 @@ static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static SensorData shared;
 static volatile float density = DENSITY_SALT;
 static volatile bool startCalibration = false;
+static SurfacePressure surface;
 static CompassCalibration calibration;
 static CompassCalibration finishedCalibration;
 static bool calibrationFinished = false;
@@ -52,6 +55,7 @@ static void stepDepth(SensorData &data, uint32_t now) {
     if (state != Missing) Serial.println("Depth sensor stopped answering");
     state = Missing;
     data.depthValid = false;
+    surface.lost();
     nextAt = now + RETRY_MS;
     return;
   }
@@ -76,15 +80,17 @@ static void stepDepth(SensorData &data, uint32_t now) {
       state = Finish;
       break;
     case Finish:
-      sensor.setFluidDensity(density);
       if (!sensor.finish()) {
         Serial.println("Depth reading failed");
         state = Missing;
         data.depthValid = false;
+        surface.lost();
         break;
       }
-      data.depth = sensor.depth();
       data.pressure = sensor.pressure();
+      surface.update(data.pressure, now);
+      data.depth = surface.decided() ? (data.pressure - surface.mbar()) * 100 / (density * GRAVITY) : 0;
+      if (surface.measured()) data.surfacePressure = surface.mbar();
       data.waterTemperature = sensor.temperature();
       data.depthValid = true;
       state = StartPressure;
@@ -161,9 +167,10 @@ static void sensorTask(void *) {
 
 void sensorsSetWater(bool freshWater) { density = freshWater ? DENSITY_FRESH : DENSITY_SALT; }
 
-void sensorsBegin(bool freshWater, const CompassCalibration &compass) {
+void sensorsBegin(bool freshWater, const CompassCalibration &compass, float savedSurface) {
   sensorsSetWater(freshWater);
   calibration = compass;
+  surface = SurfacePressure(savedSurface);
   Wire.begin(PIN_SDA, PIN_SCL);
   xTaskCreatePinnedToCore(sensorTask, "sensors", 4096, nullptr, 2, nullptr, 0);
 }
