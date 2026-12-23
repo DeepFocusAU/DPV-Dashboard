@@ -86,8 +86,9 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.roll = in.roll;
   _model.pitch = in.pitch;
   if (_model.depthValid) _timer.update(_model.depth, in.now);
+  else if (_timer.submerged()) _timer.update(DIVE_START_METRES, in.now);  // Sensor lost: assume still diving
   _model.diveSeconds = _timer.seconds();
-  _model.atSurface = _model.depthValid && !_timer.submerged();
+  _model.diving = _timer.submerged();
 
   const DpvTelemetry &t = in.telemetry;
   bool valid = !settings.compassOnly() && in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);
@@ -95,6 +96,7 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   // While waiting for the sender to start simulating, don't mix in real data
   if (senderShouldSimulate() && !simulated) valid = false;
 
+  const bool signalWasLost = _model.signalLost;
   _model.signalLost = !settings.compassOnly() && !in.linkFresh;
   _model.dpvValid = valid;
   _model.volts = t.centivolts / 100.0f;
@@ -120,12 +122,15 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.motorValid = valid && maxWatts > 0;
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
+  const char *previousBanner = _model.banner;
   chooseBanner(simulated, settings.compassOnly());
+  bool bannerStarted = _model.banner && _model.banner != previousBanner && _model.bannerLevel == BannerAlarm;
+  _newAlarm = _model.diving && (bannerStarted || (_model.signalLost && !signalWasLost));
 }
 
 void DpvApp::chooseBanner(bool dpvSimulated, bool compassOnly) {
   _model.bannerLevel = BannerWarning;
-  if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIMULATOR: WAITING FOR SENDER";
+  if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIM: WAITING FOR SENDER";
   // Other made up data is not marked, except on a real dive
   else if (dpvSimulated && _reallyUnderWater) _model.banner = "SIMULATED DPV DATA";
   else {

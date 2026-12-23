@@ -2,7 +2,8 @@
   DpvUi.h - The five pages and the settings menu, driven by two buttons.
 
   NEXT    changes page; in settings moves down, or steps the value being edited
-  SELECT  opens settings; in settings starts editing, then saves.
+  SELECT  opens settings; in settings starts editing, then saves. Long numbers
+          are set a digit at a time, and SELECT goes to the next digit first.
           On the compass page, locks or clears a heading instead
 */
 #ifndef DpvUi_h
@@ -34,7 +35,7 @@ class DpvUi {
 
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
     // Leaves the menu if it has been left alone
-    void tick(uint32_t now);
+    void tick(uint32_t now, const DpvModel &model);
     void render(Canvas &c, const DpvModel &model, const DpvSettings &settings) const;
 
     Page page() const { return _page; }
@@ -55,6 +56,7 @@ class DpvUi {
     Page _page = PageMain;
     bool _inMenu = false;
     bool _editing = false;
+    uint8_t _digit = 0;  // Being edited, for values set a digit at a time
     bool _confirming = false;
     int _lockedHeading = -1;
     Item _item = ItemDiveMode;

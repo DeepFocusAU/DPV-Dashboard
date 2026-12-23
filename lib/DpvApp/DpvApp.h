@@ -16,8 +16,8 @@ enum BannerLevel : uint8_t { BannerWarning, BannerAlarm };
 struct DpvModel {
   bool depthValid = false;
   float depth = 0;
-  bool atSurface = false;  // Not in a dive. Pressure is shown in place of depth.
-  float pressure = 0;      // Millibar, valid with depth
+  bool diving = false;  // Stays set if the depth sensor is lost during a dive
+  float pressure = 0;   // Millibar, valid with depth. Shown in place of it when not diving.
   float waterTemperature = 0;  // From the depth sensor, so valid with it
   uint32_t diveSeconds = 0;
 
@@ -44,6 +44,7 @@ struct DpvModel {
 
   int handsetPercent = -1;
   bool pairing = false;
+  bool pairingFailed = false;  // The last try heard no sender
   bool simulatorAllowed = true;
   SimulatorMode simulator = SimulatorOff;
 
@@ -114,6 +115,9 @@ class DpvApp {
     const DpvModel &model() const { return _model; }
     DpvModel &model() { return _model; }
 
+    // True for one update when an alarm starts during a dive
+    bool newAlarm() const { return _newAlarm; }
+
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
     void chooseBanner(bool dpvSimulated, bool compassOnly);
@@ -122,6 +126,7 @@ class DpvApp {
     bool _reallyUnderWater = false;
     bool _depthAnswered = false;  // Since the simulator was started
     uint32_t _lastAt = 0;
+    bool _newAlarm = false;
     DiveTimer _timer;
     DpvDiveSim _dive;
     DpvModel _model;

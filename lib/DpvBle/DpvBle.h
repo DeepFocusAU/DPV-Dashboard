@@ -43,6 +43,7 @@ class DpvBleDisplay {
     // Listens for 5 seconds for the strongest sender
     void startPairing(uint32_t now);
     bool pairing() const { return _pairing; }
+    bool pairingFailed() const { return _pairingFailed; }  // Until the next try
     // True once after pairing found a sender
     bool takePaired(uint16_t &senderId);
 
@@ -57,6 +58,7 @@ class DpvBleDisplay {
     uint16_t _resetFrom = 0;
     uint32_t _resetAt = 0;
     bool _pairing = false;
+    bool _pairingFailed = false;
     uint32_t _pairingAt = 0;
     uint16_t _newlyPaired = 0;
 };

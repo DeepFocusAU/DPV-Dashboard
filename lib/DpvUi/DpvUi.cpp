@@ -4,6 +4,7 @@
 #include <string.h>
 
 static const uint32_t MENU_IDLE_MS = 60000;
+static const uint32_t MENU_IDLE_DIVING_MS = 15000;  // Settings hide depth and time
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
@@ -23,6 +24,30 @@ static bool shown(DpvUi::Item item, const DpvSettings &s) {
     case DpvUi::ItemDoubles: return !s.compassOnly();
     default: return true;
   }
+}
+
+// Values with a wide range are set a digit at a time, as buttons that only pulse
+// can't be held to repeat
+struct Digits {
+  int count;
+  int limit;  // Values stay below this
+  int steps[3];
+};
+static Digits digitsOf(DpvUi::Item item) {
+  switch (item) {
+    case DpvUi::ItemCapacity: return {3, 4000, {1000, 100, 25}};
+    case DpvUi::ItemMaxWatts: return {3, 4000, {1000, 100, 50}};
+    case DpvUi::ItemSingle:
+    case DpvUi::ItemDoubles: return {2, 100, {10, 1}};
+    default: return {0, 0, {}};
+  }
+}
+
+// Steps one digit round, leaving the others alone
+static int stepDigit(int value, const Digits &d, int digit) {
+  if (digit == 0) return (value + d.steps[0]) % d.limit;
+  int range = d.steps[digit - 1];
+  return value / range * range + (value % range + d.steps[digit]) % range;
 }
 
 static int wholeHeading(const DpvModel &m) { return (int)(m.heading + 0.5f) % 360; }
@@ -54,6 +79,10 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     return actions;
   }
 
+  if (_editing && _digit + 1 < digitsOf(_item).count) {
+    _digit++;
+    return actions;
+  }
   if (_editing) {
     _editing = false;
     if (_item == ItemSimulator) {
@@ -79,6 +108,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       actions.pair = true;
       break;
     case ItemResetCharge:
+      if (model.signalLost) break;  // It would not arrive
       if (_confirming) actions.resetCharge = true;
       _confirming = !_confirming;
       break;
@@ -93,36 +123,34 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     default:
       _draft = settings;
       _editing = true;
+      _digit = 0;
       break;
   }
   return actions;
 }
 
-void DpvUi::tick(uint32_t now) {
-  if (_page == PageSettings && now - _lastEventAt > MENU_IDLE_MS) {
+void DpvUi::tick(uint32_t now, const DpvModel &model) {
+  if (model.compass == CompassCalibrating) _lastEventAt = now;  // Its countdown is in settings
+  uint32_t idle = model.diving ? MENU_IDLE_DIVING_MS : MENU_IDLE_MS;
+  if (_page == PageSettings && now - _lastEventAt > idle) {
     _page = PageMain;
     _inMenu = _editing = _confirming = false;  // An unsaved edit is dropped
   }
 }
 
-static uint8_t nextUse(uint8_t v) { return v == 0 ? 5 : (v >= 100 ? 0 : v + 1); }
-
 void DpvUi::step(const DpvSettings &settings) {
+  const Digits digits = digitsOf(_item);
   switch (_item) {
     case ItemDiveMode: _draft.diveMode = (DiveMode)((_draft.diveMode + 1) % DiveModeCount); break;
     case ItemSimulator:
       _draftSimulator = (SimulatorMode)((_draftSimulator + 1) % SimulatorModeCount);
       if (settings.compassOnly() && _draftSimulator > SimulatorHandset) _draftSimulator = SimulatorOff;
       break;
-    case ItemCapacity:
-      _draft.capacityWh = _draft.capacityWh == 0 ? 200 : (_draft.capacityWh >= 3000 ? 0 : _draft.capacityWh + 25);
-      break;
+    case ItemCapacity: _draft.capacityWh = stepDigit(_draft.capacityWh, digits, _digit); break;
     case ItemCells: _draft.cells = _draft.cells == 0 ? 6 : (_draft.cells >= 24 ? 0 : _draft.cells + 1); break;
-    case ItemMaxWatts:
-      _draft.maxWatts = _draft.maxWatts == 0 ? 200 : (_draft.maxWatts >= 3000 ? 0 : _draft.maxWatts + 50);
-      break;
-    case ItemSingle: _draft.whPer100mSingle = nextUse(_draft.whPer100mSingle); break;
-    case ItemDoubles: _draft.whPer100mDoubles = nextUse(_draft.whPer100mDoubles); break;
+    case ItemMaxWatts: _draft.maxWatts = stepDigit(_draft.maxWatts, digits, _digit); break;
+    case ItemSingle: _draft.whPer100mSingle = stepDigit(_draft.whPer100mSingle, digits, _digit); break;
+    case ItemDoubles: _draft.whPer100mDoubles = stepDigit(_draft.whPer100mDoubles, digits, _digit); break;
     case ItemWater: _draft.freshWater = !_draft.freshWater; break;
     case ItemUnits: _draft.imperial = !_draft.imperial; break;
     case ItemBrightness: _draft.brightness = _draft.brightness % 4 + 1; break;
@@ -146,12 +174,15 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       break;
     case ItemPair:
       if (m.pairing) text = "Searching...";
+      else if (m.pairingFailed && _inMenu && item == _item) text = "None found";
       else if (s.pairedSender) { snprintf(out, size, "%04X", s.pairedSender); return; }
       else text = "Not paired";
       break;
-    case ItemResetCharge: text = _confirming && item == _item ? "Press again" : ""; break;
+    case ItemResetCharge: 
+      if (_inMenu && item == _item) text = m.signalLost ? "No signal" : (_confirming ? "Press again" : "");
+      break;
     case ItemCapacity:
-      if (s.capacityWh) { snprintf(out, size, "%u Wh", s.capacityWh); return; }
+      if (edited || s.capacityWh) { snprintf(out, size, edited ? "%04u Wh" : "%u Wh", s.capacityWh); return; }
       text = "Not set";
       break;
     case ItemCells:
@@ -162,14 +193,14 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       text = "Not set";
       break;
     case ItemMaxWatts:
-      if (s.maxWatts) { snprintf(out, size, "%u W", s.maxWatts); return; }
+      if (edited || s.maxWatts) { snprintf(out, size, edited ? "%04u W" : "%u W", s.maxWatts); return; }
       text = "Not set";
       break;
     case ItemSingle:
     case ItemDoubles: {
       uint8_t v = item == ItemSingle ? s.whPer100mSingle : s.whPer100mDoubles;
-      if (v && s.imperial) { snprintf(out, size, "%ld Wh/mi", lroundf(v * METRES_PER_MILE / 100)); return; }
-      if (v) { snprintf(out, size, "%u Wh/100m", v); return; }
+      if ((edited || v) && s.imperial) { snprintf(out, size, "%ld Wh/mi", lroundf(v * METRES_PER_MILE / 100)); return; }
+      if (edited || v) { snprintf(out, size, edited ? "%02u Wh/100m" : "%u Wh/100m", v); return; }
       text = "Not set";
       break;
     }
@@ -211,7 +242,7 @@ static Ink powerInk(float percent) { return chargeInk(100 - percent); }
 static void dpvBattery(Canvas &c, const DpvModel &m) {
   if (m.signalLost) {
     c.fillRect(0, 219, Canvas::WIDTH, Canvas::HEIGHT - 219, INK_RED);
-    c.text(Canvas::WIDTH / 2, 225, "NO DPV SIGNAL", fontSmall, INK_WHITE, AlignCentre);
+    c.text(Canvas::WIDTH / 2, 223, "NO DPV SIGNAL", fontBody, INK_WHITE, AlignCentre);
     return;
   }
   const int y = 223, width = 242, height = 12;
@@ -229,7 +260,7 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   c.clear();
   if (m.banner) {
     c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, m.bannerLevel == BannerAlarm ? INK_RED : INK_AMBER);
-    c.text(Canvas::WIDTH / 2, 6, m.banner, fontSmall, m.bannerLevel == BannerAlarm ? INK_WHITE : INK_BLACK,
+    c.text(Canvas::WIDTH / 2, 4, m.banner, fontBody, m.bannerLevel == BannerAlarm ? INK_WHITE : INK_BLACK,
            AlignCentre);
   }
   if (!s.compassOnly()) dpvBattery(c, m);  // Without it, pages use the space
@@ -281,14 +312,16 @@ static void formatTime(uint32_t seconds, char *out, size_t size) {
   snprintf(out, size, "%u:%02u", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
 }
 
+static bool timeKnown(const DpvModel &m) { return m.depthValid || m.diving; }
+
 static const char *depthLabel(const DpvModel &m, const DpvSettings &s) {
-  if (m.depthValid && m.atSurface) return "PRESS mbar";
+  if (m.depthValid && !m.diving) return "PRESS mbar";
   return s.imperial ? "DEPTH ft" : "DEPTH m";
 }
 
 static void formatDepth(const DpvModel &m, const DpvSettings &s, char *out, size_t size) {
   if (!m.depthValid) snprintf(out, size, "--");
-  else if (m.atSurface) snprintf(out, size, "%ld", lroundf(m.pressure));
+  else if (!m.diving) snprintf(out, size, "%ld", lroundf(m.pressure));
   else if (s.imperial) snprintf(out, size, "%ld", lroundf(m.depth * FEET_PER_METRE));
   else snprintf(out, size, "%.1f", m.depth);
 }
@@ -404,7 +437,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
   c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
-  if (!m.depthValid) snprintf(text, sizeof(text), "--");
+  if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
   // Use a smaller size when both would not fit side by side
   if (depthWidth + Canvas::textWidth(text, fontHero) > 296) c.text(310, at.hero + 12, text, fontLarge, INK_WHITE, AlignRight);
   else c.text(312, at.hero, text, fontHero, INK_WHITE, AlignRight);
@@ -506,7 +539,7 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
   c.text(10, at.value, text, fontLarge, INK_WHITE);
   c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
-  if (!m.depthValid) snprintf(text, sizeof(text), "--");
+  if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
   // Three digit minutes only clear the dial in the smaller size
   c.text(310, at.value, text, m.diveSeconds >= 6000 ? fontBody : fontLarge, INK_WHITE, AlignRight);
 
@@ -619,7 +652,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   c.text(310, at.top, depthLabel(m, s), fontSmall, INK_LABEL, AlignRight);
   c.text(310, at.depth, text, fontLarge, INK_WHITE, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
-  if (!m.depthValid) snprintf(text, sizeof(text), "--");
+  if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
   c.text(310, at.time, "TIME", fontSmall, INK_LABEL, AlignRight);
   c.text(310, at.time + 16, text, fontLarge, INK_WHITE, AlignRight);
   formatHeading(m, text, sizeof(text));
@@ -659,7 +692,17 @@ void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) c
 
     if (selected && !editingThis) c.roundRect(4, y, 306, rowHeight - 2, 6, INK_WHITE);
     if (editingThis) c.roundRect(302 - valueWidth - 10, y, valueWidth + 18, rowHeight - 2, 6, INK_WHITE);
-    c.text(12, y + 7, ITEM_NAMES[item], fontBody, selected && !editingThis ? INK_BLACK : INK_WHITE);
+    int nameWidth = c.text(12, y + 7, ITEM_NAMES[item], fontBody, selected && !editingThis ? INK_BLACK : INK_WHITE);
+    const Digits digits = digitsOf(item);
+    if (editingThis && digits.count) {
+      if (s.imperial && digits.count == 2) {  // Set in metric steps, which don't match the digits shown
+        c.text(12 + nameWidth, y + 7, _digit ? ", fine" : ", coarse", fontBody, INK_AMBER);
+      } else {  // The last part of 1000, 100, 25 is two digits
+        int digitWidth = Canvas::textWidth("0", fontBody);
+        int width = _digit == 2 ? 2 * digitWidth : digitWidth;
+        c.roundRect(302 - valueWidth + _digit * digitWidth - 1, y + 3, width + 2, rowHeight - 8, 3, INK_AMBER);
+      }
+    }
     c.text(302, y + 7, value, fontBody, selected ? INK_BLACK : INK_LABEL, AlignRight);
   }
   // Scroll position
