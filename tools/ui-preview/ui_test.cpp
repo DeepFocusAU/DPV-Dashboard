@@ -179,13 +179,17 @@ static void testApp() {
   app.update(in, s);
   CHECK(!app.model().dpvValid && !app.model().rangeValid);
 
-  // Handset simulator needs no sender or sensor, and is always labelled
+  // Handset simulator needs no sender or sensor, and has no banner of its own
   DpvInputs none;
   none.now = in.now;
   CHECK(app.setSimulator(SimulatorHandset));
   run(app, none, s, 90);
   CHECK(app.model().dpvValid && app.model().depthValid && app.model().depth > 15);
-  CHECK(app.model().diveSeconds > 60 && !strcmp(app.model().banner, "SIMULATED DATA"));
+  CHECK(app.model().diveSeconds > 60 && !app.model().banner);
+  s.capacityWh = 1;  // Alarms still work
+  run(app, none, s, 300);
+  CHECK(app.model().banner && !strcmp(app.model().banner, "DPV BATTERY LOW"));
+  s.capacityWh = 500;
 
   // Both: nothing real is shown while waiting for the sender to switch over
   CHECK(app.setSimulator(SimulatorBoth) && app.senderShouldSimulate());
@@ -195,7 +199,7 @@ static void testApp() {
   CHECK(!app.model().dpvValid && strstr(app.model().banner, "WAITING"));
   radio.telemetry.flags = DPV_FLAG_SIMULATED;
   app.update(radio, s);
-  CHECK(app.model().dpvValid && !strcmp(app.model().banner, "SIMULATED DATA"));
+  CHECK(app.model().dpvValid && !app.model().banner);
 
   // Going under water for real ends the simulator and prevents starting it
   radio.depthValid = true; radio.depth = 1.2f;
@@ -203,7 +207,7 @@ static void testApp() {
   CHECK(app.simulator() == SimulatorOff && !app.senderShouldSimulate() && app.model().depth == 1.2f);
   CHECK(app.model().diveSeconds == 0);
   CHECK(!app.setSimulator(SimulatorHandset) && !app.model().simulatorAllowed);
-  CHECK(!strcmp(app.model().banner, "SIMULATED DPV DATA"));  // Until the sender stops
+  CHECK(!strcmp(app.model().banner, "SIMULATED DPV DATA"));  // On a real dive, until the sender stops
 }
 
 static void testMovement() {
@@ -368,7 +372,7 @@ static void screenshots() {
     shot("p-main-turn-right", dash, m, s);
     h.heading = 286;
     shot("q-main-on-course", dash, h, s);
-    h.heading = 88; h.banner = "SIMULATED DATA";
+    h.heading = 88; h.banner = "SIMULATOR: WAITING FOR SENDER";
     shot("r-main-turn-left", dash, h, s);
     h.headingValid = false; h.banner = nullptr;
     shot("s-main-lock-no-heading", dash, h, s);
@@ -417,7 +421,7 @@ static void screenshots() {
   m.compass = CompassCalibrating; m.calibrationSeconds = 24;
   while (ui.item() != DpvUi::ItemCompass) ui.handle(UiNext, s, m, 0);
   shot("a-settings-calibrating", ui, m, s);
-  m.banner = "SIMULATED DATA"; m.handsetPercent = 100;
+  m.banner = "SIMULATOR: WAITING FOR SENDER"; m.handsetPercent = 100;
   shot("d-settings-banner", ui, m, s);
   while (ui.item() != DpvUi::ItemUnits) ui.handle(UiNext, s, m, 0);
   ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);

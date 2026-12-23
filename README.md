@@ -57,7 +57,8 @@ Settings > Simulator:
 | Sender only | Made up by the sender, sent over Bluetooth | Real |
 | Both | Made up by the sender, sent over Bluetooth | Made up |
 
-Simulated data always shows an amber banner. It stops by itself if the
+**Simulated data is not marked on the screen**, except for an amber banner if made up DPV data is
+still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 
 **For testing, the handset currently starts in Handset only mode.** Set `START_SIMULATOR` in
