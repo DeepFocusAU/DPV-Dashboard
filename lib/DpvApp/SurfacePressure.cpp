@@ -1,0 +1,48 @@
+#include "SurfacePressure.h"
+
+// Air is about 600 mbar at 4200 m. The highest allows for a strong high at sea
+// level (1045) and a sensor reading 40 too high.
+static const float LOWEST_AIR = 600;
+static const float HIGHEST_AIR = 1085;
+static const uint32_t WATCH_MS = 10000;
+static const float STEADY = 3;      // Millibar, which is 3 cm of water
+static const float SMALL_RISE = 10;  // 10 cm of water
+
+static bool couldBeAir(float mbar) { return mbar >= LOWEST_AIR && mbar <= HIGHEST_AIR; }
+
+SurfacePressure::SurfacePressure(float saved) : _surface(couldBeAir(saved) ? saved : SEA_LEVEL) {}
+
+void SurfacePressure::measure(float mbar) {
+  _surface = mbar;
+  _measured = true;
+}
+
+void SurfacePressure::update(float mbar, uint32_t now) {
+  if (!_watching) {
+    _watching = true;
+    _since = now;
+    _lowest = _highest = mbar;
+  }
+  if (mbar < _lowest) _lowest = mbar;
+  if (mbar > _highest) _highest = mbar;
+
+  // Certainly under water, so don't wait to show the depth
+  bool underWater = !_decided && mbar > HIGHEST_AIR;
+  if (!underWater && now - _since < WATCH_MS) return;
+  _watching = false;
+
+  bool steady = _highest - _lowest <= STEADY;
+  if (!_decided) {
+    _decided = true;
+    if (steady && couldBeAir(_highest)) measure(_highest);
+    // The surface can't be higher than anything measured
+    else if (couldBeAir(_lowest) && _lowest < _surface) _surface = _lowest;
+    return;
+  }
+  // Follows the weather and altitude. Going down is always right, as nothing under
+  // water is below the surface pressure. Going up could be the handset resting
+  // under water, so only in small steps.
+  bool lower = _highest < _surface;
+  bool slightlyHigher = steady && _highest - _surface <= SMALL_RISE;
+  if ((lower || slightlyHigher) && couldBeAir(_highest)) measure(_highest);
+}

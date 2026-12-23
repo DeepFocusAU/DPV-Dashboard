@@ -37,6 +37,7 @@ static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
 static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
+static float savedSurface = 0;  // Millibar
 
 static DpvSettings settings;
 static DpvApp app;
@@ -154,6 +155,12 @@ static void updateApp(uint32_t now) {
     if (compass.valid && !compassSave(compass)) Serial.println("ERROR: compass calibration not saved");
   }
 
+  // Only worth a write to flash if it changed by more than 2 cm of water
+  if (sensors.surfacePressure > 0 && fabsf(sensors.surfacePressure - savedSurface) > 2) {
+    savedSurface = sensors.surfacePressure;
+    if (!surfaceSave(savedSurface)) Serial.println("ERROR: surface pressure not saved");
+  }
+
   // The app also stops the simulator by itself when the handset goes under water
   static bool senderSimulating = false;
   if (app.senderShouldSimulate() != senderSimulating) {
@@ -185,7 +192,8 @@ void setup() {
   applyScreenSettings();
 
   buttonsBegin();
-  sensorsBegin(settings.freshWater, compassLoad());
+  savedSurface = surfaceLoad();
+  sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);
   radio.setListening(!settings.compassOnly());
   app.setSimulator(START_SIMULATOR);

@@ -5,6 +5,7 @@
 #include <DpvApp.h>
 #include <DpvAttitude.h>
 #include <DpvUi.h>
+#include <SurfacePressure.h>
 #include <initializer_list>
 #include <math.h>
 #include <stdio.h>
@@ -146,6 +147,72 @@ static void testDiveTimer() {
   w.update(5, now);
   for (int i = 0; i < 10; i++) w.update(5, now += 1000);
   CHECK(w.seconds() == 10);
+}
+
+static void testSurfacePressure() {
+  uint32_t now = 0xFFFFFFFF - 30000;  // millis() wraps during the test
+  // Readings 8 times a second. swing is how far they move either way.
+  auto feed = [&](SurfacePressure &s, float mbar, float seconds, float swing = 0.4f) {
+    for (int i = 0; i < seconds * 8; i++) s.update(mbar + (i % 2 ? swing : -swing), now += 125);
+  };
+  auto near = [](const SurfacePressure &s, float mbar) { return fabsf(s.mbar() - mbar) < 1; };
+
+  for (float air : {620.0f, 795.0f, 985.0f, 1013.0f, 1035.0f, 1070.0f}) {  // Altitude, weather, sensor error
+    SurfacePressure s;
+    CHECK(!s.decided());
+    feed(s, air, 11);
+    CHECK(s.decided() && s.measured() && near(s, air));
+    feed(s, air + 1800, 600);  // A dive doesn't move it
+    feed(s, air + 300, 180);   // Nor does a stop at 3 m
+    CHECK(near(s, air));
+    feed(s, air, 30);
+    CHECK(near(s, air));
+  }
+
+  SurfacePressure restarted(1002);  // At 18 m: the saved one at once
+  restarted.update(2800, now += 125);
+  CHECK(restarted.decided() && !restarted.measured() && restarted.mbar() == 1002);
+  feed(restarted, 2800, 60);
+  CHECK(restarted.mbar() == 1002);
+
+  SurfacePressure shallow(1002);  // At 0.4 m, moving
+  feed(shallow, 1042, 11, 5);
+  CHECK(shallow.decided() && !shallow.measured() && shallow.mbar() == 1002);
+
+  SurfacePressure jumped;  // Straight in after starting, at altitude
+  feed(jumped, 795, 3);
+  feed(jumped, 1200, 1);
+  CHECK(jumped.decided() && near(jumped, 795));
+
+  SurfacePressure resting;  // Still at 0.5 m, which looks like air: right again once up
+  feed(resting, 1063, 11);
+  CHECK(near(resting, 1063));
+  feed(resting, 1013, 21);
+  CHECK(near(resting, 1013));
+
+  SurfacePressure ledge;  // Resting at 0.4 m later on is not a new surface
+  feed(ledge, 1013, 11);
+  feed(ledge, 1053, 300);
+  CHECK(near(ledge, 1013));
+  for (int i = 0; i <= 100; i++) feed(ledge, 1013 + i * 0.2f, 60);  // Weather, over hours
+  CHECK(near(ledge, 1033));
+
+  for (float wrong : {0.0f, -40.0f, 300.0f, 1500.0f, NAN}) {  // Never believed
+    SurfacePressure saved(wrong);
+    CHECK(saved.mbar() == SurfacePressure::SEA_LEVEL);
+    feed(saved, 1013, 11);
+    if (wrong == wrong) feed(saved, wrong, 60);
+    CHECK(near(saved, 1013));
+    SurfacePressure faulty(1005);
+    if (wrong == wrong) feed(faulty, wrong, 60);
+    CHECK(!faulty.measured() && faulty.mbar() == 1005);
+  }
+
+  SurfacePressure flapping;  // Readings that keep stopping don't count as steady
+  feed(flapping, 1000, 8);
+  flapping.lost();
+  feed(flapping, 1000, 8);
+  CHECK(!flapping.decided());
 }
 
 static void run(DpvApp &app, DpvInputs &in, const DpvSettings &s, int seconds) {
@@ -676,6 +743,7 @@ static void screenshots() {
 int main(int argc, char **argv) {
   folder = argc > 1 ? argv[1] : ".";
   testDiveTimer();
+  testSurfacePressure();
   testAttitude();
   testCalibration();
   testApp();

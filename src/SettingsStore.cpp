@@ -87,3 +87,19 @@ bool compassSave(const CompassCalibration &c) {
   p.end();
   return ok;
 }
+
+float surfaceLoad() {
+  Preferences p;
+  if (!p.begin(SPACE, true)) return 0;
+  float mbar = p.getFloat("surface", 0);
+  p.end();
+  return mbar;
+}
+
+bool surfaceSave(float mbar) {
+  Preferences p;
+  if (!p.begin(SPACE, false)) return false;
+  bool ok = p.putFloat("surface", mbar) > 0;
+  p.end();
+  return ok;
+}

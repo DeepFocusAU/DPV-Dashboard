@@ -10,8 +10,9 @@
 
 struct SensorData {
   bool depthValid = false;  // False if the sensor is missing or stopped answering
-  float depth = 0;          // Metres
+  float depth = 0;          // Metres below the surface pressure, 0 until that is decided
   float pressure = 0;       // Millibar, including the air above
+  float surfacePressure = 0;  // Millibar, 0 until it is measured
   float waterTemperature = 0;
 
   bool motionValid = false;
@@ -24,7 +25,8 @@ struct SensorData {
   int calibrationSeconds = 0;
 };
 
-void sensorsBegin(bool freshWater, const CompassCalibration &compass);
+// savedSurface is the last surface pressure measured, for starting under water
+void sensorsBegin(bool freshWater, const CompassCalibration &compass, float savedSurface);
 void sensorsSetWater(bool freshWater);
 void sensorsStartCompassCalibration();
 // True once when a calibration ends. result.valid is false if it failed, and the
