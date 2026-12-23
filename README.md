@@ -45,7 +45,7 @@ or 15 seconds during a dive. On the compass page SELECT locks the current headin
 buttons wired, type `n` and `s` in the serial monitor.
 
 The handset goes into deep sleep after 5 minutes without movement or a button press. Change the time or
-turn it off with Settings > Sleep when still. To wake it, press NEXT and SELECT together: both within
+turn it off with Settings > Handset > Sleep when still. To wake it, press NEXT and SELECT together: both within
 half a second, in either order, so piezo buttons that only pulse work. It then restarts on the main page.
 It stays awake:
 
