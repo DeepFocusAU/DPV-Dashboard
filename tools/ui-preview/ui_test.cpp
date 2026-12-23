@@ -1,0 +1,321 @@
+/*
+  Runs the display's logic and interface on a PC: checks behaviour, then writes
+  a screenshot of each page to the folder given as the first argument.
+*/
+#include <DpvApp.h>
+#include <DpvAttitude.h>
+#include <DpvUi.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <string>
+
+static int failures = 0;
+#define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failures++; } } while (0)
+
+static uint16_t pixels[Canvas::WIDTH * Canvas::HEIGHT];
+static Canvas canvas(pixels, 0, Canvas::HEIGHT);
+static std::string folder;
+
+static void shot(const char *name, const DpvUi &ui, const DpvModel &m, const DpvSettings &s) {
+  ui.render(canvas, m, s);
+
+  // The handset draws in strips, which must give exactly the same picture
+  static uint16_t strip[Canvas::WIDTH * 40];
+  for (int top = 0; top < Canvas::HEIGHT; top += 40) {
+    Canvas part(strip, top, 40);
+    ui.render(part, m, s);
+    CHECK(!memcmp(strip, pixels + top * Canvas::WIDTH, sizeof(strip)));
+  }
+
+  FILE *f = fopen((folder + "/" + name + ".ppm").c_str(), "wb");
+  if (!f) { printf("Can't write to %s\n", folder.c_str()); failures++; return; }
+  fprintf(f, "P6 %d %d 255\n", Canvas::WIDTH, Canvas::HEIGHT);
+  for (uint16_t c : pixels) {
+    uint8_t rgb[3] = {(uint8_t)((c >> 11) * 255 / 31), (uint8_t)(((c >> 5) & 63) * 255 / 63), (uint8_t)((c & 31) * 255 / 31)};
+    fwrite(rgb, 1, 3, f);
+  }
+  fclose(f);
+}
+
+// What the sensor would read in a given attitude, worked out from the rotation
+// matrix independently of the code under test. Field dips 60 degrees, as in
+// southern Australia (negative dip, pointing up).
+static Vec3 toBody(Vec3 world, float heading, float pitch, float roll) {
+  const float d = 0.01745329f;
+  float cy = cosf(heading * d), sy = sinf(heading * d), cp = cosf(pitch * d), sp = sinf(pitch * d);
+  float cr = cosf(roll * d), sr = sinf(roll * d);
+  Vec3 v = {cy * world.x + sy * world.y, -sy * world.x + cy * world.y, world.z};
+  v = {cp * v.x - sp * v.z, v.y, sp * v.x + cp * v.z};
+  return {v.x, cr * v.y + sr * v.z, -sr * v.y + cr * v.z};
+}
+static const Vec3 UP = {0, 0, -1};
+static const Vec3 FIELD = {250, 0, -433};
+
+static float angleBetween(float a, float b) { return fabsf(fmodf(a - b + 540, 360) - 180); }
+
+static void testAttitude() {
+  for (int h = 0; h < 360; h += 30) {
+    for (int p = -60; p <= 60; p += 20) {
+      for (int r = -160; r <= 160; r += 40) {
+        DpvAttitude a;
+        for (int i = 0; i < 3; i++) a.update(toBody(UP, h, p, r), Vec3(), toBody(FIELD, h, p, r), 0.02f);
+        CHECK(angleBetween(a.heading(), h) < 0.2f);
+        CHECK(fabsf(a.pitch() - p) < 0.2f && angleBetween(a.roll(), r) < 0.2f);
+      }
+    }
+  }
+
+  // Rolling and turning, with a gyro that counts either way and has an offset
+  for (int sign = -1; sign <= 1; sign += 2) {
+    DpvAttitude a;
+    float worst = 0;
+    const float dt = 0.02f;
+    Vec3 bias = {0.02f, -0.03f, 0.01f};
+    for (int i = 0; i < 3000; i++) {
+      float t = i * dt;
+      auto roll = [](float s) { return 30 * sinf(s * 2); };
+      auto heading = [](float s) { return 90 + 40 * sinf(s * 0.7f); };
+      // Body rates for zero pitch: roll rate forward, turn rate shared by right and down
+      float rr = (roll(t + 0.001f) - roll(t - 0.001f)) / 0.002f * 0.01745329f;
+      float hr = (heading(t + 0.001f) - heading(t - 0.001f)) / 0.002f * 0.01745329f;
+      float rad = roll(t) * 0.01745329f;
+      Vec3 rate = {rr, hr * sinf(rad), hr * cosf(rad)};
+      Vec3 gyro = rate * (float)sign + bias;
+      a.update(toBody(UP, heading(t), 0, roll(t)), gyro, toBody(FIELD, heading(t), 0, roll(t)), dt);
+      if (i == 1000) CHECK(a.gyroSign() == sign);
+      if (i > 1000) worst = fmaxf(worst, fmaxf(angleBetween(a.roll(), roll(t)), angleBetween(a.heading(), heading(t))));
+    }
+    printf("Attitude while moving, gyro %+d: within %.1f degrees\n", sign, worst);
+    CHECK(worst < 6);
+  }
+}
+
+static void testCalibration() {
+  Vec3 magnet = {310, -220, 95}, stretch = {1.1f, 0.9f, 1.0f};
+  auto disturbed = [&](Vec3 v) { return Vec3{v.x * stretch.x + magnet.x, v.y * stretch.y + magnet.y, v.z * stretch.z + magnet.z}; };
+  CompassCalibrator c;
+  CompassCalibration result;
+  c.start(1000);
+  CHECK(c.secondsLeft(1000) == 30 && !c.finish(20000, result));
+  for (int h = 0; h < 360; h += 10)
+    for (int p = -90; p <= 90; p += 10)
+      for (int r = -180; r < 180; r += 20) c.add(disturbed(toBody(FIELD, h, p, r)));
+  CHECK(c.finish(31000, result) && result.valid && !c.running());
+  DpvAttitude a;
+  float worst = 0;
+  for (int h = 0; h < 360; h += 15) {
+    a.reset();
+    for (int i = 0; i < 3; i++) a.update(toBody(UP, h, 10, -15), Vec3(), result.apply(disturbed(toBody(FIELD, h, 10, -15))), 0.02f);
+    worst = fmaxf(worst, angleBetween(a.heading(), h));
+  }
+  printf("Heading after calibration: within %.1f degrees\n", worst);
+  CHECK(worst < 3);
+
+  // Lying still, or only turned flat, is not enough
+  c.start(0);
+  for (int h = 0; h < 360; h += 10) c.add(disturbed(toBody(FIELD, h, 0, 0)));
+  CHECK(c.finish(30000, result) && !result.valid);
+}
+
+static void testDiveTimer() {
+  DiveTimer t;
+  uint32_t now = 5000000;  // Long after start up, which must not count
+  t.update(0, now);
+  t.update(0.4f, now += 1000);
+  CHECK(t.seconds() == 0 && !t.submerged());
+  t.update(0.6f, now += 1000);
+  for (int i = 0; i < 60; i++) t.update(10, now += 1000);
+  CHECK(t.seconds() == 60);
+  t.update(0.4f, now += 1000);  // Between the two thresholds, still diving
+  CHECK(t.submerged());
+  t.update(0.1f, now += 1000);
+  CHECK(!t.submerged() && t.seconds() == 62);
+  for (int i = 0; i < 300; i++) t.update(0, now += 1000);
+  CHECK(t.seconds() == 62);  // Held on the surface
+  t.update(2, now += 1000);
+  t.update(2, now += 1000);
+  CHECK(t.seconds() == 63);  // Same dive continues
+  t.update(0, now += 1000);
+  for (int i = 0; i < 700; i++) t.update(0, now += 1000);
+  t.update(2, now += 1000);
+  CHECK(t.seconds() == 0);  // New dive
+  DiveTimer w;
+  now = 0xFFFFFFFF - 5000;  // millis() wraps after 49 days
+  w.update(5, now);
+  for (int i = 0; i < 10; i++) w.update(5, now += 1000);
+  CHECK(w.seconds() == 10);
+}
+
+static void run(DpvApp &app, DpvInputs &in, const DpvSettings &s, int seconds) {
+  for (int i = 0; i < seconds * 10; i++) { in.now += 100; app.update(in, s); }
+}
+
+static void testApp() {
+  DpvApp app;
+  DpvSettings s;
+  DpvInputs in;
+  app.update(in, s);
+  CHECK(!app.model().dpvValid && !app.model().depthValid && app.model().banner);
+  CHECK(!app.model().chargeValid && !app.model().rangeValid);
+
+  // Real data without settings: volts and amps, but no invented charge or range
+  in.depthValid = in.linkFresh = true;
+  in.telemetry.centivolts = 4980; in.telemetry.deciamps = 105; in.telemetry.deciWattHours = 1000;
+  app.update(in, s);
+  CHECK(app.model().dpvValid && !app.model().chargeValid && !app.model().rangeValid && !app.model().banner);
+  s.capacityWh = 500; s.whPer100mSingle = 20; s.whPer100mDoubles = 40;
+  app.update(in, s);
+  CHECK(app.model().chargePercent == 80 && app.model().rangeMetres == 2000);
+  s.doubles = true;
+  app.update(in, s);
+  CHECK(app.model().rangeMetres == 1000);
+
+  in.telemetry.deciWattHours = 4600;
+  app.update(in, s);
+  CHECK(app.model().banner && app.model().bannerLevel == BannerAlarm);  // 8% left
+
+  in.telemetry.flags = DPV_FLAG_NO_SENSOR;
+  app.update(in, s);
+  CHECK(!app.model().dpvValid && !app.model().rangeValid);
+
+  // Handset simulator needs no sender or sensor, and is always labelled
+  DpvInputs none;
+  none.now = in.now;
+  CHECK(app.setSimulator(SimulatorHandset));
+  run(app, none, s, 90);
+  CHECK(app.model().dpvValid && app.model().depthValid && app.model().depth > 15);
+  CHECK(app.model().diveSeconds > 60 && !strcmp(app.model().banner, "SIMULATED DATA"));
+
+  // Both: nothing real is shown while waiting for the sender to switch over
+  CHECK(app.setSimulator(SimulatorBoth) && app.senderShouldSimulate());
+  DpvInputs radio = none;
+  radio.linkFresh = true; radio.telemetry.centivolts = 5000;
+  app.update(radio, s);
+  CHECK(!app.model().dpvValid && strstr(app.model().banner, "WAITING"));
+  radio.telemetry.flags = DPV_FLAG_SIMULATED;
+  app.update(radio, s);
+  CHECK(app.model().dpvValid && !strcmp(app.model().banner, "SIMULATED DATA"));
+
+  // Going under water for real ends the simulator and prevents starting it
+  radio.depthValid = true; radio.depth = 1.2f;
+  app.update(radio, s);
+  CHECK(app.simulator() == SimulatorOff && !app.senderShouldSimulate() && app.model().depth == 1.2f);
+  CHECK(app.model().diveSeconds == 0);
+  CHECK(!app.setSimulator(SimulatorHandset) && !app.model().simulatorAllowed);
+  CHECK(!strcmp(app.model().banner, "SIMULATED DPV DATA"));  // Until the sender stops
+}
+
+static void testUi() {
+  DpvUi ui;
+  DpvSettings s;
+  DpvModel m;
+  uint32_t now = 0;
+  ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageAttitude);
+  ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
+  ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageMain);
+  ui.handle(UiSelect, s, m, now); CHECK(ui.inMenu() && ui.item() == DpvUi::ItemDiveMode);
+
+  ui.handle(UiSelect, s, m, now);
+  ui.handle(UiNext, s, m, now); CHECK(!s.doubles);  // Not applied until saved
+  UiActions a = ui.handle(UiSelect, s, m, now); CHECK(s.doubles && a.saveSettings && !ui.editing());
+
+  ui.handle(UiNext, s, m, now); CHECK(ui.item() == DpvUi::ItemSimulator);
+  ui.handle(UiSelect, s, m, now);
+  for (int i = 0; i < 3; i++) { a = ui.handle(UiNext, s, m, now); CHECK(!a.setSimulator); }
+  a = ui.handle(UiSelect, s, m, now); CHECK(a.setSimulator && a.simulator == SimulatorBoth);
+  m.simulatorAllowed = false;
+  ui.handle(UiSelect, s, m, now); CHECK(!ui.editing());
+
+  ui.handle(UiNext, s, m, now); a = ui.handle(UiSelect, s, m, now); CHECK(a.pair);
+  ui.handle(UiNext, s, m, now); a = ui.handle(UiSelect, s, m, now); CHECK(!a.resetCharge);
+  a = ui.handle(UiSelect, s, m, now); CHECK(a.resetCharge);
+  ui.handle(UiSelect, s, m, now); ui.handle(UiNext, s, m, now);  // Moving away cancels
+  CHECK(ui.item() == DpvUi::ItemCapacity);
+
+  DpvModel compass; compass.compass = CompassNotCalibrated;
+  {
+    DpvUi u;
+    u.handle(UiSelect, s, compass, now);
+    while (u.item() != DpvUi::ItemCompass) u.handle(UiNext, s, compass, now);
+    CHECK(u.handle(UiSelect, s, compass, now).calibrateCompass);
+    compass.compass = CompassCalibrating;
+    CHECK(!u.handle(UiSelect, s, compass, now).calibrateCompass);
+  }
+
+  // Every value can be stepped all the way round without leaving its limits
+  for (; ui.item() != DpvUi::ItemBack; ui.handle(UiNext, s, m, now)) {
+    ui.handle(UiSelect, s, m, now);
+    if (!ui.editing()) { CHECK(ui.item() == DpvUi::ItemCompass); continue; }
+    for (int i = 0; i < 300; i++) {
+      ui.handle(UiNextHeld, s, m, now);
+      ui.render(canvas, m, s);
+    }
+    ui.handle(UiSelect, s, m, now);
+    CHECK(s.capacityWh <= 3000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
+    CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
+  }
+  ui.handle(UiSelect, s, m, now); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain);
+
+  ui.handle(UiSelect, s, m, 1000);
+  ui.handle(UiSelect, s, m, 1000);
+  bool before = s.doubles;
+  ui.handle(UiNext, s, m, 1000);
+  ui.tick(60000); CHECK(ui.inMenu());
+  ui.tick(62000); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain && s.doubles == before);
+}
+
+static void screenshots() {
+  DpvUi ui;
+  DpvSettings s;
+  DpvApp app;
+  DpvInputs in;
+  shot("0-nothing-connected", ui, (app.update(in, s), app.model()), s);
+
+  DpvModel m;
+  m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
+  m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
+  m.chargePercent = 68; m.wattHoursLeft = 680; m.rangeMetres = 3400;
+  m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
+  shot("1-main", ui, m, s);
+  ui.handle(UiNext, s, m, 0);
+  shot("2-attitude", ui, m, s);
+  DpvModel no = m; no.attitudeValid = no.headingValid = false;
+  shot("3-attitude-no-sensor", ui, no, s);
+
+  DpvModel wide = m;
+  wide.depth = 123.4f; wide.diveSeconds = 7384; wide.chargePercent = 100; wide.wattHoursLeft = 3000;
+  wide.rangeMetres = 60000; wide.volts = 50.4f; wide.amps = 105.6f; wide.roll = -48; wide.pitch = -22;
+  shot("4-attitude-extreme", ui, wide, s);
+  ui = DpvUi();
+  shot("5-main-extreme", ui, wide, s);
+  DpvModel low = m; low.chargePercent = 8; low.wattHoursLeft = 80; low.rangeMetres = 400;
+  low.depth = 102.8f; low.diveSeconds = 5999;
+  low.banner = "DPV BATTERY LOW"; low.bannerLevel = BannerAlarm;
+  shot("6-main-low-battery", ui, low, s);
+
+  app.setSimulator(SimulatorHandset);
+  run(app, in, s, 130);
+  shot("7-simulator", ui, app.model(), s);
+  s.capacityWh = 950; s.whPer100mSingle = 18; s.pairedSender = 0xA41C;
+  ui.handle(UiSelect, s, m, 0);
+  shot("8-settings", ui, m, s);
+  ui.handle(UiNext, s, m, 0); ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
+  shot("9-settings-editing", ui, m, s);
+  ui.handle(UiSelect, s, m, 0);
+  m.compass = CompassCalibrating; m.calibrationSeconds = 24;
+  while (ui.item() != DpvUi::ItemCompass) ui.handle(UiNext, s, m, 0);
+  shot("a-settings-calibrating", ui, m, s);
+}
+
+int main(int argc, char **argv) {
+  folder = argc > 1 ? argv[1] : ".";
+  testDiveTimer();
+  testAttitude();
+  testCalibration();
+  testApp();
+  testUi();
+  screenshots();
+  printf(failures ? "%d FAILED\n" : "All checks passed\n", failures);
+  return failures ? 1 : 0;
+}

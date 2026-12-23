@@ -1,0 +1,56 @@
+# DPV Dashboard
+
+A sender unit inside the DPV broadcasts battery data to a handset, which adds depth, dive time,
+heading and attitude. Bluetooth stands in for the final underwater radio during bench testing.
+
+| Folder | What it is |
+|---|---|
+| `/` (this project) | Handset firmware: LOLIN D32 Pro with LOLIN TFT 2.4 shield (ILI9341) |
+| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB). Only simulated readings for now |
+| `lib/` | Code shared by both, and the interface |
+| `tools/ble-range-test/` | Logs Bluetooth range under water |
+| `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
+
+## Handset wiring
+
+| Part | D32 Pro pins |
+|---|---|
+| Screen | TFT port cable (CS 14, DC 27, RST 33, backlight 32) |
+| NEXT button | GPIO 2 to 3.3 V |
+| SELECT button | GPIO 34 to 3.3 V, plus **10k from GPIO 34 to GND** (without it, false presses) |
+| Blue Robotics Bar30 | SDA 21, SCL 22, 3.3 V |
+| Adafruit LSM9DS1 | SDA 21, SCL 22, 3.3 V |
+
+A Bar02 needs `DEPTH_MODEL` changed in `src/Sensors.cpp`. A Bar100 is not supported. How the LSM9DS1
+is mounted is set in the same file.
+
+## Load the firmware
+
+    pio run -t upload              (handset)
+    pio run -d sender -t upload    (sender)
+
+## Use
+
+NEXT changes page. SELECT opens settings; there NEXT moves down (hold to repeat) and SELECT edits,
+then saves. With no buttons wired, type `n` and `s` in the serial monitor.
+
+Settings > Simulator:
+
+| Mode | DPV data | Depth, heading, attitude |
+|---|---|---|
+| Handset only | Made up by the handset, no sender needed | Made up |
+| Sender only | Made up by the sender, sent over Bluetooth | Real |
+| Both | Made up by the sender, sent over Bluetooth | Made up |
+
+Simulated data always shows an amber banner. The simulator is off after a restart, and stops by
+itself if the real depth sensor goes below 0.5 m.
+
+Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the dive
+mode. Until then they show `--`. Heading shows `--` until the compass is calibrated: choose Compass,
+then turn the handset slowly through every direction for 30 seconds, mounted as it will be used.
+
+## Not finished
+
+- Real voltage and current sensing: add a class to `sender/src/ReadingSource.h`.
+- The energy count must survive a sender restart once it is real.
+- The Bluetooth company id 0xFFFF is for testing only.

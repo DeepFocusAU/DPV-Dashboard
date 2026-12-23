@@ -1,0 +1,181 @@
+#include "Sensors.h"
+#include <Arduino.h>
+#include <MS5837.h>
+#include <Wire.h>
+#include "Lsm9ds1.h"
+#include "Pins.h"
+
+// Change to MS5837_02BA for a Bar02. The Bar100 uses a different chip.
+static const uint8_t DEPTH_MODEL = MS5837::MS5837_30BA;
+static const uint8_t DEPTH_ADDRESS = 0x76;
+static const float DENSITY_SALT = 1029;  // kg/m^3
+static const float DENSITY_FRESH = 997;
+
+static const uint32_t STEP_MS = 20;
+static const uint32_t RETRY_MS = 1000;
+
+/*
+  How the motion sensor is mounted: the chip axis that points forward, and the
+  one that points right, when the handset is level. The frame is Lsm9ds1.h's: z is
+  out of the top of the chip, and x is opposite to the accelerometer's x arrow.
+  The defaults are for a board lying flat, components up, y forward.
+*/
+static const Vec3 CHIP_FORWARD = {0, 1, 0};
+static const Vec3 CHIP_RIGHT = {1, 0, 0};
+
+static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+static SensorData shared;
+static volatile float density = DENSITY_SALT;
+static volatile bool startCalibration = false;
+static CompassCalibration calibration;
+static CompassCalibration finishedCalibration;
+static bool calibrationFinished = false;
+
+static Vec3 toHandset(Vec3 v) {
+  static const Vec3 chipDown = cross(CHIP_FORWARD, CHIP_RIGHT);
+  return {dot(v, CHIP_FORWARD), dot(v, CHIP_RIGHT), dot(v, chipDown)};
+}
+
+static bool depthAnswers() {
+  Wire.beginTransmission(DEPTH_ADDRESS);
+  return Wire.endTransmission() == 0;
+}
+
+// One short step at a time, as each conversion takes 20 ms
+static void stepDepth(SensorData &data, uint32_t now) {
+  static MS5837 sensor;
+  static enum { Missing, StartPressure, StartTemperature, Finish } state = Missing;
+  static uint32_t nextAt = 0;
+  if ((int32_t)(now - nextAt) < 0) return;
+
+  if (!depthAnswers()) {
+    if (state != Missing) Serial.println("Depth sensor stopped answering");
+    state = Missing;
+    data.depthValid = false;
+    nextAt = now + RETRY_MS;
+    return;
+  }
+  nextAt = now + 2 * STEP_MS;
+  switch (state) {
+    case Missing:
+      sensor.setModel(DEPTH_MODEL);
+      if (sensor.init()) {
+        Serial.println("Depth sensor found");
+        state = StartPressure;
+      } else {
+        Serial.println("Depth sensor calibration data is not valid");
+        nextAt = now + RETRY_MS;
+      }
+      break;
+    case StartPressure:
+      sensor.startPressure();
+      state = StartTemperature;
+      break;
+    case StartTemperature:
+      sensor.startTemperature();
+      state = Finish;
+      break;
+    case Finish:
+      sensor.setFluidDensity(density);
+      sensor.finish();
+      data.depth = sensor.depth();
+      data.waterTemperature = sensor.temperature();
+      data.depthValid = true;
+      state = StartPressure;
+      break;
+  }
+}
+
+static void stepMotion(SensorData &data, uint32_t now) {
+  static DpvAttitude attitude;
+  static CompassCalibrator calibrator;
+  static bool found = false;
+  static uint32_t nextAt = 0;
+  static uint32_t lastAt = 0;
+  if ((int32_t)(now - nextAt) < 0) return;
+
+  Vec3 accel, gyro, mag;
+  if (!found) {
+    found = lsm9ds1Begin();
+    if (!found) {
+      nextAt = now + RETRY_MS;
+      return;
+    }
+    Serial.println("Motion sensor found");
+    attitude.reset();
+    lastAt = now;
+    return;
+  }
+  if (!lsm9ds1Read(accel, gyro, mag)) {
+    Serial.println("Motion sensor stopped answering");
+    found = data.motionValid = false;
+    nextAt = now + RETRY_MS;
+    return;
+  }
+
+  mag = toHandset(mag);
+  if (startCalibration) {
+    startCalibration = false;
+    calibrator.start(now);
+  }
+  calibrator.add(mag);
+  CompassCalibration result;
+  if (calibrator.finish(now, result)) {
+    portENTER_CRITICAL(&lock);
+    if (result.valid) calibration = result;
+    finishedCalibration = result;
+    calibrationFinished = true;
+    portEXIT_CRITICAL(&lock);
+  }
+
+  attitude.update(toHandset(accel), toHandset(gyro), calibration.apply(mag), (now - lastAt) / 1000.0f);
+  lastAt = now;
+  data.roll = attitude.roll();
+  data.pitch = attitude.pitch();
+  data.heading = attitude.heading();
+  data.motionValid = true;
+  data.compassCalibrated = calibration.valid;
+  data.calibrating = calibrator.running();
+  data.calibrationSeconds = calibrator.secondsLeft(now);
+}
+
+static void sensorTask(void *) {
+  SensorData data;
+  TickType_t wake = xTaskGetTickCount();
+  for (;;) {
+    uint32_t now = millis();
+    stepMotion(data, now);
+    stepDepth(data, now);
+    portENTER_CRITICAL(&lock);
+    shared = data;
+    portEXIT_CRITICAL(&lock);
+    vTaskDelayUntil(&wake, pdMS_TO_TICKS(STEP_MS));
+  }
+}
+
+void sensorsSetWater(bool freshWater) { density = freshWater ? DENSITY_FRESH : DENSITY_SALT; }
+
+void sensorsBegin(bool freshWater, const CompassCalibration &compass) {
+  sensorsSetWater(freshWater);
+  calibration = compass;
+  Wire.begin(PIN_SDA, PIN_SCL);
+  xTaskCreatePinnedToCore(sensorTask, "sensors", 4096, nullptr, 2, nullptr, 0);
+}
+
+void sensorsStartCompassCalibration() { startCalibration = true; }
+
+bool sensorsTakeCalibration(CompassCalibration &result) {
+  portENTER_CRITICAL(&lock);
+  bool taken = calibrationFinished;
+  if (taken) result = finishedCalibration;
+  calibrationFinished = false;
+  portEXIT_CRITICAL(&lock);
+  return taken;
+}
+
+SensorData sensorsRead() {
+  portENTER_CRITICAL(&lock);
+  SensorData copy = shared;
+  portEXIT_CRITICAL(&lock);
+  return copy;
+}

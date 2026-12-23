@@ -1,0 +1,62 @@
+/*
+  DpvUi.h - The three pages and the settings menu, driven by two buttons.
+
+  NEXT    changes page; in settings moves down, or steps the value being edited
+  SELECT  opens settings; in settings starts editing, then saves
+*/
+#ifndef DpvUi_h
+#define DpvUi_h
+
+#include <DpvApp.h>
+#include "Canvas.h"
+
+enum UiEvent { UiNext, UiNextHeld, UiSelect };
+
+// Requests from the menu, for the main program to carry out
+struct UiActions {
+  bool saveSettings = false;
+  bool setSimulator = false;
+  SimulatorMode simulator = SimulatorOff;
+  bool pair = false;
+  bool resetCharge = false;
+  bool calibrateCompass = false;
+};
+
+class DpvUi {
+  public:
+    enum Page { PageMain, PageAttitude, PageSettings, PageCount };
+
+    enum Item {
+      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemSingle, ItemDoubles,
+      ItemWater, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
+    };
+
+    UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
+    // Leaves the menu if it has been left alone
+    void tick(uint32_t now);
+    void render(Canvas &c, const DpvModel &model, const DpvSettings &settings) const;
+
+    Page page() const { return _page; }
+    bool inMenu() const { return _inMenu; }
+    bool editing() const { return _editing; }
+    Item item() const { return _item; }
+
+  private:
+    void step(const DpvModel &model);
+    void renderStatus(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderMain(Canvas &c, const DpvModel &m) const;
+    void renderAttitude(Canvas &c, const DpvModel &m) const;
+    void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void valueText(Item item, const DpvModel &m, const DpvSettings &s, char *out, size_t size) const;
+
+    Page _page = PageMain;
+    bool _inMenu = false;
+    bool _editing = false;
+    bool _confirming = false;
+    Item _item = ItemDiveMode;
+    DpvSettings _draft;  // Value being edited, applied on save
+    SimulatorMode _draftSimulator = SimulatorOff;
+    uint32_t _lastEventAt = 0;
+};
+
+#endif

@@ -57,42 +57,42 @@ void MS5837::setFluidDensity(float density) {
 	fluidDensity = density;
 }
 
-void MS5837::read() {
-	// Request D1 conversion
+void MS5837::startPressure() {
 	Wire.beginTransmission(MS5837_ADDR);
 	Wire.write(MS5837_CONVERT_D1_8192);
 	Wire.endTransmission();
+}
 
-	delay(20); // Max conversion time per datasheet
-	
-	Wire.beginTransmission(MS5837_ADDR);
-	Wire.write(MS5837_ADC_READ);
-	Wire.endTransmission();
-
- 	Wire.requestFrom(MS5837_ADDR,3);
-	D1 = 0;
-	D1 = Wire.read();
-	D1 = (D1 << 8) | Wire.read();
-	D1 = (D1 << 8) | Wire.read();
-	
-	// Request D2 conversion
+void MS5837::startTemperature() {
+	D1 = readAdc();
 	Wire.beginTransmission(MS5837_ADDR);
 	Wire.write(MS5837_CONVERT_D2_8192);
 	Wire.endTransmission();
+}
 
-	delay(20); // Max conversion time per datasheet
-	
+void MS5837::finish() {
+	D2 = readAdc();
+	calculate();
+}
+
+uint32_t MS5837::readAdc() {
 	Wire.beginTransmission(MS5837_ADDR);
 	Wire.write(MS5837_ADC_READ);
 	Wire.endTransmission();
 
 	Wire.requestFrom(MS5837_ADDR,3);
-	D2 = 0;
-	D2 = Wire.read();
-	D2 = (D2 << 8) | Wire.read();
-	D2 = (D2 << 8) | Wire.read();
+	uint32_t value = Wire.read();
+	value = (value << 8) | Wire.read();
+	value = (value << 8) | Wire.read();
+	return value;
+}
 
-	calculate();
+void MS5837::read() {
+	startPressure();
+	delay(20); // Max conversion time per datasheet
+	startTemperature();
+	delay(20);
+	finish();
 }
 
 void MS5837::calculate() {

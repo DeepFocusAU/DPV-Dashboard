@@ -1,0 +1,113 @@
+#include "DpvApp.h"
+
+static const float DIVE_START_METRES = 0.5f;
+static const float DIVE_PAUSE_METRES = 0.3f;  // Lower than the start, so waves don't toggle it
+static const uint32_t NEW_DIVE_AFTER_MS = 10 * 60 * 1000;
+
+// Used by the simulator only, when the real values have not been set
+static const float SIM_WH_PER_100M_SINGLE = 20;
+static const float SIM_WH_PER_100M_DOUBLES = 30;
+
+void DiveTimer::update(float depth, uint32_t now) {
+  if (_submerged) {
+    _totalMs += now - _lastAt;
+    if (depth < DIVE_PAUSE_METRES) {
+      _submerged = false;
+      _surfacedAt = now;
+    }
+  } else if (depth > DIVE_START_METRES) {
+    if (now - _surfacedAt > NEW_DIVE_AFTER_MS) _totalMs = 0;
+    _submerged = true;
+  }
+  _lastAt = now;
+}
+
+bool DpvApp::setSimulator(SimulatorMode mode) {
+  if (mode != SimulatorOff && _reallyUnderWater) return false;
+  if (mode == _mode) return true;
+  _mode = mode;
+  _timer.reset();
+  _battery.reset();
+  _dive.reset();
+  return true;
+}
+
+void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
+  uint32_t elapsed = in.now - _lastAt;
+  _lastAt = in.now;
+
+  // Never show made up data on a real dive
+  _reallyUnderWater = in.depthValid && in.depth > DIVE_START_METRES;
+  if (_reallyUnderWater && _mode != SimulatorOff) setSimulator(SimulatorOff);
+  _model.simulator = _mode;
+  _model.simulatorAllowed = !_reallyUnderWater;
+
+  if (simulatesDepth()) {
+    _dive.step(elapsed);
+    _model.depthValid = true;
+    _model.depth = _dive.depth;
+    _model.waterTemperature = _dive.temperatureC;
+    _model.attitudeValid = _model.headingValid = true;
+    _model.heading = _dive.heading;
+    _model.roll = _dive.roll;
+    _model.pitch = _dive.pitch;
+  } else {
+    _model.depthValid = in.depthValid;
+    _model.depth = in.depth > 0 ? in.depth : 0;
+    _model.waterTemperature = in.waterTemperature;
+    _model.attitudeValid = in.attitudeValid;
+    _model.headingValid = in.headingValid;
+    _model.heading = in.heading;
+    _model.roll = in.roll;
+    _model.pitch = in.pitch;
+  }
+  if (_model.depthValid) _timer.update(_model.depth, in.now);
+  _model.diveSeconds = _timer.seconds();
+
+  DpvTelemetry t = in.telemetry;
+  bool valid = in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);
+  if (_mode == SimulatorHandset) {
+    _battery.step(elapsed);
+    _battery.fill(t);
+    valid = true;
+  }
+  bool simulated = valid && (t.flags & DPV_FLAG_SIMULATED);
+  // While waiting for the sender to start simulating, don't mix in real data
+  if (senderShouldSimulate() && !simulated) valid = false;
+
+  _model.dpvValid = valid;
+  _model.volts = t.centivolts / 100.0f;
+  _model.amps = t.deciamps / 10.0f;
+  _model.wattHoursUsed = t.deciWattHours / 10.0f;
+
+  float capacity = settings.capacityWh;
+  float per100m = settings.doubles ? settings.whPer100mDoubles : settings.whPer100mSingle;
+  if (simulated) {
+    if (capacity <= 0) capacity = DpvBatterySim::CAPACITY_WH;
+    if (per100m <= 0) per100m = settings.doubles ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
+  }
+  float left = capacity - _model.wattHoursUsed;
+  _model.wattHoursLeft = left > 0 ? left : 0;
+  _model.chargeValid = valid && capacity > 0;
+  _model.chargePercent = capacity > 0 ? 100 * _model.wattHoursLeft / capacity : 0;
+  _model.rangeValid = _model.chargeValid && per100m > 0;
+  _model.rangeMetres = per100m > 0 ? 100 * _model.wattHoursLeft / per100m : 0;
+
+  chooseBanner(in, simulated);
+}
+
+void DpvApp::chooseBanner(const DpvInputs &in, bool dpvSimulated) {
+  _model.bannerLevel = BannerWarning;
+  if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIMULATOR: WAITING FOR SENDER";
+  else if (simulatesDepth()) _model.banner = "SIMULATED DATA";
+  else if (dpvSimulated) _model.banner = "SIMULATED DPV DATA";
+  else {
+    _model.bannerLevel = BannerAlarm;
+    if (!in.depthValid && !in.linkFresh) _model.banner = "NO DEPTH SENSOR, NO DPV SIGNAL";
+    else if (!in.depthValid) _model.banner = "NO DEPTH SENSOR";
+    else if (!in.linkFresh) _model.banner = "NO DPV SIGNAL";
+    else if (!_model.dpvValid) _model.banner = "DPV SENDER HAS NO SENSOR";
+    else if (_model.chargeValid && _model.chargePercent < CHARGE_ALARM_PERCENT) _model.banner = "DPV BATTERY LOW";
+    else _model.banner = nullptr;
+  }
+}

@@ -1,0 +1,107 @@
+/*
+  DpvApp.h - Turns sensor and radio data, real or simulated, into what the
+  screen shows. No Arduino dependency, so it can be tested on a PC.
+*/
+#ifndef DpvApp_h
+#define DpvApp_h
+
+#include <DpvSim.h>
+#include "DpvSettings.h"
+
+enum CompassState : uint8_t { CompassNoSensor, CompassNotCalibrated, CompassCalibrating, CompassFailed, CompassReady };
+
+enum BannerLevel : uint8_t { BannerWarning, BannerAlarm };
+
+// Everything the pages need. Values are only meaningful when their flag is set.
+struct DpvModel {
+  bool depthValid = false;
+  float depth = 0;
+  float waterTemperature = 0;
+  uint32_t diveSeconds = 0;
+
+  bool dpvValid = false;
+  float volts = 0;
+  float amps = 0;
+  float wattHoursUsed = 0;
+  bool chargeValid = false;  // Battery capacity is known
+  float chargePercent = 0;
+  float wattHoursLeft = 0;
+  bool rangeValid = false;   // Consumption is known too
+  float rangeMetres = 0;
+
+  bool attitudeValid = false;  // Roll and pitch
+  float roll = 0;
+  float pitch = 0;
+  bool headingValid = false;   // Also needs the compass calibrated
+  float heading = 0;
+  CompassState compass = CompassNoSensor;
+  int calibrationSeconds = 0;
+
+  int handsetPercent = -1;
+  bool pairing = false;
+  bool simulatorAllowed = true;
+  SimulatorMode simulator = SimulatorOff;
+
+  const char *banner = nullptr;
+  BannerLevel bannerLevel = BannerWarning;
+};
+
+struct DpvInputs {
+  uint32_t now = 0;
+  bool depthValid = false;
+  float depth = 0;
+  float waterTemperature = 0;
+  bool linkFresh = false;
+  DpvTelemetry telemetry = {};
+  bool attitudeValid = false;
+  float roll = 0;
+  float pitch = 0;
+  bool headingValid = false;
+  float heading = 0;
+};
+
+static const float CHARGE_ALARM_PERCENT = 10;
+static const float CHARGE_WARNING_PERCENT = 25;
+
+// Counts from passing 0.5 m. Holds on the surface, and starts a new dive after
+// 10 minutes up there.
+class DiveTimer {
+  public:
+    void reset() { *this = DiveTimer(); }
+    void update(float depth, uint32_t now);
+    uint32_t seconds() const { return _totalMs / 1000; }
+    bool submerged() const { return _submerged; }
+
+  private:
+    bool _submerged = false;
+    uint32_t _totalMs = 0;
+    uint32_t _lastAt = 0;
+    uint32_t _surfacedAt = 0;
+};
+
+class DpvApp {
+  public:
+    // Refused, returning false, while the real depth sensor is under water
+    bool setSimulator(SimulatorMode mode);
+    SimulatorMode simulator() const { return _mode; }
+    bool senderShouldSimulate() const { return _mode == SimulatorSender || _mode == SimulatorBoth; }
+    void resetSimulatedCharge() { _battery.reset(); }
+
+    void update(const DpvInputs &in, const DpvSettings &settings);
+    const DpvModel &model() const { return _model; }
+    DpvModel &model() { return _model; }
+
+  private:
+    bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
+    void chooseBanner(const DpvInputs &in, bool dpvSimulated);
+
+    SimulatorMode _mode = SimulatorOff;
+    bool _reallyUnderWater = false;
+    uint32_t _lastAt = 0;
+    DiveTimer _timer;
+    DpvBatterySim _battery;
+    DpvDiveSim _dive;
+    DpvModel _model;
+};
+
+#endif

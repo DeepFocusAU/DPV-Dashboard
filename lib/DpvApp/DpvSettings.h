@@ -1,0 +1,31 @@
+#ifndef DpvSettings_h
+#define DpvSettings_h
+
+#include <stdint.h>
+
+enum SimulatorMode : uint8_t {
+  SimulatorOff,
+  SimulatorHandset,  // Display makes up everything, no sender needed
+  SimulatorSender,   // Sender makes up DPV data, depth is real
+  SimulatorBoth,     // Sender makes up DPV data, display makes up the dive
+  SimulatorModeCount
+};
+
+// Saved on the display. The simulator mode is deliberately not in here: it is
+// always off after a restart.
+struct DpvSettings {
+  uint16_t capacityWh = 0;         // 0 = not set, so no percentage or range is shown
+  uint8_t whPer100mSingle = 0;     // 0 = not set
+  uint8_t whPer100mDoubles = 0;    // 0 = not set
+  bool doubles = false;
+  bool freshWater = false;
+  uint8_t brightness = 4;          // 1-4 = 25-100%
+  uint8_t screenTimeout = 0;       // Index into SCREEN_TIMEOUT_MINUTES
+  bool flipScreen = false;
+  uint16_t pairedSender = 0;       // 0 = not paired
+};
+
+static const uint8_t SCREEN_TIMEOUT_MINUTES[] = {0, 1, 5, 10, 30, 60};
+static const uint8_t SCREEN_TIMEOUT_COUNT = 6;
+
+#endif

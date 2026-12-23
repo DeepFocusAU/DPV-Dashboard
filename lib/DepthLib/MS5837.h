@@ -66,6 +66,13 @@ public:
 	 */
 	void read();
 
+	/** The same as read(), split up so the caller doesn't have to wait. Leave at
+	 *  least 20 ms between startPressure, startTemperature and finish.
+	 */
+	void startPressure();
+	void startTemperature();
+	void finish();
+
 	/** Pressure returned in mbar or mbar*conversion rate.
 	 */
 	float pressure(float conversion = 1.0f);
@@ -84,6 +91,7 @@ public:
 	float altitude();
 
 private:
+	uint32_t readAdc();
 	uint16_t C[8];
 	uint32_t D1, D2;
 	int32_t TEMP;

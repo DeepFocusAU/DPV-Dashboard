@@ -1,0 +1,60 @@
+/*
+  DpvBle.h - Bluetooth link between the sender unit and the display.
+
+  Stands in for the final underwater radio during bench testing. Both sides only
+  broadcast short messages, with no connection, so it behaves like a one way
+  radio with repeats and can be replaced without touching the rest of the code.
+*/
+#ifndef DpvBle_h
+#define DpvBle_h
+
+#include <Arduino.h>
+#include <DpvTelemetry.h>
+
+// Reserved id for testing. A released product needs its own.
+static const uint16_t DPV_BLE_COMPANY_ID = 0xFFFF;
+static const uint32_t DPV_READING_INTERVAL_MS = 1000;
+static const uint32_t DPV_ADVERT_INTERVAL_MS = 100;  // Each reading is repeated ~10 times
+static const int8_t DPV_TX_POWER_DBM = 9;            // ESP32 maximum
+
+class DpvBleSender {
+  public:
+    bool begin(uint16_t senderId);
+    bool publish(const DpvTelemetry &reading);
+    // True once for each command addressed to this sender
+    bool takeCommand(DpvCommand &command);
+};
+
+class DpvBleDisplay {
+  public:
+    bool begin();
+    void update(uint32_t now);  // Call often from loop()
+    // Latest reading. False if nothing has been heard for 5 seconds.
+    bool read(DpvTelemetry &reading, uint32_t now);
+    // Both repeat until the sender reports that it worked
+    void requestSimulator(bool on);
+    void requestEnergyReset(uint32_t now);  // Gives up after 10 seconds
+
+    // Only listen to this sender. 0 = the first one heard.
+    void setPaired(uint16_t senderId);
+    // Listens for 5 seconds for the strongest sender
+    void startPairing(uint32_t now);
+    bool pairing() const { return _pairing; }
+    // True once after pairing found a sender
+    bool takePaired(uint16_t &senderId);
+
+  private:
+    enum Request : uint8_t { NoRequest, RequestOn, RequestOff };
+    Request _request = NoRequest;
+    bool _broadcasting = false;
+    uint32_t _checkedAt = 0;
+    uint8_t _resetToken = 0;
+    bool _resetting = false;
+    uint16_t _resetFrom = 0;
+    uint32_t _resetAt = 0;
+    bool _pairing = false;
+    uint32_t _pairingAt = 0;
+    uint16_t _newlyPaired = 0;
+};
+
+#endif

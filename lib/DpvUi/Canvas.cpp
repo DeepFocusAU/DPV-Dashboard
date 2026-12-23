@@ -1,0 +1,130 @@
+#include "Canvas.h"
+#include <math.h>
+#include <string.h>
+
+static float clamp01(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+static int maxInt(int a, int b) { return a > b ? a : b; }
+static int minInt(int a, int b) { return a < b ? a : b; }
+
+void Canvas::clear() { memset(_pixels, 0, (_bottom - _top) * WIDTH * sizeof(uint16_t)); }
+
+void Canvas::blend(int x, int y, Ink ink, float coverage) {
+  if (x < 0 || y < _top || x >= WIDTH || y >= _bottom || coverage <= 0) return;
+  uint16_t &p = _pixels[(y - _top) * WIDTH + x];
+  int a = (int)(coverage * 32 + 0.5f);
+  if (a >= 32) {
+    p = ink;
+    return;
+  }
+  int r = p >> 11, g = (p >> 5) & 63, b = p & 31;
+  r += ((ink >> 11) - r) * a / 32;
+  g += (((ink >> 5) & 63) - g) * a / 32;
+  b += ((ink & 31) - b) * a / 32;
+  p = (uint16_t)(r << 11 | g << 5 | b);
+}
+
+void Canvas::fillRect(int x, int y, int w, int h, Ink ink) {
+  int x0 = maxInt(x, 0), x1 = minInt(x + w, WIDTH);
+  for (int r = maxInt(y, _top); r < minInt(y + h, _bottom); r++) {
+    uint16_t *p = row(r);
+    for (int i = x0; i < x1; i++) p[i] = ink;
+  }
+}
+
+void Canvas::roundRect(int x, int y, int w, int h, float radius, Ink ink) {
+  if (w <= 0 || h <= 0 || y >= _bottom || y + h <= _top) return;
+  radius = fminf(radius, fminf(w, h) / 2.0f);
+  int corner = (int)ceilf(radius);
+  fillRect(x + corner, y, w - 2 * corner, h, ink);
+  fillRect(x, y + corner, corner, h - 2 * corner, ink);
+  fillRect(x + w - corner, y + corner, corner, h - 2 * corner, ink);
+  for (int j = 0; j < corner; j++) {
+    for (int i = 0; i < corner; i++) {
+      float dx = radius - (i + 0.5f), dy = radius - (j + 0.5f);
+      float c = clamp01(radius - sqrtf(dx * dx + dy * dy) + 0.5f);
+      blend(x + i, y + j, ink, c);
+      blend(x + w - 1 - i, y + j, ink, c);
+      blend(x + i, y + h - 1 - j, ink, c);
+      blend(x + w - 1 - i, y + h - 1 - j, ink, c);
+    }
+  }
+}
+
+void Canvas::line(float x0, float y0, float x1, float y1, float width, Ink ink) {
+  float dx = x1 - x0, dy = y1 - y0;
+  float lengthSq = dx * dx + dy * dy;
+  float half = width / 2;
+  int left = maxInt((int)floorf(fminf(x0, x1) - half - 1), 0);
+  int right = minInt((int)ceilf(fmaxf(x0, x1) + half + 1), WIDTH - 1);
+  int top = maxInt((int)floorf(fminf(y0, y1) - half - 1), _top);
+  int bottom = minInt((int)ceilf(fmaxf(y0, y1) + half + 1), _bottom - 1);
+  for (int y = top; y <= bottom; y++) {
+    for (int x = left; x <= right; x++) {
+      float px = x + 0.5f - x0, py = y + 0.5f - y0;
+      float t = lengthSq > 0 ? clamp01((px * dx + py * dy) / lengthSq) : 0;
+      float ex = px - t * dx, ey = py - t * dy;
+      float distSq = ex * ex + ey * ey;
+      if (distSq < (half + 0.5f) * (half + 0.5f)) blend(x, y, ink, clamp01(half + 0.5f - sqrtf(distSq)));
+    }
+  }
+}
+
+void Canvas::ring(float cx, float cy, float radius, float width, Ink ink) {
+  float outer = radius + width / 2 + 0.5f, inner = radius - width / 2 - 0.5f;
+  for (int y = maxInt((int)(cy - outer), _top); y <= minInt((int)(cy + outer), _bottom - 1); y++) {
+    for (int x = (int)(cx - outer); x <= (int)(cx + outer); x++) {
+      float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+      float dSq = dx * dx + dy * dy;
+      if (dSq > outer * outer || (inner > 0 && dSq < inner * inner)) continue;
+      blend(x, y, ink, clamp01(width / 2 + 0.5f - fabsf(sqrtf(dSq) - radius)));
+    }
+  }
+}
+
+void Canvas::horizon(float cx, float cy, float radius, float rollDegrees, float pitchPixels, Ink sky, Ink ground) {
+  // Right side down tilts the outside world the other way
+  float a = -rollDegrees * 0.01745329f;
+  float nx = -sinf(a), ny = cosf(a);
+  for (int y = maxInt((int)(cy - radius), _top); y <= minInt((int)(cy + radius), _bottom - 1); y++) {
+    float dy = y + 0.5f - cy;
+    for (int x = (int)(cx - radius); x <= (int)(cx + radius); x++) {
+      float dx = x + 0.5f - cx;
+      if (dx * dx + dy * dy > radius * radius) continue;
+      float below = dx * nx + dy * ny - pitchPixels;
+      blend(x, y, below > 0 ? ground : sky, 1);
+      if (below > -2 && below < 2) blend(x, y, INK_WHITE, clamp01(1.5f - fabsf(below)));
+    }
+  }
+}
+
+int Canvas::textWidth(const char *s, const Font &font) {
+  int w = 0;
+  for (; *s; s++) {
+    uint8_t c = (uint8_t)*s;
+    if (c >= 32 && c <= 127) w += font.glyphs[c - 32].advance;
+  }
+  return w;
+}
+
+int Canvas::text(int x, int y, const char *s, const Font &font, Ink ink, Align align) {
+  int width = textWidth(s, font);
+  if (align == AlignCentre) x -= width / 2;
+  if (align == AlignRight) x -= width;
+  int baseline = y + font.capHeight;
+  if (y - font.capHeight >= _bottom || baseline + font.capHeight <= _top) return width;
+  for (; *s; s++) {
+    uint8_t c = (uint8_t)*s;
+    if (c < 32 || c > 127) continue;
+    const Glyph &g = font.glyphs[c - 32];
+    const uint8_t *data = font.data + g.offset;
+    int i = 0;
+    for (int gy = 0; gy < g.height; gy++) {
+      for (int gx = 0; gx < g.width; gx++, i++) {
+        uint8_t v = (i & 1) ? (data[i >> 1] & 15) : (data[i >> 1] >> 4);
+        if (v) blend(x + g.left + gx, baseline + g.top + gy, ink, v / 15.0f);
+      }
+    }
+    x += g.advance;
+  }
+  return width;
+}

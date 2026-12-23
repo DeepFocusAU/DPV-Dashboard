@@ -1,472 +1,183 @@
-#include <Arduino.h>
-#include <esp_system.h>
-#include <EEPROM.h>
-#include "Battery.h"
-#include "BottomTimer.h"
-#include "DisplayRenderer.h"
-#include "CalibrationSettings.h"
-#include <SPI.h>
-#include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_ST7735.h> // Hardware-specific library for ST7735
-#include <Adafruit_ST7789.h>
-
-
-//#include "Icons.cpp"
-
-#include <IoAbstractionWire.h>
-#include "ccrMenu_menu.h"
-
 /*
-#include <Fonts/FreeSans12pt7b.h>
-#include <Fonts/FreeSans18pt7b.h>
-#include <Fonts/FreeSans24pt7b.h>
-#include <Fonts/FreeSans9pt7b.h>
-#include <Fonts/FreeSansBold12pt7b.h>
-#include <Fonts/FreeSansBold18pt7b.h>
-#include <Fonts/FreeSansBold24pt7b.h>
-#include <Fonts/FreeSansBold9pt7b.h>
+  DPV display unit (handset).
+
+  The pages and menu are in lib/DpvUi, what they show is worked out in
+  lib/DpvApp, and the radio is in lib/DpvBle. This file connects them to the
+  hardware. Over USB, "n" and "s" act as the NEXT and SELECT buttons.
 */
+#include <Adafruit_ILI9341.h>
+#include <Arduino.h>
+#include <DpvApp.h>
+#include <DpvBle.h>
+#include <DpvPanel.h>
+#include <DpvUi.h>
+#include <SPI.h>
+#include "Buttons.h"
+#include "Pins.h"
+#include "Sensors.h"
+#include "SettingsStore.h"
 
- /*
-#define TFT_CS 14 //for D32 Pro
-#define TFT_DC 27 //for D32 Pro
-#define TFT_RST 33 //for D32 Pro
-#define TS_CS 12 //for D32 Pro
-*/
+static const uint32_t FRAME_MS = 50;
+static const int BACKLIGHT_CHANNEL = 0;
 
-// Lolin32 D32 Pro
-#define WIRE_SDA_PIN 21 
-#define WIRE_SCL_PIN 22
-#define LIGHT_SENSOR_PIN 33
+static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
+static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
+static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
+static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 
-#define BATTERY_VDIV_MULTIPLIER 2.0f // Voltage divider multiplier
-#define BATTERY_PIN 35
-#define BATTERY_CELL_COUNT 1
+static DpvSettings settings;
+static DpvApp app;
+static DpvUi ui;
+static DpvBleDisplay radio;
 
-/* 
-Power Consumpotion Specs
+static bool screenOn = true;
+static uint32_t lastPressAt = 0;
+static bool calibrationFailed = false;
 
-Blank display, 0.30w (1.5w solenoid firing - no gas) - default CPU, 0.30w @ 80 freq
-Standard display, 0.60w (2.09w solenoid firing - no gas)
-*/
- 
-
-// then we setup the IO expander that the also set up in the designer for input.
-IoAbstractionRef io8574 = ioUsingArduino(); //ioFrom8574(0x20, 0); // on addr 0x20 and interrupt pin 0
-CcrSettings cs;
-Battery bat(BATTERY_PIN, BATTERY_VDIV_MULTIPLIER, BATTERY_CELL_COUNT);
-
-BatteryState soc = P00;
-volatile ErrorState systemError = None;
-
-BottomTimer bt;
-
-#define DISPLAY_LED_PIN 13
-
-#define LED_PWM_FREQUENCY 5000
-#define LED_PWM_CHANNEL 0
-#define LED_PWM_RESOLUTION 8
-
-#define LIGHT_SENSOR_PIN 33
-
-
-
-//Adafruit_ILI9341 gfx(TFT_CS, TFT_DC, TFT_RST);
-
-Adafruit_ST7789 gfx(TFT_CS, TFT_DC, TFT_RST);
-
-DisplayRenderer disp(&gfx, &bt, &bat);
-
-//bool reset;
-
-// Sequence of memory addresses important for in overun?
-#define EEPROM_ADDRESS_STATE 0
-#define EEPROM_ADDRESS_CALIBTRATION_SETTINGS 1
-#define EEPROM_ADDRESS_CONTROLLER_SETTINGS 2
-
-// Menu button pins
-#define BUTTON_PIN_UP 15  // Not used, but reserve pin
-#define BUTTON_PIN_DOWN 2
-#define BUTTON_PIN_OK 34
-
-#define MENU_TIMEOUT 5
-#define MENU_CONFIGURATION_TIMEOUT 120000 // 2 min
-
-// Set watchdown timer to 20 seconds, allow ample time for loop and calibration completion
-#define wdtTimeout 20000  //time in ms to trigger the watchdog
-hw_timer_t *timer = NULL;
-volatile bool watchDogTripped;
-
-// IRAM_ATTR local calls only, no serial.print
-void IRAM_ATTR watchdogTimeout() {   
-    watchDogTripped = true;
-}
-
-//
-// this is the function called by the renderer every 1/5 second once the display is
-// taken over, we pass this function to takeOverDisplay below.
-//
-void customLoop(unsigned int encoderValue, RenderPressMode clicked) { 
-  
-  //timerWrite(timer, 0); //reset timer (feed watchdog)
-  
-  // Hide configuration submenu to prevent in water calibration
-  menuConfiguration.setVisible(millis() < MENU_CONFIGURATION_TIMEOUT);
-
-  //long b = millis();
-  
-  if (disp.reset) {    
-    //disp.reset = false;
-    gfx.fillScreen(ILI9341_BLACK);  
-
-    
-    Serial.println("OnExit reset");
-    disp.renderTitles();
+static void applyScreenSettings() {
+  static int rotation = -1;
+  int wanted = settings.flipScreen ? 1 : 3;
+  if (wanted != rotation) {
+    rotation = wanted;
+    tft.setRotation(rotation);
+    panel.redrawAll();
   }
+  ledcWrite(BACKLIGHT_CHANNEL, screenOn ? settings.brightness * 255 / 4 : 0);
+}
 
-  // We are told when the button is pressed in by the boolean parameter.
-  // When the button is clicked, we give back to the menu..
-  if(clicked) {
-    // Enter menu system
-    renderer.giveBackDisplay();
+static void save() {
+  if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
+  sensorsSetWater(settings.freshWater);
+  applyScreenSettings();
+}
+
+static void press(UiEvent event, uint32_t now) {
+  lastPressAt = now;
+  if (!screenOn) {  // The first press only wakes the screen
+    screenOn = true;
+    applyScreenSettings();
+    return;
   }
-  else {      
-    // TODO: add read delay to no burden battery too much
-    bat.read(false);
-
-    //Serial.println(bat.voltageNoLoad);
-    
-   
-    bt.read();
-
-    
-    //Serial.print(".");
-
-    // no error tripped
-    systemError == ErrorState::None;
-    
-    if (watchDogTripped) {
-      Serial.println("WatchDog Error");
-      systemError = WatchDog;
-    }
-    
-    //Serial.print("r2: ");
-    //Serial.println(millis() - b);
-    disp.refresh(systemError);
-
-    if (disp.reset) {    
-      disp.reset = false;      
-      disp.renderTitles();
-    }
-    
-    taskManager.runLoop();
+  UiActions actions = ui.handle(event, settings, app.model(), now);
+  if (actions.saveSettings) save();
+  if (actions.setSimulator) app.setSimulator(actions.simulator);
+  if (actions.pair) radio.startPairing(now);
+  if (actions.calibrateCompass) {
+    calibrationFailed = false;
+    sensorsStartCompassCalibration();
   }
-  
-  //Serial.print("r3: ");
-  //Serial.println(millis() - b);
-}
-
-//
-// We have an option on the menu to take over the display, this function is called when that
-// option is chosen.
-//
-void CALLBACK_FUNCTION onTakeOverDisplay(int /*id*/) {
-    // in order to take over rendering onto the display we just request the display
-    // at which point tcMenu will stop rendering until the display is "given back".
-    // Don't forget that LiquidCrystalIO uses task manager and things can be happening
-    // in the background. Always ensure all operations with the LCD occur on the rendering
-    // call back.
-
-    renderer.takeOverDisplay(customLoop);
-}
-
-void startupTest() {
-
-  // Test something...
-
-}  
-
-
-void saveSettings() {
-  
-    EEPROM.write(EEPROM_ADDRESS_STATE, 1);
-    EEPROM.put(EEPROM_ADDRESS_CALIBTRATION_SETTINGS, cs);
-    EEPROM.commit();
-}
-
-void setMenuDisplayTimeOut(uint32_t duration) {
-
-  uint32_t val;
-
-  switch (duration) {
-    case 3600000:
-      val = 5; break;
-    case 1800000:
-      val = 4; break;
-    case 600000:
-      val = 3; break;
-    case 300000:
-      val = 2; break;
-    case 60000:
-      val = 1; break;
-    case 0: // None
-    default:
-      val = 0; break;
-  }
-
-  menuDisplayTimeOut.setCurrentValue(val, true);
-}
-
-void CALLBACK_FUNCTION onDisplayTimeOut(int id) {
-      
-  switch (menuDisplayTimeOut.getCurrentValue()) {
-    case 5:
-      disp.timeout = 3600000; break;   // 60min
-    case 4:
-      disp.timeout = 1800000; break; // 30min
-    case 3:
-      disp.timeout = 600000; break;  // 10min
-    case 2:
-      disp.timeout = 300000; break;  // 5min
-    case 1:
-      disp.timeout = 60000; break;   // 1min
-    case 0:
-    default:
-      disp.timeout = 0; break;
-  }
-
-  cs.displayTimeout = disp.timeout;
-
-  saveSettings();
-
-  Serial.println("onDisplayTimeOut");
-  Serial.println(disp.timeout);
-}
- 
-void setMenuFlipScreen(bool flipped) {
-  menuConfigurationFlipScreen.setCurrentValue(flipped, true);
-}
-
-void CALLBACK_FUNCTION onFlipScreen(int id) {
-
-  cs.flipScreen = (bool)menuConfigurationFlipScreen.getCurrentValue();
-  disp.setOrientation(cs.flipScreen);
-
-  saveSettings();
-
-  // Exit menu of flip screen to reset menu orientation
-  onExit(-1);
-
-  Serial.print("menu_onFlipScreen: ");  
-  Serial.println(cs.flipScreen);
-}
-
-void CALLBACK_FUNCTION onExit(int id) {
-  disp.reset = true;
-  renderer.takeOverDisplay(customLoop);
-}
-
-void setMenuDisplayBrightness(DisplayBrightness b) {
-   
-  uint8_t val;
-
-  switch (b) {
-    case L100:
-      val = 4; break;
-    case L75:
-      val = 3; break;
-    case L50:
-      val = 2; break;
-    case L25:
-      val = 1; break;
-    case LAuto:
-    default:
-      val = 0; break;
-  }
-
-  menuDisplayBrightness.setCurrentValue(val, true);
-}
-
-
-void CALLBACK_FUNCTION onSetPoint(int id) { }
-void CALLBACK_FUNCTION onSolenoidOffTime(int id) { }
-void CALLBACK_FUNCTION onCalibrate(int id) { }
-void CALLBACK_FUNCTION onCalGasChange(int id) { }
-void CALLBACK_FUNCTION onMode(int id) { }
-
-
-void CALLBACK_FUNCTION onDisplayBrightness(int id) {
-
-  DisplayBrightness b;
-
-  switch (menuDisplayBrightness.getCurrentValue()) {
-    case 4:
-      b = L100; break;
-    case 3:
-      b = L75; break;
-    case 2:
-      b = L50; break;
-    case 1:
-      b = L25; break;
-    case 0:
-    default:
-      b = LAuto; break;
-  }
-
-  disp.setBrightness(b);
-  cs.displayBrighness = b;
-
-  saveSettings();
-
-  Serial.print("menu_brightness: ");  
-  Serial.println(cs.displayBrighness);
-}
-
-void loadSettings()
-{
-  EEPROM.begin(1000);
-  
-  Serial.println("load settings...");
-    
-  if (EEPROM.read(EEPROM_ADDRESS_STATE) != 255) {   
-
-    //CalibrationSettings cs;
-
-    EEPROM.get(EEPROM_ADDRESS_CALIBTRATION_SETTINGS, cs); 
-    
-    Serial.println("gettin from eeprom...");                 
-                 
-    Serial.print("flipScreen=");
-    Serial.print(cs.flipScreen);
-    Serial.print(";timeout=");
-    Serial.println(cs.displayTimeout);  
-    Serial.print(";brightness=");
-    Serial.println(cs.displayBrighness);  
-
-    disp.setOrientation(cs.flipScreen);
-    setMenuFlipScreen(cs.flipScreen);
-
-    disp.timeout = cs.displayTimeout;  
-    setMenuDisplayTimeOut(disp.timeout);    
-
-    disp.setBrightness(cs.displayBrighness);  
-    setMenuDisplayBrightness(cs.displayBrighness);   
-
-    disp.setBrightness(DisplayBrightness::L100) ;
-
-  }
-  else {        
-    Serial.println("calbiration needed...");
-
-    // Set calibration error to force calibration
-    systemError = Calibration;
+  if (actions.resetCharge) {
+    if (app.simulator() == SimulatorHandset) app.resetSimulatedCharge();
+    else radio.requestEnergyReset(now);
   }
 }
 
-void onOKPress(pinid_t key, bool heldDown) {
-
-  disp.resetTimeout();
-
-  // If timed out, show screen on refresh
-  if (disp.isTimedOut) {    
-    disp.setBrightness();
-  }
-
-  Serial.println("onOkPress");
+// LiPo cell voltage to percent, averaged because the ESP32's ADC is noisy
+static int handsetPercent() {
+  static float average = 0;
+  float volts = analogReadMilliVolts(PIN_BATTERY) * 2 / 1000.0f;
+  average = average == 0 ? volts : average * 0.98f + volts * 0.02f;
+  if (average < 2.5f) return -1;  // No battery, running from USB
+  float x = 1.33f * constrain((average - 3.0f) / 1.2f, 0.0f, 1.0f);
+  return min(100, (int)(101 - 101 / powf(1 + powf(x, 4.5f), 3)));
 }
 
-void onDownPress(pinid_t key, bool heldDown) {
+static void updateApp(uint32_t now) {
+  DpvInputs in;
+  in.now = now;
+  SensorData sensors = sensorsRead();
+  in.depthValid = sensors.depthValid;
+  in.depth = sensors.depth;
+  in.waterTemperature = sensors.waterTemperature;
+  in.attitudeValid = sensors.motionValid;
+  in.roll = sensors.roll;
+  in.pitch = sensors.pitch;
+  in.headingValid = sensors.motionValid && sensors.compassCalibrated;
+  in.heading = sensors.heading;
+  in.linkFresh = radio.read(in.telemetry, now);
+  app.update(in, settings);
+  app.model().pairing = radio.pairing();
+  app.model().handsetPercent = handsetPercent();
+  app.model().calibrationSeconds = sensors.calibrationSeconds;
+  app.model().compass = !sensors.motionValid       ? CompassNoSensor
+                        : sensors.calibrating       ? CompassCalibrating
+                        : calibrationFailed         ? CompassFailed
+                        : sensors.compassCalibrated ? CompassReady
+                                                    : CompassNotCalibrated;
 
-  disp.resetTimeout();
-
-  if (disp.isTimedOut) {
-    disp.reset = true;
-    disp.setBrightness();
-  } 
-  else {
-    
+  CompassCalibration compass;
+  if (sensorsTakeCalibration(compass)) {
+    calibrationFailed = !compass.valid;
+    if (compass.valid && !compassSave(compass)) Serial.println("ERROR: compass calibration not saved");
   }
-  
 
-    // TODO: wake up if in sleep
-  Serial.println("onDownPress");
+  // The app also stops the simulator by itself when the handset goes under water
+  static bool senderSimulating = false;
+  if (app.senderShouldSimulate() != senderSimulating) {
+    senderSimulating = app.senderShouldSimulate();
+    radio.requestSimulator(senderSimulating);
+  }
+
+  uint16_t sender;
+  if (radio.takePaired(sender)) {
+    settings.pairedSender = sender;
+    save();
+  }
 }
 
-
-
-void setup() {  
-
-  // Slow CPU frequency down to save power
-  setCpuFrequencyMhz(80);
-  
-  /*
-  // Setup atchdog timer
-  timer = timerBegin(0, 80, true);                      //timer 0, div 80
-  timerAttachInterrupt(timer, &watchdogTimeout, true);  //attach callback
-  timerAlarmWrite(timer, wdtTimeout, false);            //set time in us
-  timerAlarmEnable(timer);                              //enable interrupt
-  */
-
+void setup() {
   Serial.begin(115200);
-  
-  disp.initialisePWM(DISPLAY_LED_PIN, LED_PWM_CHANNEL, LED_PWM_FREQUENCY, LED_PWM_RESOLUTION);
-  
-  // Set I2C pins for ESP32
-  Wire.begin(WIRE_SDA_PIN, WIRE_SCL_PIN);
+  setCpuFrequencyMhz(160);
 
-  loadSettings();
+  settings = settingsLoad();
+  ledcSetup(BACKLIGHT_CHANNEL, 5000, 8);
+  ledcAttachPin(TFT_LED, BACKLIGHT_CHANNEL);
+  tft.begin(40000000);
+  tft.fillScreen(0);
+  applyScreenSettings();
 
-  bt.init();
-  bt.timerStart();
-  
-
-  disp.begin(cs.flipScreen, LIGHT_SENSOR_PIN);
-
- //   Serial.print("gfx.init");
-  //gfx.setRotation(1);
-  //disp.setBrightness(LAuto);
-  //disp.renderSplash('0.1'), "Fingers Crossed");
-  
-//    Serial.print("disp.renderSplash");
-  
-  
-    //startupTest();
-
-  // Set reset timeout for the menu to disappear 
-  renderer.setResetIntervalTimeSeconds(MENU_TIMEOUT);
-
-  // When the renderer times out and is about to reset to main menu, you can get a callback.
-  // For example if the menu should only be displayed during configuration.
-  //
-  // Call BEFORE setupMenu to ensure it takes effect immediately, call AFTER setupMenu if you
-  // want to start in menu mode, but then apply the reset handler from that point onwards.
-  
-  renderer.setResetCallback([] {
-      disp.reset = true;
-      renderer.takeOverDisplay(customLoop);
-  });
-  
-  setupMenu();
-  
-  switches.initialiseInterrupt(io8574, false);  
-  taskManager.addInterrupt(switches.getIoAbstraction(), BUTTON_PIN_OK, CHANGE);
-  taskManager.addInterrupt(switches.getIoAbstraction(), BUTTON_PIN_DOWN, CHANGE);
-  
-  // Ignore up pin
-  menuMgr.initForUpDownOk(&renderer, &menuSetPoint, BUTTON_PIN_DOWN, BUTTON_PIN_UP, BUTTON_PIN_OK);
-  
-  //menuMgr.initForUpDownOk(&renderer, &menuSetPoint, 2, 15, 34);
-  
-  Serial.print("menuMgr.initForUpDownOk");
-  
-  //TODO: fix bug, can't seem to call 
-  //switches.onRelease(BUTTON_PIN_DOWN, onDownPress); 
-
-  switches.addSwitch(BUTTON_PIN_OK, onOKPress); 
-  switches.addSwitch(BUTTON_PIN_DOWN, onDownPress); 
+  buttonsBegin();
+  sensorsBegin(settings.freshWater, compassLoad());
+  radio.setPaired(settings.pairedSender);
+  if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
+  Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
 }
 
 void loop() {
-  taskManager.runLoop();
+  static uint32_t frameAt = 0;
+  uint32_t now = millis();
+  bool pressed = false;
+
+  UiEvent event;
+  while (buttonsTake(event)) {
+    press(event, now);
+    pressed = true;
+  }
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == 'n' || c == 's') {
+      press(c == 'n' ? UiNext : UiSelect, now);
+      pressed = true;
+    }
+  }
+
+  radio.update(now);
+  if (pressed || now - frameAt >= FRAME_MS) {
+    frameAt = now;
+    ui.tick(now);
+    updateApp(now);
+    uint32_t timeout = SCREEN_TIMEOUT_MINUTES[settings.screenTimeout] * 60000UL;
+    if (screenOn && timeout && now - lastPressAt > timeout) {
+      screenOn = false;
+      applyScreenSettings();
+    }
+    if (screenOn) {
+      for (int top = 0; top < Canvas::HEIGHT; top += STRIP_ROWS) {
+        Canvas strip(pixels, top, STRIP_ROWS);
+        ui.render(strip, app.model(), settings);
+        panel.show(strip);
+      }
+    }
+  }
+  delay(2);
 }
