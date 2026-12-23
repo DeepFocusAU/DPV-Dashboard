@@ -36,6 +36,20 @@ static CompassCalibration finishedCalibration;
 static bool calibrationFinished = false;
 static SurfacePressure surface;
 
+// A restart in the middle of a reading leaves a sensor waiting to send the rest,
+// and it then answers nothing else. Clock pulses let it finish.
+static void startBus() {
+  pinMode(PIN_SDA, INPUT_PULLUP);
+  pinMode(PIN_SCL, OUTPUT_OPEN_DRAIN);
+  for (int i = 0; i < 18; i++) {
+    digitalWrite(PIN_SCL, LOW);
+    delayMicroseconds(10);
+    digitalWrite(PIN_SCL, HIGH);
+    delayMicroseconds(10);
+  }
+  Wire.begin(PIN_SDA, PIN_SCL);
+}
+
 static Vec3 toHandset(Vec3 v) {
   static const Vec3 chipDown = cross(CHIP_FORWARD, CHIP_RIGHT);
   return {dot(v, CHIP_FORWARD), dot(v, CHIP_RIGHT), dot(v, chipDown)};
@@ -113,6 +127,8 @@ static void stepMotion(SensorData &data, uint32_t now) {
   if (!found) {
     found = lsm9ds1Begin();
     if (!found) {
+      Wire.end();
+      startBus();
       nextAt = now + RETRY_MS;
       return;
     }
@@ -178,7 +194,7 @@ void sensorsBegin(bool freshWater, const CompassCalibration &compass, float save
   sensorsSetWater(freshWater);
   calibration = compass;
   surface = SurfacePressure(savedSurface);
-  Wire.begin(PIN_SDA, PIN_SCL);
+  startBus();
   xTaskCreatePinnedToCore(sensorTask, "sensors", 4096, nullptr, 2, nullptr, 0);
 }
 
