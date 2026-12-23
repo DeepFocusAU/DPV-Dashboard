@@ -32,12 +32,13 @@ is mounted is set in the same file.
 ## Use
 
 NEXT changes page. SELECT opens settings; there NEXT moves down (hold to repeat) and SELECT edits,
-then saves. Battery capacity, motor power and consumption are set a digit at a time: NEXT changes the
+then saves. The DPV and Handset items open their own menus; in those, pressing SELECT twice on Back leaves
+settings. Battery capacity, motor power and consumption are set a digit at a time: NEXT changes the
 marked digit and SELECT goes to the next one, then saves. Settings close by themselves after a minute,
 or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. With no
 buttons wired, type `n` and `s` in the serial monitor.
 
-Settings > Simulator:
+Settings > Handset > Simulator:
 
 | Mode | DPV data | Depth, time and water temperature |
 |---|---|---|

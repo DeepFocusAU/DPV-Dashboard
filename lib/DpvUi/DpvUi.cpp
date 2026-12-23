@@ -7,23 +7,56 @@ static const uint32_t MENU_IDLE_MS = 60000;
 static const uint32_t MENU_IDLE_DIVING_MS = 15000;  // Settings hide depth and time
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
-    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
+    "Dive mode", "DPV", "Handset", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
     "Water", "Units", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
-// DPV settings are hidden, but kept, when there is no DPV
-static bool shown(DpvUi::Item item, const DpvSettings &s) {
+// The items of one menu, in order. Anything not listed for the others is in the
+// handset's. The DPV's settings are hidden, but kept, when there is no DPV.
+struct ItemList {
+  DpvUi::Item items[DpvUi::ItemCount];
+  int count = 0;
+  void add(DpvUi::Item item) { items[count++] = item; }
+  int find(DpvUi::Item item) const {
+    for (int i = 0; i < count; i++) if (items[i] == item) return i;
+    return 0;
+  }
+};
+
+static DpvUi::Menu menuOf(DpvUi::Item item) {
   switch (item) {
+    case DpvUi::ItemDiveMode:
+    case DpvUi::ItemCompass:
+    case DpvUi::ItemDpvMenu:
+    case DpvUi::ItemHandsetMenu: return DpvUi::MenuTop;
     case DpvUi::ItemPair:
     case DpvUi::ItemResetCharge:
     case DpvUi::ItemCapacity:
     case DpvUi::ItemCells:
     case DpvUi::ItemMaxWatts:
     case DpvUi::ItemSingle:
-    case DpvUi::ItemDoubles: return !s.compassOnly();
-    default: return true;
+    case DpvUi::ItemDoubles: return DpvUi::MenuDpv;
+    default: return DpvUi::MenuHandset;
   }
+}
+
+static ItemList itemsOf(DpvUi::Menu menu, const DpvSettings &s) {
+  ItemList list;
+  if (menu == DpvUi::MenuTop) {
+    list.add(DpvUi::ItemDiveMode);
+    list.add(DpvUi::ItemCompass);
+    if (!s.compassOnly()) list.add(DpvUi::ItemDpvMenu);
+    list.add(DpvUi::ItemHandsetMenu);
+  } else {
+    for (int i = 0; i < DpvUi::ItemBack; i++) {
+      DpvUi::Item item = (DpvUi::Item)i;
+      if (menuOf(item) == menu && item != DpvUi::ItemSimulator) list.add(item);
+    }
+    if (menu == DpvUi::MenuHandset) list.add(DpvUi::ItemSimulator);  // Last, as it is only for testing
+  }
+  list.add(DpvUi::ItemBack);
+  return list;
 }
 
 // Values with a wide range are set a digit at a time, as buttons that only pulse
@@ -67,6 +100,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     } else if (event == UiSelect) {
       _page = PageSettings;
       _inMenu = true;
+      _menu = MenuTop;
       _item = ItemDiveMode;
     }
     return actions;
@@ -74,8 +108,12 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
 
   if (event != UiSelect) {
     _confirming = false;
-    if (_editing) step(settings);
-    else do _item = (Item)((_item + 1) % ItemCount); while (!shown(_item, settings));
+    if (_editing) {
+      step(settings);
+    } else {
+      ItemList list = itemsOf(_menu, settings);
+      _item = list.items[(list.find(_item) + 1) % list.count];
+    }
     return actions;
   }
 
@@ -100,7 +138,16 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
   }
 
   switch (_item) {
+    case ItemDpvMenu:
+    case ItemHandsetMenu:
+      _menu = _item == ItemDpvMenu ? MenuDpv : MenuHandset;
+      _item = itemsOf(_menu, settings).items[0];
+      break;
     case ItemBack:
+      if (_menu != MenuTop) {  // Stays on Back, so a second press leaves settings
+        _menu = MenuTop;
+        break;
+      }
       _inMenu = false;
       _page = PageMain;
       break;
@@ -134,6 +181,7 @@ void DpvUi::tick(uint32_t now, const DpvModel &model) {
   uint32_t idle = model.diving ? MENU_IDLE_DIVING_MS : MENU_IDLE_MS;
   if (_page == PageSettings && now - _lastEventAt > idle) {
     _page = PageMain;
+    _menu = MenuTop;
     _inMenu = _editing = _confirming = false;  // An unsaved edit is dropped
   }
 }
@@ -168,6 +216,11 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
   const char *text = "";
   switch (item) {
     case ItemDiveMode: text = MODE_NAMES[s.diveMode]; break;
+    case ItemDpvMenu:
+      if (s.pairedSender) snprintf(out, size, "%04X  >", s.pairedSender);
+      else snprintf(out, size, "Not paired  >");
+      return;
+    case ItemHandsetMenu: text = ">"; break;
     case ItemSimulator:
       text = !m.simulatorAllowed ? "Surface only" : SIMULATOR_NAMES[edited ? _draftSimulator : m.simulator];
       break;
@@ -288,16 +341,22 @@ static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s, bo
   y -= 3;
   const int left = temperature ? 176 : 138, width = 42;
   if (percent > 100) percent = 100;
-  c.roundRect(left, y, width, 16, 5, INK_DIM);
   c.roundRect(left + width + 1, y + 5, 2, 6, 1, INK_LABEL);
   int w = width * percent / 100;
   if (w < 4) w = 4;
   snprintf(text, sizeof(text), "%d%%", percent);
   Ink ink = chargeInk(percent);
+  if (ink == INK_RED) {  // Low: red text, on black as it can't be read on a red fill
+    c.roundRect(left, y, width, 16, 5, INK_RED);
+    c.roundRect(left + 1, y + 1, width - 2, 14, 4, INK_BLACK);
+    c.text(left + width / 2, y + 3, text, fontSmall, INK_RED, AlignCentre);
+    return;
+  }
+  c.roundRect(left, y, width, 16, 5, INK_DIM);
   // Green and amber need black text, and the empty part white
   c.clipColumns(left, left + w);
   c.roundRect(left, y, width, 16, 5, ink);
-  c.text(left + width / 2, y + 3, text, fontSmall, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
+  c.text(left + width / 2, y + 3, text, fontSmall, INK_BLACK, AlignCentre);
   c.clipColumns(left + w, left + width);
   c.text(left + width / 2, y + 3, text, fontSmall, INK_WHITE, AlignCentre);
   c.clipNone();
@@ -665,19 +724,14 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   const int rowHeight = 30, top = m.banner ? 27 : 1, visible = (m.banner ? 6 : 7) + (s.compassOnly() ? 1 : 0);
   const int height = visible * rowHeight - 2;
-  Item items[ItemCount];
-  int count = 0, position = 0;
-  for (int i = 0; i < ItemCount; i++) {
-    if (!shown((Item)i, s)) continue;
-    if (i == _item) position = count;
-    items[count++] = (Item)i;
-  }
-  int first = _inMenu ? position - 3 : 0;
+  const ItemList list = itemsOf(_menu, s);
+  const int count = list.count;
+  int first = _inMenu ? list.find(_item) - 3 : 0;
   if (first > count - visible) first = count - visible;
   if (first < 0) first = 0;
 
   for (int i = 0; i < visible && i < count; i++) {
-    Item item = items[first + i];
+    Item item = list.items[first + i];
     int y = top + i * rowHeight;
     bool selected = _inMenu && item == _item;
     bool editingThis = selected && _editing;
@@ -700,7 +754,8 @@ void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) c
     }
     c.text(302, y + 7, value, fontBody, selected ? INK_BLACK : INK_LABEL, AlignRight);
   }
+  if (count <= visible) return;
   // Scroll position
   c.roundRect(314, top, 3, height, 1.5f, INK_DIM);
-  c.roundRect(314, top + first * height / count, 3, (visible < count ? visible : count) * height / count, 1.5f, INK_LABEL);
+  c.roundRect(314, top + first * height / count, 3, visible * height / count, 1.5f, INK_LABEL);
 }
