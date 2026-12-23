@@ -11,8 +11,8 @@ enum SimulatorMode : uint8_t {
   SimulatorModeCount
 };
 
-// Saved on the display. The simulator mode is deliberately not in here: it is
-// always off after a restart.
+// Saved on the display. The simulator mode is deliberately not in here: a
+// restart always goes back to START_SIMULATOR in src/main.cpp.
 struct DpvSettings {
   uint16_t capacityWh = 0;         // 0 = not set, so no percentage or range is shown
   uint8_t whPer100mSingle = 0;     // 0 = not set

@@ -211,6 +211,7 @@ static void testUi() {
   DpvSettings s;
   DpvModel m;
   uint32_t now = 0;
+  CHECK(!s.imperial);  // A new handset is metric
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageCompass);
   {
     DpvModel h;
@@ -221,6 +222,7 @@ static void testUi() {
     ui.handle(UiSelect, s, h, now); CHECK(ui.lockedHeading() == -1);
   }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageAttitude);
+  ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PagePower);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageMain);
   ui.handle(UiSelect, s, m, now); CHECK(ui.inMenu() && ui.item() == DpvUi::ItemDiveMode);
@@ -297,7 +299,7 @@ static void screenshots() {
   DpvModel m;
   m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
   m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
-  m.chargePercent = 68; m.wattHoursLeft = 680; m.rangeMetres = 3400;
+  m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
   shot("1-main", ui, m, s);
   ui.handle(UiNext, s, m, 0);
@@ -307,7 +309,16 @@ static void screenshots() {
     DpvModel h = m;
     h.heading = 285; u.handle(UiSelect, s, h, 0);
     shot("f-compass-turn-right", u, m, s);
+    DpvUi dash = u;
+    while (dash.page() != DpvUi::PageMain) dash.handle(UiNext, s, m, 0);
+    shot("p-main-turn-right", dash, m, s);
     h.heading = 286;
+    shot("q-main-on-course", dash, h, s);
+    h.heading = 88; h.banner = "SIMULATED DATA";
+    shot("r-main-turn-left", dash, h, s);
+    h.headingValid = false; h.banner = nullptr;
+    shot("s-main-lock-no-heading", dash, h, s);
+    h = m; h.heading = 286;
     shot("g-compass-on-course", u, h, s);
     h.heading = 88; h.depth = 123.4f; h.diveSeconds = 7384;
     h.banner = "NO DPV SIGNAL"; h.bannerLevel = BannerAlarm; h.chargeValid = false;
@@ -368,6 +379,13 @@ static void screenshots() {
   shot("n-compass-imperial", ui, wide, s);
   ui.handle(UiNext, s, m, 0);
   shot("o-attitude-imperial", ui, m, s);
+  ui.handle(UiNext, s, m, 0);
+  shot("t-power-imperial", ui, m, s);
+  s.imperial = false;
+  shot("u-power", ui, m, s);
+  s.doubles = true; wide.wattHoursUsed = 2999;
+  shot("v-power-extreme", ui, wide, s);
+  shot("w-power-no-signal", ui, lost, s);
 }
 
 int main(int argc, char **argv) {

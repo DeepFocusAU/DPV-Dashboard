@@ -19,6 +19,9 @@
 
 static const uint32_t FRAME_MS = 50;
 static const int BACKLIGHT_CHANNEL = 0;
+// FOR TESTING: starts with made up data, needing no sender or sensors. Set to
+// SimulatorOff before diving with it.
+static const SimulatorMode START_SIMULATOR = SimulatorHandset;
 
 static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
@@ -143,6 +146,7 @@ void setup() {
   buttonsBegin();
   sensorsBegin(settings.freshWater, compassLoad());
   radio.setPaired(settings.pairedSender);
+  app.setSimulator(START_SIMULATOR);
   if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
 }

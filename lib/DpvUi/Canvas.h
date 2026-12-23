@@ -42,6 +42,7 @@ static const Ink INK_LABEL = rgb(104, 184, 255); // Labels
 static const Ink INK_DIM = rgb(48, 58, 70);      // Lines and empty bars
 static const Ink INK_GREEN = rgb(56, 224, 112);  // Good
 static const Ink INK_AMBER = rgb(255, 176, 0);   // Warning
+static const Ink INK_YELLOW = rgb(255, 232, 0);  // Locked heading
 static const Ink INK_RED = rgb(255, 48, 40);     // Alarm
 static const Ink INK_SKY = rgb(16, 88, 184);
 static const Ink INK_GROUND = rgb(128, 72, 24);

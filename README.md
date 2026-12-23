@@ -43,8 +43,11 @@ Settings > Simulator:
 | Sender only | Made up by the sender, sent over Bluetooth | Real |
 | Both | Made up by the sender, sent over Bluetooth | Made up |
 
-Simulated data always shows an amber banner. The simulator is off after a restart, and stops by
-itself if the real depth sensor goes below 0.5 m.
+Simulated data always shows an amber banner. It stops by itself if the
+real depth sensor goes below 0.5 m.
+
+**For testing, the handset currently starts in Handset only mode.** Set `START_SIMULATOR` in
+`src/main.cpp` to `SimulatorOff` before diving with it.
 
 Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
 dive mode. Until then they show `--`. Units switches between Metric and Stupid (feet and miles).
