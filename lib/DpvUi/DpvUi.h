@@ -43,7 +43,6 @@ class DpvUi {
 
   private:
     void step(const DpvModel &model);
-    void renderStatus(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderMain(Canvas &c, const DpvModel &m) const;
     void renderAttitude(Canvas &c, const DpvModel &m) const;
     void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;

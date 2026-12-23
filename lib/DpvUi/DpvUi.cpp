@@ -4,6 +4,8 @@
 #include <string.h>
 
 static const uint32_t MENU_IDLE_MS = 60000;
+static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
+static const int BATTERY_LEFT = 265, BATTERY_WIDTH = 42;
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Use, single", "Use, doubles",
     "Water", "Compass", "Brightness", "Screen off after", "Flip screen", "Back"};
@@ -146,27 +148,49 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
   snprintf(out, size, "%s", text);
 }
 
+// The DPV's charge, along the bottom of every page
+static void dpvBattery(Canvas &c, const DpvModel &m) {
+  const int y = 223, width = 242, height = 12;
+  c.roundRect(10, y + 1, width, height, height / 2, INK_DIM);
+  Ink charge = m.chargePercent < CHARGE_ALARM_PERCENT ? INK_RED
+               : (m.chargePercent < CHARGE_WARNING_PERCENT ? INK_AMBER : INK_GREEN);
+  if (m.chargeValid && m.chargePercent > 0) {
+    int w = (int)(width * fminf(m.chargePercent, 100) / 100);
+    c.roundRect(10, y + 1, w < height ? height : w, height, height / 2, charge);
+  }
+  char text[16];
+  snprintf(text, sizeof(text), m.chargeValid ? "%d%%" : "--", (int)m.chargePercent);
+  c.text(310, y, text, fontBody, INK_WHITE, AlignRight);
+}
+
 void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   c.clear();
-  renderStatus(c, m, s);
+  if (m.banner) {
+    c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, m.bannerLevel == BannerAlarm ? INK_RED : INK_AMBER);
+    c.text(Canvas::WIDTH / 2, 6, m.banner, fontSmall, m.bannerLevel == BannerAlarm ? INK_WHITE : INK_BLACK,
+           AlignCentre);
+  }
+  dpvBattery(c, m);
   if (_page == PageMain) renderMain(c, m);
   if (_page == PageAttitude) renderAttitude(c, m);
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
-void DpvUi::renderStatus(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
-  if (m.banner) {
-    c.fillRect(0, 0, Canvas::WIDTH, 22, m.bannerLevel == BannerAlarm ? INK_RED : INK_AMBER);
-    c.text(Canvas::WIDTH / 2, 6, m.banner, fontSmall, m.bannerLevel == BannerAlarm ? INK_WHITE : INK_BLACK,
-           AlignCentre);
-    return;
-  }
-  c.text(10, 6, _page == PageSettings ? "SETTINGS" : (s.doubles ? "DOUBLES" : "SINGLE"), fontSmall, INK_LABEL);
-  if (m.handsetPercent >= 0) {
-    char text[24];
-    snprintf(text, sizeof(text), "HANDSET %d%%", m.handsetPercent);
-    c.text(310, 6, text, fontSmall, m.handsetPercent < 20 ? INK_AMBER : INK_LABEL, AlignRight);
-  }
+// Right edge for text on the same row as the battery
+static int besideBattery(const DpvModel &m) { return m.handsetPercent < 0 ? 310 : BATTERY_LEFT - 8; }
+
+// The handset's own battery, in the top right corner of every page
+static void handsetBattery(Canvas &c, int y, int percent) {
+  if (percent < 0) return;  // Running from USB
+  if (percent > 100) percent = 100;
+  bool low = percent < 20;
+  c.roundRect(BATTERY_LEFT, y, BATTERY_WIDTH, 16, 5, INK_DIM);
+  c.roundRect(BATTERY_LEFT + BATTERY_WIDTH + 1, y + 5, 2, 6, 1, INK_LABEL);
+  int w = BATTERY_WIDTH * percent / 100;
+  c.roundRect(BATTERY_LEFT, y, w < 4 ? 4 : w, 16, 5, low ? INK_AMBER : INK_SKY);
+  char text[16];
+  snprintf(text, sizeof(text), "%d%%", percent);
+  c.text(BATTERY_LEFT + BATTERY_WIDTH / 2, y + 3, text, fontSmall, low ? INK_AMBER : INK_WHITE, AlignCentre);
 }
 
 static void formatTime(uint32_t seconds, char *out, size_t size) {
@@ -200,60 +224,76 @@ static void compassTape(Canvas &c, int y, const DpvModel &m) {
   c.line(cx, y + 15, cx, y + 20, 3, INK_AMBER);
 }
 
+// Roll and pitch move the horizon line, whose short mark points up. Yaw moves N
+// around the edge, where the top is straight ahead.
+static void attitudeDial(Canvas &c, float cx, float cy, float r, const DpvModel &m) {
+  c.ring(cx, cy, r, 1.5f, INK_LABEL);
+  if (m.attitudeValid) {
+    float a = -m.roll * 0.01745329f;
+    float ux = cosf(a), uy = sinf(a);
+    float limit = r - 8;  // Keeps the line in view when steep
+    float offset = fmaxf(-limit, fminf(limit, m.pitch * 0.8f));
+    float mx = cx - uy * offset, my = cy + ux * offset;
+    float half = sqrtf(r * r - offset * offset) - 3;
+    c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, 2, INK_WHITE);
+    c.line(mx, my, mx + uy * 6, my - ux * 6, 2, INK_WHITE);
+  }
+  c.line(cx - 13, cy, cx - 5, cy, 3, INK_AMBER);
+  c.line(cx + 5, cy, cx + 13, cy, 3, INK_AMBER);
+  if (m.headingValid) {
+    float p = (-m.heading - 90) * 0.01745329f;
+    float nx = cx + cosf(p) * r, ny = cy + sinf(p) * r;
+    c.line(nx, ny, nx, ny, 15, INK_BLACK);
+    c.text((int)lroundf(nx), (int)lroundf(ny) - 5, "N", fontSmall, INK_RED, AlignCentre);
+  }
+}
+
 void DpvUi::renderMain(Canvas &c, const DpvModel &m) const {
   char text[24];
+  struct Layout { int top, hero, tape, middle, dialRadius, bottom; };
+  static const Layout FULL = {8, 26, 78, 109, 27, 177}, BELOW_BANNER = {29, 45, 93, 117, 23, 177};
+  const Layout &at = m.banner ? BELOW_BANNER : FULL;
 
   // Depth and time
-  c.text(10, 31, "DEPTH m", fontSmall, INK_LABEL);
+  handsetBattery(c, at.top - 3, m.handsetPercent);
+  c.text(10, at.top, "DEPTH m", fontSmall, INK_LABEL);
   snprintf(text, sizeof(text), m.depthValid ? "%.1f" : "--", m.depth);
-  c.text(8, 48, text, fontHero, INK_WHITE);
-  c.text(310, 31, "TIME", fontSmall, INK_LABEL, AlignRight);
+  c.text(8, at.hero, text, fontHero, INK_WHITE);
+  c.text(besideBattery(m), at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!m.depthValid) snprintf(text, sizeof(text), "--");
   // Use a smaller size when both would not fit side by side
-  if (m.diveSeconds >= 6000 || (m.depth >= 100 && m.diveSeconds >= 600)) c.text(310, 60, text, fontLarge, INK_WHITE, AlignRight);
-  else c.text(312, 48, text, fontHero, INK_WHITE, AlignRight);
+  if (m.diveSeconds >= 6000 || (m.depth >= 100 && m.diveSeconds >= 600)) c.text(310, at.hero + 12, text, fontLarge, INK_WHITE, AlignRight);
+  else c.text(312, at.hero, text, fontHero, INK_WHITE, AlignRight);
 
-  compassTape(c, 99, m);
+  compassTape(c, at.tape, m);
 
-  // Horizon, heading, range
-  const float cx = 36, cy = 144, r = 24;
-  if (m.attitudeValid) c.horizon(cx, cy, r, m.roll, m.pitch * 0.8f, INK_SKY, INK_GROUND);
-  c.ring(cx, cy, r, 1.5f, INK_LABEL);
-  c.line(cx - 12, cy, cx - 5, cy, 2.5f, INK_WHITE);
-  c.line(cx + 5, cy, cx + 12, cy, 2.5f, INK_WHITE);
+  attitudeDial(c, 12 + at.dialRadius, at.middle + 24, at.dialRadius, m);
 
-  c.text(82, 120, "HEADING", fontSmall, INK_LABEL);
+  c.text(82, at.middle, "HEADING", fontSmall, INK_LABEL);
   formatHeading(m, text, sizeof(text));
-  c.text(81, 138, text, fontLarge, INK_WHITE);
+  c.text(81, at.middle + 18, text, fontLarge, INK_WHITE);
 
-  c.text(310, 120, "RANGE", fontSmall, INK_LABEL, AlignRight);
+  c.text(310, at.middle, "RANGE", fontSmall, INK_LABEL, AlignRight);
   if (!m.rangeValid) snprintf(text, sizeof(text), "--");
   else if (m.rangeMetres >= 1000) snprintf(text, sizeof(text), "%.1f km", floorf(m.rangeMetres / 100) / 10);
   else snprintf(text, sizeof(text), "%d m", (int)(m.rangeMetres / 10) * 10);
-  c.text(310, 138, text, fontLarge, INK_WHITE, AlignRight);
+  c.text(310, at.middle + 18, text, fontLarge, INK_WHITE, AlignRight);
 
-  // DPV battery
-  c.roundRect(10, 178, 300, 8, 4, INK_DIM);
-  Ink charge = m.chargePercent < CHARGE_ALARM_PERCENT ? INK_RED
-               : (m.chargePercent < CHARGE_WARNING_PERCENT ? INK_AMBER : INK_GREEN);
-  if (m.chargeValid && m.chargePercent > 0) {
-    int w = (int)(300 * fminf(m.chargePercent, 100) / 100);
-    c.roundRect(10, 178, w < 8 ? 8 : w, 8, 4, charge);
-  }
-  snprintf(text, sizeof(text), m.chargeValid ? "%d%%" : "--", (int)m.chargePercent);
-  labelled(c, 10, 198, "BATTERY", text, AlignLeft);
   snprintf(text, sizeof(text), m.chargeValid ? "%d Wh" : "--", (int)m.wattHoursLeft);
-  labelled(c, 96, 198, "LEFT", text, AlignLeft);
+  labelled(c, 10, at.bottom, "LEFT", text, AlignLeft);
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f V" : "--", m.volts);
-  labelled(c, 238, 198, "VOLTS", text, AlignRight);
+  labelled(c, 170, at.bottom, "VOLTS", text, AlignCentre);
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f A" : "--", m.amps);
-  labelled(c, 310, 198, "AMPS", text, AlignRight);
+  labelled(c, 310, at.bottom, "AMPS", text, AlignRight);
 }
 
 void DpvUi::renderAttitude(Canvas &c, const DpvModel &m) const {
   char text[24];
-  const float cx = 106, cy = 131, r = 94, pixelsPerDegree = 2.4f;
+  struct Layout { int radius, top, depth, time, heading, rollPitch; };
+  static const Layout FULL = {92, 8, 25, 58, 107, 158}, BELOW_BANNER = {81, 30, 45, 75, 120, 165};
+  const Layout &at = m.banner ? BELOW_BANNER : FULL;
+  const float r = at.radius, cx = 103, cy = 196 - r, pixelsPerDegree = 2.4f;
 
   if (m.attitudeValid) {
     c.horizon(cx, cy, r, m.roll, m.pitch * pixelsPerDegree, INK_SKY, INK_GROUND);
@@ -276,7 +316,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m) const {
     c.line(cx + cosf(p) * (r - 14), cy + sinf(p) * (r - 14), cx + cosf(p) * (r - 3), cy + sinf(p) * (r - 3), 4,
            INK_AMBER);
   } else {
-    c.text((int)cx, 170, "NO SENSOR", fontBody, INK_LABEL, AlignCentre);
+    c.text((int)cx, (int)cy + 39, "NO SENSOR", fontBody, INK_LABEL, AlignCentre);
   }
   static const int MARKS[] = {-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60};
   for (int mark : MARKS) {
@@ -291,24 +331,28 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m) const {
   c.ring(cx, cy, 3, 3, INK_AMBER);
 
   snprintf(text, sizeof(text), m.depthValid ? "%.1f" : "--", m.depth);
-  c.text(310, 32, "DEPTH m", fontSmall, INK_LABEL, AlignRight);
-  c.text(310, 48, text, fontLarge, INK_WHITE, AlignRight);
+  handsetBattery(c, at.top - 3, m.handsetPercent);
+  c.text(besideBattery(m), at.top, "DEPTH m", fontSmall, INK_LABEL, AlignRight);
+  c.text(310, at.depth, text, fontLarge, INK_WHITE, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!m.depthValid) snprintf(text, sizeof(text), "--");
-  c.text(310, 85, "TIME", fontSmall, INK_LABEL, AlignRight);
-  c.text(310, 101, text, fontLarge, INK_WHITE, AlignRight);
+  c.text(310, at.time, "TIME", fontSmall, INK_LABEL, AlignRight);
+  c.text(310, at.time + 16, text, fontLarge, INK_WHITE, AlignRight);
   formatHeading(m, text, sizeof(text));
-  c.text(310, 138, "HEADING", fontSmall, INK_LABEL, AlignRight);
-  c.text(310, 154, text, fontLarge, INK_WHITE, AlignRight);
+  c.text(310, at.heading, "HEADING", fontSmall, INK_LABEL, AlignRight);
+  c.text(310, at.heading + 16, text, fontLarge, INK_WHITE, AlignRight);
 
   snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.roll));
-  labelled(c, 262, 198, "ROLL", text, AlignRight);
+  labelled(c, 262, at.rollPitch, "ROLL", text, AlignRight);
   snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.pitch));
-  labelled(c, 310, 198, "PITCH", text, AlignRight);
+  labelled(c, 310, at.rollPitch, "PITCH", text, AlignRight);
+
+  compassTape(c, 200, m);
 }
 
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
-  const int rowHeight = 30, top = 27, visible = 7;
+  const int rowHeight = 30, top = m.banner ? 27 : 1, visible = m.banner ? 6 : 7;
+  const int height = visible * rowHeight - 2;
   int first = _inMenu ? _item - 3 : 0;
   if (first > ItemCount - visible) first = ItemCount - visible;
   if (first < 0) first = 0;
@@ -320,14 +364,16 @@ void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) c
     bool editingThis = selected && _editing;
     char value[32];
     valueText(item, m, s, value, sizeof(value));
+    int right = i == 0 ? besideBattery(m) - 8 : 302;  // The battery is on the first row
     int valueWidth = Canvas::textWidth(value, fontBody);
 
-    if (selected && !editingThis) c.roundRect(4, y, 306, rowHeight - 2, 6, INK_WHITE);
-    if (editingThis) c.roundRect(302 - valueWidth - 10, y, valueWidth + 18, rowHeight - 2, 6, INK_WHITE);
+    if (selected && !editingThis) c.roundRect(4, y, right + 4, rowHeight - 2, 6, INK_WHITE);
+    if (editingThis) c.roundRect(right - valueWidth - 10, y, valueWidth + 18, rowHeight - 2, 6, INK_WHITE);
     c.text(12, y + 7, ITEM_NAMES[item], fontBody, selected && !editingThis ? INK_BLACK : INK_WHITE);
-    c.text(302, y + 7, value, fontBody, selected ? INK_BLACK : INK_LABEL, AlignRight);
+    c.text(right, y + 7, value, fontBody, selected ? INK_BLACK : INK_LABEL, AlignRight);
   }
+  handsetBattery(c, top + 6, m.handsetPercent);
   // Scroll position
-  c.roundRect(314, top, 3, 208, 1.5f, INK_DIM);
-  c.roundRect(314, top + first * 208 / ItemCount, 3, visible * 208 / ItemCount, 1.5f, INK_LABEL);
+  c.roundRect(314, top, 3, height, 1.5f, INK_DIM);
+  c.roundRect(314, top + first * height / ItemCount, 3, visible * height / ItemCount, 1.5f, INK_LABEL);
 }

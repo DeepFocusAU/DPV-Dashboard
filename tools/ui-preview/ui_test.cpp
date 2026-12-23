@@ -306,6 +306,12 @@ static void screenshots() {
   low.depth = 102.8f; low.diveSeconds = 5999;
   low.banner = "DPV BATTERY LOW"; low.bannerLevel = BannerAlarm;
   shot("6-main-low-battery", ui, low, s);
+  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = false; lost.handsetPercent = 15;
+  lost.banner = "NO DPV SIGNAL"; lost.bannerLevel = BannerAlarm;
+  shot("b-main-no-signal", ui, lost, s);
+  DpvUi second;
+  second.handle(UiNext, s, m, 0);
+  shot("c-attitude-no-signal", second, lost, s);
 
   app.setSimulator(SimulatorHandset);
   run(app, in, s, 130);
@@ -319,6 +325,8 @@ static void screenshots() {
   m.compass = CompassCalibrating; m.calibrationSeconds = 24;
   while (ui.item() != DpvUi::ItemCompass) ui.handle(UiNext, s, m, 0);
   shot("a-settings-calibrating", ui, m, s);
+  m.banner = "SIMULATED DATA"; m.handsetPercent = 100;
+  shot("d-settings-banner", ui, m, s);
 }
 
 int main(int argc, char **argv) {
