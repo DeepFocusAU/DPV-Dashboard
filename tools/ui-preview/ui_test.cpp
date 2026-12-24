@@ -835,6 +835,11 @@ static void screenshots() {
     shot(("z-thirds-" + std::to_string(i)).c_str(), ui, third, s);
   }
 
+  {
+    DpvModel unknown = m;
+    unknown.chargeValid = unknown.rangeValid = false;
+    shot("z-charge-unknown", ui, unknown, s);
+  }
   app.setSimulator(SimulatorHandset);
   in.linkFresh = in.attitudeValid = in.headingValid = true;
   in.heading = 48; in.roll = -8; in.pitch = 3;
