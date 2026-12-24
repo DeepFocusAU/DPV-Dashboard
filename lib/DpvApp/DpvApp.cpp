@@ -82,7 +82,6 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   // While waiting for the sender to start simulating, don't mix in real data
   if (senderShouldSimulate() && !simulated) valid = false;
 
-  const bool signalWasLost = _model.signalLost;
   _model.signalLost = !settings.compassOnly() && !in.linkFresh;
   _model.dpvValid = valid;
   _model.volts = t.centivolts / 100.0f;
@@ -108,23 +107,32 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.motorValid = valid && maxWatts > 0;
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
-  const char *previousBanner = _model.banner;
-  chooseBanner(simulated, settings.compassOnly());
-  bool bannerStarted = _model.banner && _model.banner != previousBanner && _model.bannerLevel == BannerAlarm;
+  const char *previousBanner = _model.banner, *previousMessage = _model.dpvMessage;
+  chooseMessages(simulated, settings.compassOnly());
+  bool bannerStarted = _model.banner && _model.banner != previousBanner;
+  bool messageStarted = _model.dpvAlarm && _model.dpvMessage != previousMessage;
   const bool chargeWasLow = _chargeLow;
   if (_model.chargeValid) _chargeLow = batteryLow(_model.chargePercent);
-  _newAlarm = _model.diving && (bannerStarted || (_chargeLow && !chargeWasLow) || (_model.signalLost && !signalWasLost));
+  _newAlarm = _model.diving && (bannerStarted || messageStarted || (_chargeLow && !chargeWasLow));
 }
 
-void DpvApp::chooseBanner(bool dpvSimulated, bool compassOnly) {
-  _model.bannerLevel = BannerWarning;
-  if (senderShouldSimulate() && !_model.dpvValid) _model.banner = "SIM: WAITING FOR SENDER";
-  // Other made up data is not marked, except on a real dive
-  else if (dpvSimulated && _reallyUnderWater) _model.banner = "SIMULATED DPV DATA";
-  else {
-    _model.bannerLevel = BannerAlarm;
-    if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
-    else if (!_model.dpvValid && !_model.signalLost && !compassOnly) _model.banner = "DPV SENDER HAS NO SENSOR";
-    else _model.banner = nullptr;
+void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly) {
+  _model.banner = _model.depthValid ? nullptr : "NO DEPTH SENSOR";
+
+  _model.dpvAlarm = false;
+  if (compassOnly) {
+    _model.dpvMessage = nullptr;
+  } else if (_model.signalLost) {  // First, as without it nothing else is known
+    _model.dpvMessage = "NO DPV SIGNAL";
+    _model.dpvAlarm = true;
+  } else if (senderShouldSimulate() && !_model.dpvValid) {
+    _model.dpvMessage = "SIM: WAITING FOR SENDER";
+  } else if (dpvSimulated && _reallyUnderWater) {  // Other made up data is not marked
+    _model.dpvMessage = "SIMULATED DPV DATA";
+  } else if (!_model.dpvValid) {
+    _model.dpvMessage = "DPV SENDER HAS NO SENSOR";
+    _model.dpvAlarm = true;
+  } else {
+    _model.dpvMessage = nullptr;
   }
 }
