@@ -69,7 +69,8 @@ At the surface, pages show the depth sensor's pressure in millibar in place of d
 when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
 
 Zero depth is the air pressure measured in the first 10 seconds after a start or wake, so leave the
-handset still and out of the water that long. It then follows the weather. If the handset starts under
+handset still and out of the water that long. It then follows the weather, down
+by any amount but up by no more than 10 mbar, so that a very slow descent still counts as a dive. If the handset starts under
 water, it uses the last air pressure it measured. The one case it can't recognise is starting while held
 still less than about 0.7 m down: depth then reads too shallow by that much, until it comes up.
 

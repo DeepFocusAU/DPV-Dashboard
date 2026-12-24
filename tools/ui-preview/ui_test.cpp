@@ -224,8 +224,41 @@ static void testSurfacePressure() {
   feed(ledge, 1013, 11);
   feed(ledge, 1053, 300);
   CHECK(near(ledge, 1013));
-  for (int i = 0; i <= 100; i++) feed(ledge, 1013 + i * 0.2f, 60);  // Weather, over hours
-  CHECK(near(ledge, 1033));
+  for (int i = 0; i <= 100; i++) feed(ledge, 1013 + i * 0.09f, 60);  // Weather, over hours
+  CHECK(near(ledge, 1022));
+  for (int i = 0; i <= 100; i++) feed(ledge, 1022 - i * 0.3f, 60);
+  CHECK(near(ledge, 992));
+
+  // However slowly it goes down, a dive starts by 0.6 m
+  for (float cmPerMinute : {0.5f, 2.0f, 5.0f, 10.0f, 17.0f, 19.0f, 60.0f, 600.0f}) {
+    SurfacePressure s;
+    DiveTimer timer;
+    feed(s, 1013, 11);
+    float depth = 0;
+    while (!timer.submerged() && depth < 2) {
+      depth += cmPerMinute / 100 / 60 / 8;
+      float mbar = 1013 + depth * 100;
+      s.update(mbar, now += 125);
+      timer.update((mbar - s.mbar()) / 100, now);
+    }
+    CHECK(timer.submerged() && depth > 0.48f && depth < 0.62f);
+    feed(s, 1013 + 300, 600);
+    CHECK(s.mbar() < 1023.5f);
+  }
+
+  // A sensor that wanders in air, as seen on the bench, doesn't start one
+  for (float minutes : {1.0f, 5.0f, 15.0f}) {
+    for (int start = 0; start < 8; start++) {
+      SurfacePressure s;
+      DiveTimer timer;
+      for (int i = 0; i < 2 * 3600 * 8; i++) {
+        float mbar = 1013 + 11 * sinf(i / (minutes * 60 * 8) * 6.2831853f + start * 0.785398f) + (i % 2 ? 0.4f : -0.4f);
+        s.update(mbar, now += 125);
+        timer.update(s.decided() ? (mbar - s.mbar()) / 100 : 0, now);
+        CHECK(!timer.submerged());
+      }
+    }
+  }
 
   for (float wrong : {0.0f, -40.0f, 300.0f, 1500.0f, NAN}) {  // Never believed
     SurfacePressure saved(wrong);
