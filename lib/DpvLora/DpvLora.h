@@ -4,7 +4,7 @@
   A proof of concept that takes the place of lib/DpvBle, with the same frames and
   the same functions. The sender sends each reading once, then listens until the
   next one. The display answers straight after a reading, so they never talk at
-  the same time.
+  the same time. Two senders near each other take turns, see DpvSendTimer.h.
 
   NEVER POWER A LORA BOARD WITHOUT ITS ANTENNA. Sending without one can destroy the radio.
 
@@ -23,6 +23,7 @@ static const float DPV_LORA_MHZ = 433.92f;
 static const float DPV_LORA_BANDWIDTH_KHZ = 125;
 static const uint8_t DPV_LORA_SPREADING = 9;  // A reading takes 0.17 s to send. Each step up doubles that.
 static const uint8_t DPV_LORA_CODING = 5;     // 4/5
+static const uint32_t DPV_LORA_READING_MS = 165;  // To send one, with the settings above
 static const uint8_t DPV_LORA_SYNC_WORD = 0x12;
 // Australia allows 25 mW (14 dBm) EIRP at 433.05 to 434.79 MHz, which includes the
 // antenna's gain. This leaves room for a 4 dBi antenna.
@@ -59,12 +60,16 @@ class DpvLoraSender {
     bool publish(const DpvTelemetry &reading);
     // True once for each command addressed to this sender. Call often.
     bool takeCommand(DpvCommand &command);
+    // True once for each reading heard from another sender, with the time it started
+    bool takeOther(uint32_t &startedAt);
     const DpvSignal &signal() const { return _signal; }  // Of the latest command
 
   private:
     DpvPacketRadio &_radio;
     DpvSignal _signal;
     uint16_t _id = 0;
+    bool _otherHeard = false;
+    uint32_t _otherStartedAt = 0;
 };
 
 #endif

@@ -35,6 +35,9 @@ class DpvLoraDisplay {
     // True once after pairing found a sender
     bool takePaired(uint16_t &senderId);
 
+    // Not paired, and more than one DPV has been heard lately, so it could be showing the wrong one
+    bool several(uint32_t now) const { return _several && now - _otherHeardAt < 10000; }
+
     // For range tests
     bool working() const { return _working; }  // The radio itself answers
     bool heard() const { return _heard; }      // This sender, at any time
@@ -59,6 +62,8 @@ class DpvLoraDisplay {
     uint32_t _heardAt = 0;
     DpvTelemetry _latest = {};
     DpvSignal _signal;
+    bool _several = false;
+    uint32_t _otherHeardAt = 0;
     bool _answerDue = false;  // The sender is listening
 
     static const int ARRIVALS = 24;

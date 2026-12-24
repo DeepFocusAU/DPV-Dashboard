@@ -180,6 +180,9 @@ static void updateApp(uint32_t now) {
   in.headingValid = sensors.motionValid && sensors.compassCalibrated;
   in.heading = sensors.heading;
   in.linkFresh = radio.read(in.telemetry, now);
+#ifdef DPV_RADIO_LORA
+  in.severalDpvs = radio.several(now);
+#endif
   if (app.simulator() == SimulatorFull) autoSleep.pressed(now);  // Don't cut the made up dive short
   if (ui.page() == DpvUi::PageRadio) {  // Stay on during a range test
     lastPressAt = now;

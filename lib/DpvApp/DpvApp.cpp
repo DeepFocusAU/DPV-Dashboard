@@ -70,6 +70,7 @@ void DpvApp::simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettin
   _fullMs += elapsed;
   _dive.step(elapsed);
   in.depthValid = in.attitudeValid = in.headingValid = in.linkFresh = true;
+  in.severalDpvs = false;
   in.depth = _dive.depth;
   in.pressure = SIM_SURFACE_MBAR + _dive.depth * SIM_MBAR_PER_METRE;
   in.waterTemperature = _dive.temperatureC;
@@ -146,7 +147,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _model.diving = _timer.submerged();
 
   const DpvTelemetry &t = in.telemetry;
-  bool valid = !settings.compassOnly() && in.linkFresh && !(t.flags & DPV_FLAG_NO_SENSOR);
+  bool valid = !settings.compassOnly() && in.linkFresh && !in.severalDpvs && !(t.flags & DPV_FLAG_NO_SENSOR);
   bool simulated = valid && (t.flags & DPV_FLAG_SIMULATED);
   // While waiting for the sender to start simulating, don't mix in real data
   if (senderShouldSimulate() && !simulated) valid = false;
@@ -177,7 +178,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
   const char *previousBanner = _model.banner, *previousMessage = _model.dpvMessage;
-  chooseMessages(simulated, settings.compassOnly());
+  chooseMessages(simulated, settings.compassOnly(), in.severalDpvs);
   if (lookingForDepth(real)) _model.banner = nullptr;
   if (lookingForDpv(in, settings)) {
     _model.dpvMessage = nullptr;
@@ -210,7 +211,7 @@ bool DpvApp::lookingForDpv(const DpvInputs &in, const DpvSettings &settings) {
   return !_dpvHeard && in.now - _lookingSince < FIND_DPV_MS;
 }
 
-void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly) {
+void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs) {
   _model.banner = _model.depthValid ? nullptr : "NO DEPTH SENSOR";
 
   _model.dpvAlarm = false;
@@ -219,6 +220,8 @@ void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly) {
   } else if (_model.signalLost) {  // First, as without it nothing else is known
     _model.dpvMessage = "NO DPV SIGNAL";
     _model.dpvAlarm = true;
+  } else if (severalDpvs) {
+    _model.dpvMessage = "2 DPVs HEARD: PAIR ONE";
   } else if (senderShouldSimulate() && !_model.dpvValid) {
     _model.dpvMessage = "SIM: WAITING FOR SENDER";
   } else if (dpvSimulated && _reallyUnderWater) {  // Other made up data is not marked
