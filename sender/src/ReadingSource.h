@@ -1,7 +1,6 @@
 /*
   ReadingSource.h - Where the sender's battery readings come from.
-  Add a class here for the real voltage and current sensors once chosen, then
-  use it in place of NoSensorSource in main.cpp.
+  The real sensor is in Ina228Source.h, used by builds with DPV_BATTERY_SENSOR.
 */
 #ifndef ReadingSource_h
 #define ReadingSource_h

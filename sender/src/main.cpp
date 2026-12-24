@@ -6,6 +6,9 @@
 
   With DPV_BUTTON_PIN, the screen turns off a minute after the last press. A press
   turns it on again, or changes its page. Readings are sent all the time.
+
+  With DPV_BATTERY_SENSOR, an INA228 measures the battery. Type "zero" over USB, with
+  the motor disconnected, to calibrate zero amps, or "zero clear" to undo that.
 */
 #include <Arduino.h>
 #ifdef DPV_RADIO_LORA
@@ -15,6 +18,9 @@
 #include <DpvBle.h>
 #endif
 #include "ReadingSource.h"
+#ifdef DPV_BATTERY_SENSOR
+#include "Ina228Source.h"
+#endif
 
 #if defined(DPV_T_DISPLAY) || defined(DPV_C3_OLED) || defined(DPV_HELTEC)
 #define DPV_HAS_SCREEN
@@ -38,9 +44,15 @@ static DpvLoraSender radio(loraRadio);
 #else
 static DpvBleSender radio;
 #endif
-static NoSensorSource noSensor;  // Replace with the real sensor
+#ifdef DPV_BATTERY_SENSOR
+static Ina228Source battery;
+static const char *COMMANDS = "Commands: sim on | sim off | zero | zero clear";
+#else
+static NoSensorSource battery;
+static const char *COMMANDS = "Commands: sim on | sim off";
+#endif
 static SimulatedSource simulated;
-static ReadingSource *source = &noSensor;
+static ReadingSource *source = &battery;
 
 #ifdef DPV_HAS_SCREEN
 static SenderStatus status;
@@ -57,7 +69,7 @@ static void setLed(bool on) {
 }
 
 static void setSimulator(bool on) {
-  ReadingSource *wanted = on ? (ReadingSource *)&simulated : (ReadingSource *)&noSensor;
+  ReadingSource *wanted = on ? (ReadingSource *)&simulated : (ReadingSource *)&battery;
   if (wanted == source) return;  // Commands are repeated
   source = wanted;
   source->start();
@@ -99,7 +111,14 @@ static void readSerial() {
     line.trim();
     if (line == "sim on") setSimulator(true);
     else if (line == "sim off") setSimulator(false);
-    else if (!line.isEmpty()) Serial.println("Commands: sim on | sim off");
+#ifdef DPV_BATTERY_SENSOR
+    else if (line == "zero") {
+      setSimulator(false);
+      battery.startZeroCalibration();
+    }
+    else if (line == "zero clear") battery.restoreDefaultZero();
+#endif
+    else if (!line.isEmpty()) Serial.println(COMMANDS);
     line = "";
   }
 }
@@ -132,7 +151,8 @@ void setup() {
 #ifdef DPV_HAS_SCREEN
   Serial.println(screenOk ? "Screen started" : "ERROR: screen not answering");
 #endif
-  Serial.println("Commands: sim on | sim off");
+  Serial.println(COMMANDS);
+  source->start();
 #ifdef DPV_START_SIMULATOR
   setSimulator(true);
 #endif

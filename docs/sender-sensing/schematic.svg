@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1060" width="1480" height="1060" font-family="Arial, Liberation Sans, sans-serif" xmlns:c2pa="http://c2pa.org/manifest"><rect width="1480" height="1060" fill="#fff"/><text x="60" y="42" font-size="28" text-anchor="start" fill="#111827" font-weight="700">DPV sender: voltage and current sensing</text>
+<text x="60" y="72" font-size="18" text-anchor="start" fill="#4b5563" font-weight="400">Thick lines carry motor current (50 A). Everything else is light wire.</text>
+<rect x="50" y="110" width="150" height="440" rx="6" fill="#f3f4f6" stroke="#1f2937" stroke-width="2.5"/>
+<text x="1071" y="342" font-size="14" text-anchor="start" fill="#4b5563" font-weight="400">1 µF</text>
+<text x="801" y="996" font-size="14" text-anchor="start" fill="#4b5563" font-weight="400">3.3 µF</text>
+<text x="125" y="300" font-size="20" text-anchor="middle" fill="#111827" font-weight="700">DPV pack</text>
+<text x="125" y="328" font-size="16" text-anchor="middle" fill="#111827" font-weight="400">24 V lead acid</text>
+<text x="125" y="350" font-size="16" text-anchor="middle" fill="#111827" font-weight="400">to 14S lithium</text>
+<text x="125" y="372" font-size="16" text-anchor="middle" fill="#111827" font-weight="400">(18 to 58.8 V)</text>
+<polyline points="200,150 430,150" fill="none" stroke="#c81e1e" stroke-width="11" stroke-linejoin="round"/>
+<polyline points="690,150 1240,150" fill="none" stroke="#c81e1e" stroke-width="11" stroke-linejoin="round"/>
+<text x="210" y="128" font-size="24" text-anchor="start" fill="#111827" font-weight="700">+</text>
+<rect x="265" y="134" width="84" height="32" rx="16" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="307" y="121" font-size="16" text-anchor="middle" fill="#111827" font-weight="400">Main fuse</text>
+<text x="307" y="190" font-size="15" text-anchor="middle" fill="#4b5563" font-weight="400">existing</text>
+<rect x="430" y="120" width="260" height="60" rx="6" fill="#fde68a" stroke="#1f2937" stroke-width="2.5"/>
+<text x="560" y="146" font-size="18" text-anchor="middle" fill="#111827" font-weight="700">RS1 shunt</text>
+<text x="560" y="168" font-size="16" text-anchor="middle" fill="#111827" font-weight="400">100 A = 75 mV</text>
+<text x="425" y="108" font-size="15" text-anchor="middle" fill="#4b5563" font-weight="400">battery side</text>
+<text x="700" y="108" font-size="15" text-anchor="middle" fill="#4b5563" font-weight="400">motor side</text>
+<rect x="1240" y="110" width="190" height="440" rx="6" fill="#f3f4f6" stroke="#1f2937" stroke-width="2.5"/>
+<text x="1335" y="320" font-size="20" text-anchor="middle" fill="#111827" font-weight="700">Motor</text>
+<text x="1335" y="346" font-size="20" text-anchor="middle" fill="#111827" font-weight="700">controller</text>
+<polyline points="200,520 1240,520" fill="none" stroke="#111827" stroke-width="11" stroke-linejoin="round"/>
+<text x="210" y="500" font-size="26" text-anchor="start" fill="#111827" font-weight="700">−</text>
+<text x="720" y="506" font-size="16" text-anchor="middle" fill="#4b5563" font-weight="400">pack negative, not broken by the sensor</text>
+<polyline points="410,150 410,820" fill="none" stroke="#c81e1e" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="410" cy="150" r="6" fill="#c81e1e"/>
+<polyline points="480,180 480,250 700,250" fill="none" stroke="#c2570c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="480" cy="180" r="6" fill="#c2570c"/>
+<polyline points="640,180 640,380 700,380" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="640" cy="180" r="6" fill="#1d4ed8"/>
+<rect x="632" y="243" width="16" height="14" fill="#fff"/>
+<polyline points="630,250 632,250" fill="none" stroke="#c2570c" stroke-width="3" stroke-linejoin="round"/>
+<path d="M630,250 A10,10 0 0 1 650,250" fill="none" stroke="#c2570c" stroke-width="3"/>
+<polyline points="640,185 640,238" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="640,244 640,262" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="700,250 710,250" fill="none" stroke="#c2570c" stroke-width="3" stroke-linejoin="round"/>
+<rect x="710" y="239" width="70" height="22" rx="6" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="745" y="232" font-size="16" text-anchor="middle" fill="#111827" font-weight="700">R1</text>
+<polyline points="780,250 810,250" fill="none" stroke="#c2570c" stroke-width="3" stroke-linejoin="round"/>
+<rect x="810" y="239" width="70" height="22" rx="11" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="810,250 880,250" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="845" y="232" font-size="16" text-anchor="middle" fill="#111827" font-weight="700">F1</text>
+<polyline points="700,380 710,380" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<rect x="710" y="369" width="70" height="22" rx="6" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="745" y="362" font-size="16" text-anchor="middle" fill="#111827" font-weight="700">R2</text>
+<polyline points="780,380 810,380" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<rect x="810" y="369" width="70" height="22" rx="11" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="810,380 880,380" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="845" y="362" font-size="16" text-anchor="middle" fill="#111827" font-weight="700">F2</text>
+<text x="490" y="238" font-size="16" text-anchor="start" fill="#c2570c" font-weight="700">sense +</text>
+<text x="560" y="372" font-size="16" text-anchor="start" fill="#1d4ed8" font-weight="700">sense −</text>
+<polyline points="880,250 1150,250 1150,700 1070,700" fill="none" stroke="#c2570c" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="880,380 1110,380 1110,640 1070,640" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="930,250 930,278.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="930,302.0 930,330" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M917,302.0 L943,302.0 L930,280.0 Z" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="911,285.0 916,279.0 944,279.0 949,273.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="952" y="298.0" font-size="16" text-anchor="start" fill="#111827" font-weight="700">D1</text>
+<polyline points="916,330 944,330" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="922,336 938,336" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="927,342 933,342" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="930,380 930,408.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="930,432.0 930,460" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M917,432.0 L943,432.0 L930,410.0 Z" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="911,415.0 916,409.0 944,409.0 949,403.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="952" y="428.0" font-size="16" text-anchor="start" fill="#111827" font-weight="700">D2</text>
+<polyline points="916,460 944,460" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="922,466 938,466" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="927,472 933,472" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1050,250 1050,310.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1050,320.0 1050,380" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="1035,310.0 1065,310.0" fill="none" stroke="#1f2937" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="1035,320.0 1065,320.0" fill="none" stroke="#1f2937" stroke-width="4" stroke-linejoin="round"/>
+<text x="1071" y="321.0" font-size="16" text-anchor="start" fill="#111827" font-weight="700">C1</text>
+<circle cx="1050" cy="250" r="6" fill="#1f2937"/>
+<circle cx="1050" cy="380" r="6" fill="#1f2937"/>
+<circle cx="930" cy="250" r="6" fill="#1f2937"/>
+<circle cx="930" cy="380" r="6" fill="#1f2937"/>
+<polyline points="1150,512 1150,528" fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>
+<polyline points="1150,498 1150,542" fill="none" stroke="#c2570c" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1110,512 1110,528" fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>
+<polyline points="1110,498 1110,542" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="410,512 410,528" fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>
+<polyline points="410,498 410,542" fill="none" stroke="#c81e1e" stroke-width="3.5" stroke-linejoin="round"/>
+<rect x="850" y="600" width="220" height="190" rx="6" fill="#dbeafe" stroke="#1f2937" stroke-width="2.5"/>
+<text x="960" y="628" font-size="17" text-anchor="middle" fill="#111827" font-weight="700">U1  INA228 module</text>
+<text x="1060" y="646" font-size="16" text-anchor="end" fill="#111827" font-weight="400">IN−</text>
+<text x="1060" y="706" font-size="16" text-anchor="end" fill="#111827" font-weight="400">IN+</text>
+<text x="1060" y="726" font-size="14" text-anchor="end" fill="#4b5563" font-weight="400">VBUS linked to IN+</text>
+<text x="960" y="762" font-size="15" text-anchor="middle" fill="#c81e1e" font-weight="700">R015 on the module</text>
+<text x="960" y="781" font-size="15" text-anchor="middle" fill="#c81e1e" font-weight="700">must be removed</text>
+<text x="862" y="652" font-size="16" text-anchor="start" fill="#111827" font-weight="400">SDA</text>
+<text x="862" y="682" font-size="16" text-anchor="start" fill="#111827" font-weight="400">SCL</text>
+<text x="862" y="712" font-size="16" text-anchor="start" fill="#111827" font-weight="400">3V3</text>
+<text x="862" y="742" font-size="16" text-anchor="start" fill="#111827" font-weight="400">GND</text>
+<rect x="500" y="600" width="200" height="270" rx="6" fill="#dcfce7" stroke="#1f2937" stroke-width="2.5"/>
+<text x="512" y="640" font-size="17" text-anchor="start" fill="#111827" font-weight="700">Heltec style</text>
+<text x="512" y="662" font-size="17" text-anchor="start" fill="#111827" font-weight="700">LoRa</text>
+<text x="512" y="684" font-size="17" text-anchor="start" fill="#111827" font-weight="700">sender</text>
+<text x="690" y="652" font-size="16" text-anchor="end" fill="#111827" font-weight="400">SDA</text>
+<polyline points="700,646 850,646" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="690" y="682" font-size="16" text-anchor="end" fill="#111827" font-weight="400">SCL</text>
+<polyline points="700,676 850,676" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="690" y="712" font-size="16" text-anchor="end" fill="#111827" font-weight="400">3V3</text>
+<polyline points="700,706 850,706" fill="none" stroke="#c81e1e" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="690" y="742" font-size="16" text-anchor="end" fill="#111827" font-weight="400">GND</text>
+<polyline points="700,736 850,736" fill="none" stroke="#111827" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="780,736 780,790" fill="none" stroke="#111827" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="780" cy="736" r="6" fill="#1f2937"/>
+<polyline points="766,790 794,790" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="772,796 788,796" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="777,802 783,802" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="410,820 410,930 440,930" fill="none" stroke="#c81e1e" stroke-width="3.5" stroke-linejoin="round"/>
+<text x="745" y="280" font-size="14" text-anchor="middle" fill="#4b5563" font-weight="400">10 Ω 3 W</text>
+<text x="845" y="280" font-size="14" text-anchor="middle" fill="#4b5563" font-weight="400">500 mA</text>
+<text x="745" y="410" font-size="14" text-anchor="middle" fill="#4b5563" font-weight="400">10 Ω 3 W</text>
+<text x="845" y="410" font-size="14" text-anchor="middle" fill="#4b5563" font-weight="400">500 mA</text>
+<text x="475" y="960" font-size="14" text-anchor="middle" fill="#4b5563" font-weight="400">10 Ω 3 W</text>
+<text x="575" y="960" font-size="14" text-anchor="middle" fill="#4b5563" font-weight="400">1 A</text>
+<rect x="440" y="919" width="70" height="22" rx="6" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="475" y="912" font-size="16" text-anchor="middle" fill="#111827" font-weight="700">R3</text>
+<polyline points="510,930 540,930" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round"/>
+<rect x="540" y="919" width="70" height="22" rx="11" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="540,930 610,930" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/>
+<text x="575" y="912" font-size="16" text-anchor="middle" fill="#111827" font-weight="700">F3</text>
+<polyline points="610,930 860,930" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="680" cy="930" r="6" fill="#1f2937"/>
+<circle cx="780" cy="930" r="6" fill="#1f2937"/>
+<polyline points="680,930 680,958.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="680,982.0 680,1010" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M667,982.0 L693,982.0 L680,960.0 Z" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="661,965.0 666,959.0 694,959.0 699,953.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="702" y="978.0" font-size="16" text-anchor="start" fill="#111827" font-weight="700">D3</text>
+<polyline points="666,1010 694,1010" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="672,1016 688,1016" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="677,1022 683,1022" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="780,930 780,965.0" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="780,975.0 780,1010" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="765,965.0 795,965.0" fill="none" stroke="#1f2937" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="765,975.0 795,975.0" fill="none" stroke="#1f2937" stroke-width="4" stroke-linejoin="round"/>
+<text x="801" y="976.0" font-size="16" text-anchor="start" fill="#111827" font-weight="700">C2</text>
+<polyline points="766,1010 794,1010" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="772,1016 788,1016" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="777,1022 783,1022" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<rect x="860" y="885" width="230" height="90" rx="6" fill="#ede9fe" stroke="#1f2937" stroke-width="2.5"/>
+<text x="975" y="915" font-size="17" text-anchor="middle" fill="#111827" font-weight="700">U2  R-78HB5.0-0.5</text>
+<text x="975" y="940" font-size="16" text-anchor="middle" fill="#111827" font-weight="400">9 to 72 V in, 5 V out</text>
+<polyline points="975,975 975,1010" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="961,1010 989,1010" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="967,1016 983,1016" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="972,1022 978,1022" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1090,930 1130,930 1130,850 700,850" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round"/>
+<text x="690" y="856" font-size="16" text-anchor="end" fill="#111827" font-weight="400">5V</text>
+<text x="1140" y="895" font-size="16" text-anchor="start" fill="#111827" font-weight="400">5 V to the board</text>
+<text x="425" y="800" font-size="16" text-anchor="start" fill="#c81e1e" font-weight="700">power</text>
+<polyline points="230,520 230,640" fill="none" stroke="#111827" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="230" cy="520" r="6" fill="#1f2937"/>
+<polyline points="216,640 244,640" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="222,646 238,646" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="227,652 233,652" fill="none" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/>
+<text x="255" y="625" font-size="16" text-anchor="start" fill="#111827" font-weight="700">ground lead</text>
+<text x="255" y="646" font-size="14" text-anchor="start" fill="#4b5563" font-weight="400">all ground symbols</text>
+<text x="255" y="664" font-size="14" text-anchor="start" fill="#4b5563" font-weight="400">join here</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo0ZjYwZWE2OC1kZWVkLTQ1MTEtOGZkMy04NmFlZjg3N2FmYjUAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaC4lhWpdY4QlJnSKVyYrQPsAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpiZGI0MWU3Ny1mYjAxLTRlNDgtOTAwNC1lNDYzMTI2NTE3NzVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNosbOJU5zvNAaduONtTNtVPwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggSBF43Dcu4caCjEKlPmDE4ue+iZJbX6fdmFRJQtRAgpukZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaMPWyhEj1D8o3QKpIuPhk00AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIID73Lw+xNc9H1lQZKMX2wZekRIY0sCNaSeiyz1xLgixZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GUQsZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjRmNjBlYTY4LWRlZWQtNDUxMS04ZmQzLTg2YWVmODc3YWZiNS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjI3MmVkOTc1LTAyYmEtNDJmMy1hNDY2LWNiNGQ4ZTExMmJlM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBIEXjcNy7hxoKMQqU+YMTi576Jkltfp92YVElC1ECCm6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg0qKe3DUoBW1ieqifVLNqVPIJ7zqDZFDUGtmtuqPiJ0miY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg0PmSQUrZjYw/TcZPozR43sLpADvHlPdpli1U1kTSPch0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQFTSDAkeB+K+wyJLbvz5RQ+fcrZWLbM30JJkcut24ie2glYy8cbJ4QBdwScHAXtAJfrzmRv7c1e3Dim5m+6ccVo=</c2pa:manifest></metadata></svg>

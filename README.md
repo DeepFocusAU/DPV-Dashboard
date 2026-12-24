@@ -8,7 +8,7 @@ wiring and range test.
 | Folder | What it is |
 |---|---|
 | `/` (this project) | Handset firmware: LOLIN D32 Pro with an Adafruit 2.0" (ST7789) or LOLIN 2.4" (ILI9341) screen |
-| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB), or a small ESP32-C3 board with a 0.42" OLED as a test sender, or a Heltec WiFi LoRa 32 for LoRa. Only simulated readings for now |
+| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB), or a small ESP32-C3 board with a 0.42" OLED as a test sender, or a Heltec WiFi LoRa 32 for LoRa. Real battery readings need an INA228 and a `_sensor` build |
 | `lib/` | Code shared by both, and the interface |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
 | `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
@@ -42,6 +42,15 @@ For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering e
     pio run -e adafruit_20_lora -t upload     (handset)
     pio run -d sender -e heltec_v2 -t upload  (sender, Heltec V1 or V2 and clones)
     pio run -d sender -e heltec_v3 -t upload  (sender, Heltec V3 and clones)
+
+    pio run -d sender -e heltec_v2_sensor -t upload  (the same, reading the DPV battery)
+    pio run -d sender -e heltec_v3_sensor -t upload
+
+The `_sensor` builds read an INA228 module and a 100 A, 75 mV shunt in the pack positive: SDA 23 and
+SCL 22 on V1 or V2, SDA 41 and SCL 42 on V3. **Remove the module's own shunt, marked R015**, or amps read
+almost zero. The circuit is in `docs/sender-sensing/schematic.svg`. Before first use, disconnect the motor and type `zero` in the serial monitor. The energy count is saved,
+charging takes energy off it, and it is not counted while the simulator is on. Change the shunt, pins and
+limits with the build flags in `sender/src/Ina228Source.h`. Test the code on a PC with `tools/battery-meter-test/run.sh`.
 
 The ESP32-C3 test sender starts with its simulator on. Its screen shows the state and sender id, volts and
 amps, energy used and temperature, and the number of the last reading sent.
@@ -124,6 +133,5 @@ page shows temperature in place of motor power. Saved DPV settings are kept.
 
 ## Not finished
 
-- Real voltage and current sensing: add a class to `sender/src/ReadingSource.h`.
-- The energy count must survive a sender restart once it is real.
+- Real voltage and current sensing has only been tested against a pretend sensor on a PC, not on hardware.
 - The Bluetooth company id 0xFFFF is for testing only.
