@@ -8,7 +8,8 @@ int saves = 0;
 static int failures = 0;
 
 // The pretend hardware
-static double packVolts = 0, packAmps = 0, supply = 3300, adcError = 1, offsetMv = 0, noise = 0, ripple = 0;
+static const double SUPPLY = DPV_ZERO_MV * 2 / DPV_AMPS_SHARE;  // Of the sensor
+static double packVolts = 0, packAmps = 0, supply = SUPPLY, adcError = 1, offsetMv = 0, noise = 0, ripple = 0;
 static bool batteryOnMinus = true;
 static double bottomOhms = DPV_DIVIDER_BOTTOM;
 
@@ -18,8 +19,9 @@ static double pinMillivolts(bool ampsPin) {
   double wobble = ((n >> 8) % 2001 / 1000.0 - 1) * noise, mv;
   if (ampsPin) {
     double amps = packAmps + ((n >> 20) & 1 ? ripple : -ripple);  // Motor controller pulses
-    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * 0.04 * supply / 5 + offsetMv;
+    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * 0.04 * supply / 5 + offsetMv * SUPPLY / 3300;
     mv = fmin(fmax(mv, 100), supply - 100);  // The sensor can't reach its supply or ground
+    mv *= DPV_AMPS_SHARE;
   } else {
     mv = packVolts * 1000 * bottomOhms / (100000 + bottomOhms);
   }
@@ -104,8 +106,8 @@ int main() {
     pack(25, 0.8); second(s, 0); check(t.deciamps == 0 && !(t.flags & DPV_FLAG_MOTOR_ON), "under 1 A counts as none");
     pack(25, 5); second(s, 0); check(t.flags == DPV_FLAG_MOTOR_ON, "motor on, no fault");
     // Different supply without calibrating again: zero and scale move, so calibrate then compare
-    for (double mv : {3200.0, 3400.0}) {
-      supply = mv; adcError = mv > 3300 ? 1.06 : 0.94;
+    for (double mv : {SUPPLY * 0.97, SUPPLY * 1.03}) {
+      supply = mv; adcError = mv > SUPPLY ? 1.06 : 0.94;
       pack(25, 0); zero(s);
       pack(25, 30); second(s, 0);
       check(near(t.deciamps, 300, 4), "amps right after zeroing, whatever the supply and ESP32 error");
@@ -115,7 +117,7 @@ int main() {
     pack(58.8, 0); second(s, 0); check(near(t.centivolts, 5880, 20), "and at another voltage");
     float good2 = savedValues["volts"];
     s.calibrateVolts(12); check(savedValues["volts"] == good2, "a mistyped voltage is refused");
-    supply = 3300; adcError = 1; s.clearCalibration(); 
+    supply = SUPPLY; adcError = 1; s.clearCalibration(); 
   }
   {
     BatterySource s;
@@ -155,14 +157,14 @@ int main() {
     BatterySource s;
     s.start();
     second(s, 0); check(near(t.deciamps, 100, 3), "flip survives a restart");
-    offsetMv = 850; pack(25, 0);  // Sensor on 5 V
+    supply = SUPPLY > 4000 ? 3300 : 5000; pack(25, 0);
     zero(s);
-    check(savedValues["zero"] == BatteryMeter::DEFAULT_ZERO_MV && Serial.log.find("Zero NOT saved") != std::string::npos,
-          "zero refused when the sensor is on 5 V");
+    check(savedValues["zero"] == DPV_ZERO_MV && Serial.log.find("Zero NOT saved") != std::string::npos,
+          "zero refused when the sensor is on the wrong supply");
   }
 #ifdef DPV_ADS1115
   {
-    batteryOnMinus = true; offsetMv = 0; supply = 3300;
+    batteryOnMinus = true; offsetMv = 0; supply = SUPPLY;
     BatterySource s;
     s.start();
     s.clearCalibration();

@@ -24,10 +24,22 @@
 #endif
 #ifndef DPV_DIVIDER_BOTTOM
 #ifdef DPV_ADS1115
-#define DPV_DIVIDER_BOTTOM 5600  // On the Cuda's 12S rig
+#define DPV_DIVIDER_BOTTOM 5500  // Measured on the Cuda's 12S rig
 #else
 #define DPV_DIVIDER_BOTTOM 3900
 #endif
+#endif
+// What the amps input shows with no current: half of the sensor's supply
+#ifndef DPV_ZERO_MV
+#ifdef DPV_ADS1115
+#define DPV_ZERO_MV 1250  // Sensor on 5 V, halved by two equal resistors
+#define DPV_AMPS_SHARE 0.5f
+#else
+#define DPV_ZERO_MV 1650  // Sensor on 3.3 V
+#endif
+#endif
+#ifndef DPV_AMPS_SHARE
+#define DPV_AMPS_SHARE 1.0f  // How much of the sensor's output reaches the input
 #endif
 #ifndef DPV_MAX_VOLTS
 #define DPV_MAX_VOLTS 60

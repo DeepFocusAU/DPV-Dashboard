@@ -15,6 +15,7 @@ static BatteryMeterConfig meterConfig() {
   c.topOhms = DPV_DIVIDER_TOP;
   c.bottomOhms = DPV_DIVIDER_BOTTOM;
   c.maxVolts = DPV_MAX_VOLTS;
+  c.zeroMv = DPV_ZERO_MV;
   return c;
 }
 
@@ -27,7 +28,7 @@ void BatterySource::start() {
   Preferences store;
   if (store.begin(STORE, true)) {
     _meter.setWattHours(store.getFloat("wh", 0));
-    _meter.setZero(store.getFloat("zero", BatteryMeter::DEFAULT_ZERO_MV));
+    _meter.setZero(store.getFloat("zero", _meter.expectedZero()));
     _meter.setVoltsScale(store.getFloat("volts", 1));
     _meter.setReversed(store.getFloat("reversed", _meter.reversed()) != 0);
 #ifdef DPV_ADS1115
@@ -130,10 +131,11 @@ void BatterySource::calibrationStep() {
     Serial.printf("Zero saved: %.0f mV\n", _meter.zero());
   } else {
 #ifdef DPV_ADS1115
-    Serial.printf("Zero NOT saved: read %.0f mV, expected about 1650. Type ads to see every input\n", _calibrationSum);
+    Serial.printf("Zero NOT saved: read %.0f mV, expected about %.0f. Type ads to see every input\n", _calibrationSum,
+                  _meter.expectedZero());
 #else
-    Serial.printf("Zero NOT saved: read %.0f mV, expected about 1650. Check VCC is on 3V3 and OU1 is on GPIO %d\n",
-                  _calibrationSum, DPV_AMPS_PIN);
+    Serial.printf("Zero NOT saved: read %.0f mV, expected about %.0f. Check VCC is on 3V3 and OU1 is on GPIO %d\n",
+                  _calibrationSum, _meter.expectedZero(), DPV_AMPS_PIN);
 #endif
   }
 }
@@ -156,7 +158,7 @@ void BatterySource::flipDirection() {
 
 void BatterySource::clearCalibration() {
   _calibrationLeft = 0;
-  _meter.setZero(BatteryMeter::DEFAULT_ZERO_MV);
+  _meter.setZero(_meter.expectedZero());
   _meter.setVoltsScale(1);
   _meter.setReversed(BatteryMeterConfig().reversed);
   save("zero", _meter.zero());
@@ -198,7 +200,7 @@ void BatterySource::printInputs() {
       continue;
     }
     Serial.printf("  A%d %5.0f mV%s\n", input, mv, input == _ampsInput ? "  amps" : input == _voltsInput ? "  volts" : "");
-    if (input == _ampsInput) Serial.printf("     With the motor off, the sensor's supply is about %.1f V\n", mv * 2 / 1000);
+    if (input == _ampsInput) Serial.printf("     With the motor off, the sensor's supply is about %.1f V\n", mv * 2 / 1000 / DPV_AMPS_SHARE);
   }
 }
 #endif

@@ -12,6 +12,7 @@
 struct BatteryMeterConfig {
   float topOhms = 100000;      // Pack positive to the volts pin
   float bottomOhms = 3900;     // Volts pin to ground
+  float zeroMv = 1650;         // Expected with no current: half of the sensor's supply, at the pin
   float ampsPerZero = 62.5f;   // Zero reading / millivolts per amp. The same at any supply: 2500 / 40 for an ACS758-050B
   bool reversed = true;        // Battery on IP-: more current is a lower reading
   float maxVolts = 60;         // Fault above this
@@ -20,21 +21,21 @@ struct BatteryMeterConfig {
 
 class BatteryMeter {
   public:
-    static constexpr float DEFAULT_ZERO_MV = 1650;     // Half of a 3.3 V supply
     static constexpr float LOWEST_MV = 160, HIGHEST_MV = 3050;  // The ESP32 can't read outside these
     static constexpr float LEAST_VOLTS = 10;           // Below this there is no pack
     static constexpr float MAX_WATT_HOURS = 6553.5f;   // Most the radio format can hold
 
-    explicit BatteryMeter(const BatteryMeterConfig &config) : _config(config) {}
+    explicit BatteryMeter(const BatteryMeterConfig &config) : _config(config), _zero(config.zeroMv), _tracked(config.zeroMv) {}
 
-    // Reading with no current, in millivolts. Anything far from half the supply is not
-    // a two way sensor on 3.3 V.
+    // Reading with no current, in millivolts. Anything far from the expected value is not
+    // a two way sensor on the right supply.
     bool setZero(float mv) {
-      if (!(mv > 1400 && mv < 1900)) return false;
+      if (!(fabsf(mv - _config.zeroMv) < _config.zeroMv * 0.15f)) return false;
       _zero = _tracked = mv;
       return true;
     }
     float zero() const { return _zero; }
+    float expectedZero() const { return _config.zeroMv; }
 
     // Corrects for the resistors and for the ESP32, which can be 10% out
     bool setVoltsScale(float scale) {
@@ -73,7 +74,8 @@ class BatteryMeter {
         // slowly, but not far from where it was calibrated.
         float share = elapsedMs / 60000.0f;
         _tracked += (currentMv - _tracked) * (share < 1 ? share : 1);
-        _tracked = fminf(fmaxf(_tracked, _zero - MAX_TRACK_MV), _zero + MAX_TRACK_MV);
+        float most = _config.zeroMv * MAX_TRACK;
+        _tracked = fminf(fmaxf(_tracked, _zero - most), _zero + most);
         _amps = 0;
       }
 
@@ -102,10 +104,10 @@ class BatteryMeter {
     }
 
   private:
-    static constexpr float MAX_TRACK_MV = 60;  // A bit over 2 A
+    static constexpr float MAX_TRACK = 0.036f;  // Share of the zero. A bit over 2 A
 
     BatteryMeterConfig _config;
-    float _zero = DEFAULT_ZERO_MV, _tracked = DEFAULT_ZERO_MV, _voltsScale = 1;
+    float _zero, _tracked, _voltsScale = 1;
     float _volts = 0, _amps = 0, _currentMv = 0;
     double _wattHours = 0;  // A float would lose small steps
     bool _clipped = false;
