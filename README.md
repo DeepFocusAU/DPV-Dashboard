@@ -60,9 +60,15 @@ Settings > Simulator:
 | Handset only | Whatever the sender sends | Made up |
 | Sender only | Made up by the sender, sent over Bluetooth | Real |
 | Both | Made up by the sender, sent over Bluetooth | Made up |
+| Full | Made up by the handset, no sender needed | Made up |
 
-Heading and attitude are always real. Depth, time and temperature are only made up until the depth
-sensor answers: after that they are real, and losing the sensor shows as a fault.
+Except in Full, heading and attitude are always real, and depth, time and temperature are only made up
+until the depth sensor answers: after that they are real, and losing the sensor shows as a fault.
+
+Full makes up everything, including heading, attitude and the handset battery, even with real sensors
+connected. It repeats a 6 minute dive to 18 m and runs both batteries down in 10 to 15 minutes. It
+stops by itself after 30 minutes, or if a connected depth sensor goes below 0.5 m or stops answering.
+**Without a depth sensor it can't tell that it is under water, so never dive with Full on.**
 
 **Simulated data is not marked on the screen**, except for an amber message in place of the DPV charge if made up DPV data is
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the

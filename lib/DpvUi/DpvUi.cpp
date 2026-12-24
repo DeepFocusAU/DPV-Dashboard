@@ -193,7 +193,7 @@ void DpvUi::step(const DpvSettings &settings) {
     case ItemDiveMode: _draft.diveMode = (DiveMode)((_draft.diveMode + 1) % DiveModeCount); break;
     case ItemSimulator:
       _draftSimulator = (SimulatorMode)((_draftSimulator + 1) % SimulatorModeCount);
-      if (settings.compassOnly() && _draftSimulator > SimulatorHandset) _draftSimulator = SimulatorOff;
+      if (settings.compassOnly() && _draftSimulator == SimulatorSender) _draftSimulator = SimulatorFull;  // No sender
       break;
     case ItemCapacity: _draft.capacityWh = stepDigit(_draft.capacityWh, digits, _digit); break;
     case ItemCells: _draft.cells = _draft.cells == 0 ? 6 : (_draft.cells >= 24 ? 0 : _draft.cells + 1); break;
@@ -212,7 +212,7 @@ void DpvUi::step(const DpvSettings &settings) {
 
 void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, char *out, size_t size) const {
   static const char *const MODE_NAMES[] = {"Single", "Doubles", "Compass"};
-  static const char *const SIMULATOR_NAMES[] = {"Off", "Handset only", "Sender only", "Both"};
+  static const char *const SIMULATOR_NAMES[] = {"Off", "Handset only", "Sender only", "Both", "Full"};
   bool edited = _editing && item == _item;
   const DpvSettings &s = edited ? _draft : saved;
   const char *text = "";

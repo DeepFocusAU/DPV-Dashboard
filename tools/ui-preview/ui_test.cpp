@@ -249,6 +249,77 @@ static void run(DpvApp &app, DpvInputs &in, const DpvSettings &s, int seconds) {
   for (int i = 0; i < seconds * 10; i++) { in.now += 100; app.update(in, s); }
 }
 
+static void testFullSimulator() {
+  DpvSettings s;
+  s.capacityWh = 500; s.maxWatts = 1600; s.cells = 14; s.whPer100mSingle = 20;
+  DpvInputs in;  // Real sensors, connected and lying still on a bench
+  in.now = 1000;
+  in.depthValid = in.attitudeValid = in.headingValid = true;
+  in.pressure = 1009; in.waterTemperature = 40; in.handsetPercent = -1;
+  DpvApp app;
+  app.update(in, s);
+  CHECK(app.setSimulator(SimulatorFull) && !app.senderShouldSimulate());
+
+  struct { float low = 1e9f, high = -1e9f; void add(float v) { low = fminf(low, v); high = fmaxf(high, v); } }
+      depth, pressure, temperature, heading, roll, pitch, charge, motor, volts, handset;
+  bool surfaced = false, dived = false;
+  for (int i = 0; i < 8900; i++) {
+    in.now += 200;
+    app.update(in, s);
+    const DpvModel &m = app.model();
+    CHECK(m.simulator == SimulatorFull && !m.banner && !m.dpvMessage);
+    CHECK(m.depthValid && m.headingValid && m.attitudeValid && m.chargeValid && m.rangeValid && m.motorValid);
+    CHECK(m.volts >= 14 * CELL_EMPTY_VOLTS && m.volts <= 14 * CELL_FULL_VOLTS + 0.05f);
+    depth.add(m.depth); pressure.add(m.pressure); temperature.add(m.waterTemperature); heading.add(m.heading);
+    roll.add(m.roll); pitch.add(m.pitch); charge.add(m.chargePercent); motor.add(m.motorPercent);
+    volts.add(m.volts); handset.add(m.handsetPercent);
+    dived = dived || (m.diving && m.diveSeconds > 60);
+    surfaced = surfaced || (dived && !m.diving);
+  }
+  CHECK(dived && surfaced && depth.low == 0 && depth.high > 18 && pressure.low < 1020 && pressure.high > 2800);
+  CHECK(temperature.high - temperature.low > 5 && temperature.high < 30);
+  CHECK(heading.high - heading.low > 350 && roll.low < -15 && roll.high > 15 && pitch.low < -10 && pitch.high > 10);
+  CHECK(charge.low < 2 && charge.high > 98 && motor.low < 5 && motor.high > 50 && motor.high <= 100);
+  CHECK(volts.high - volts.low > 5 && handset.low <= 1 && handset.high == 100);
+
+  // Stops by itself after 30 minutes, back to the real readings
+  run(app, in, s, 30);
+  CHECK(app.simulator() == SimulatorOff && app.model().waterTemperature == 40 && app.model().depth == 0);
+  CHECK(app.model().diveSeconds == 0 && app.model().handsetPercent == -1 && app.model().signalLost);
+
+  // A real dive ends it, with the real depth and a new dive time
+  app.setSimulator(SimulatorFull);
+  run(app, in, s, 100);
+  CHECK(app.model().depth > 10);
+  in.depth = 0.6f;
+  app.update(in, s);
+  CHECK(app.simulator() == SimulatorOff && app.model().depth == 0.6f && app.model().diving && app.model().diveSeconds == 0);
+  CHECK(!app.setSimulator(SimulatorFull));
+  in.depth = 0;
+  app.update(in, s);
+
+  // So does losing the real depth sensor, as it would no longer notice a dive
+  CHECK(app.setSimulator(SimulatorFull));
+  app.update(in, s);
+  in.depthValid = false;
+  app.update(in, s);
+  CHECK(app.simulator() == SimulatorOff && !strcmp(app.model().banner, "NO DEPTH SENSOR"));
+
+  // Works with nothing connected, and in Compass mode
+  DpvInputs nothing;
+  nothing.now = in.now;
+  s = DpvSettings();
+  CHECK(app.setSimulator(SimulatorFull));
+  run(app, nothing, s, 100);
+  CHECK(app.simulator() == SimulatorFull && app.model().depth > 10 && app.model().chargeValid);
+  app.resetSimulatedCharge();
+  app.update(nothing, s);
+  CHECK(app.model().chargePercent > 99);
+  s.diveMode = DiveCompass;
+  run(app, nothing, s, 1);
+  CHECK(app.simulator() == SimulatorFull && !app.model().dpvValid && !app.model().dpvMessage && app.model().headingValid);
+}
+
 static void testApp() {
   DpvApp app;
   DpvSettings s;
@@ -399,6 +470,9 @@ static void testApp() {
   CHECK(app.model().diveSeconds == 0);
   CHECK(!app.setSimulator(SimulatorHandset) && !app.model().simulatorAllowed);
   CHECK(!strcmp(app.model().dpvMessage, "SIMULATED DPV DATA") && !app.model().banner);  // On a real dive, until the sender stops
+  radio.depthValid = false;
+  app.update(radio, s);
+  CHECK(!app.setSimulator(SimulatorFull) && !app.model().simulatorAllowed);  // Still, if the sensor fails there
 }
 
 static void testMovement() {
@@ -608,7 +682,7 @@ static void testUi() {
     select(u, DpvUi::ItemSimulator, c, m, now);
     DpvModel free;
     u.handle(UiSelect, c, free, now);
-    u.handle(UiNext, c, free, now); u.handle(UiNext, c, free, now);
+    u.handle(UiNext, c, free, now); u.handle(UiNext, c, free, now); u.handle(UiNext, c, free, now);
     CHECK(u.handle(UiSelect, c, free, now).simulator == SimulatorOff);  // The sender's modes are skipped
     select(u, DpvUi::ItemBack, c, m, now); u.handle(UiSelect, c, m, now);
     select(u, DpvUi::ItemDiveMode, c, m, now);
@@ -721,6 +795,22 @@ static void screenshots() {
   battery.fill(in.telemetry);
   run(app, in, s, 130);
   shot("7-simulator", ui, app.model(), s);
+  {
+    DpvApp full;
+    DpvInputs none;
+    DpvSettings d;
+    d.capacityWh = 950; d.maxWatts = 1000; d.whPer100mSingle = 18;
+    full.setSimulator(SimulatorFull);
+    int at = 0;
+    for (int seconds : {5, 50, 150, 280, 345, 580}) {
+      run(full, none, d, seconds - at);
+      at = seconds;
+      shot(("zg-full-" + std::to_string(100 + seconds)).c_str(), DpvUi(), full.model(), d);
+    }
+    DpvUi u;
+    select(u, DpvUi::ItemSimulator, (u.handle(UiSelect, d, full.model(), 0), d), full.model());
+    shot("zg-full-setting", u, full.model(), d);
+  }
   s.capacityWh = 950; s.whPer100mSingle = 18; s.pairedSender = 0xA41C;
   ui.handle(UiSelect, s, m, 0);
   shot("8-settings", ui, m, s);
@@ -845,6 +935,7 @@ int main(int argc, char **argv) {
   testSurfacePressure();
   testAttitude();
   testCalibration();
+  testFullSimulator();
   testApp();
   testMovement();
   testAutoSleep();
