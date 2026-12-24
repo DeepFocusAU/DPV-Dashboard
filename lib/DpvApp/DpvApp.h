@@ -109,6 +109,7 @@ class DpvApp {
     bool _depthAnswered = false;  // Since the simulator was started
     uint32_t _lastAt = 0;
     bool _newAlarm = false;
+    bool _chargeLow = false;  // When last known, so a lost signal doesn't repeat the alarm
     DiveTimer _timer;
     DpvDiveSim _dive;
     DpvModel _model;

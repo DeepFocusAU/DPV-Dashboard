@@ -276,14 +276,26 @@ static void testApp() {
 
   in.telemetry.deciWattHours = 4600;
   app.update(in, s);
-  CHECK(app.model().banner && app.model().bannerLevel == BannerAlarm);  // 8% left
+  CHECK(!app.model().banner && batteryLow(app.model().chargePercent));  // 8% left, shown by its red percentage
 
   for (int used : {4445, 4455, 4499}) {  // 11.1%, 10.9% and 10.02% left. Shown as 11, 10 and 10.
     in.telemetry.deciWattHours = used;
     app.update(in, s);
-    CHECK((app.model().banner != nullptr) == (used > 4445));
+    CHECK(batteryLow(app.model().chargePercent) == (used > 4445));
   }
   CHECK(!batteryLow(11) && batteryLow(10) && batteryLow(0));
+  {
+    // Getting low is an alarm during a dive, but only once
+    DpvApp dive;
+    DpvInputs i = in;
+    i.depth = 5; i.telemetry.deciWattHours = 1000;
+    dive.update(i, s); dive.update(i, s); CHECK(!dive.newAlarm());
+    i.telemetry.deciWattHours = 4600;
+    dive.update(i, s); CHECK(dive.newAlarm() && !dive.model().banner);
+    dive.update(i, s); CHECK(!dive.newAlarm());
+    i.linkFresh = false; dive.update(i, s); CHECK(dive.newAlarm());
+    i.linkFresh = true; dive.update(i, s); CHECK(!dive.newAlarm());
+  }
 
   in.telemetry.flags = DPV_FLAG_NO_SENSOR;
   app.update(in, s);
@@ -303,9 +315,9 @@ static void testApp() {
   app.update(none, s);
   CHECK(app.model().roll == 7 && app.model().heading == 123 && app.model().volts == 50);
   CHECK(!app.model().banner && !app.model().signalLost);
-  none.telemetry.deciWattHours = 4600;
+  none.telemetry.flags = DPV_FLAG_NO_SENSOR;
   app.update(none, s);
-  CHECK(!strcmp(app.model().banner, "DPV BATTERY LOW"));  // Alarms still work
+  CHECK(!strcmp(app.model().banner, "DPV SENDER HAS NO SENSOR"));  // Alarms still work
 
   // A depth sensor that answers takes over for good, and restarts the time
   none.depthValid = true; none.depth = 0.2f; none.waterTemperature = 21;
@@ -598,7 +610,7 @@ static void screenshots() {
     h = m; h.heading = 286;
     shot("g-compass-on-course", u, h, s);
     h.heading = 88; h.depth = 123.4f; h.diveSeconds = 7384;
-    h.banner = "DPV BATTERY LOW"; h.bannerLevel = BannerAlarm; h.chargePercent = 8;
+    h.banner = "NO DEPTH SENSOR"; h.bannerLevel = BannerAlarm; h.chargePercent = 8;
     shot("h-compass-alarm", u, h, s);
     h.heading = 330;
     shot("i-compass-turn-left", u, h, s);
@@ -618,7 +630,6 @@ static void screenshots() {
   shot("5-main-extreme", ui, wide, s);
   DpvModel low = m; low.chargePercent = 8; low.wattHoursLeft = 80; low.rangeMetres = 400;
   low.depth = 102.8f; low.diveSeconds = 5999;
-  low.banner = "DPV BATTERY LOW"; low.bannerLevel = BannerAlarm;
   shot("6-main-low-battery", ui, low, s);
   DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
   lost.signalLost = true;
@@ -723,7 +734,7 @@ static void screenshots() {
     DpvModel top = m;
     top.diving = false; top.pressure = 1012.6f; top.depth = 0; top.diveSeconds = 0;
     DpvModel after = top;
-    after.diveSeconds = 7384; after.banner = "DPV BATTERY LOW"; after.bannerLevel = BannerAlarm; after.chargePercent = 8;
+    after.diveSeconds = 7384; after.banner = "DPV SENDER HAS NO SENSOR"; after.bannerLevel = BannerAlarm; after.chargePercent = 8;
     DpvUi u;
     shot("zs-main", u, top, p);
     shot("zs-main-after", u, after, p);
