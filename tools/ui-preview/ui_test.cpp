@@ -367,6 +367,7 @@ static void testApp() {
   DpvInputs in;
   app.update(in, s);
   CHECK(app.model().signalLost && !app.model().dpvMessage && !app.model().dpvAlarm);  // Not an alarm yet
+  CHECK(!app.model().depthValid && !app.model().banner);
   run(app, in, s, 5);
   CHECK(!app.model().dpvValid && !app.model().depthValid && app.model().banner && !strcmp(app.model().dpvMessage, "NO DPV SIGNAL"));
   CHECK(!app.model().chargeValid && !app.model().rangeValid);
@@ -466,6 +467,19 @@ static void testApp() {
   s.diveMode = DiveDoubles;
   none = DpvInputs();
   none.now = in.now + 200000;
+
+  // Nor is a depth sensor that is still starting
+  {
+    DpvInputs i;
+    i.now = 0xFFFFFFFF - 700;  // The clock wraps
+    DpvApp missing;
+    auto alarm = [&](DpvApp &a, uint32_t later) { i.now += later; a.update(i, s); return a.model().banner != nullptr; };
+    CHECK(!alarm(missing, 0) && !alarm(missing, 1400) && alarm(missing, 100) && alarm(missing, 5000));
+    DpvApp lost;  // Answered, so losing it is an alarm at once
+    CHECK(!alarm(lost, 0));
+    i.depthValid = true; CHECK(!alarm(lost, 300));
+    i.depthValid = false; CHECK(alarm(lost, 100));
+  }
 
   // Looking for a DPV is not an alarm for 5 seconds. Losing one is, at once.
   {
@@ -769,7 +783,8 @@ static void screenshots() {
   DpvSettings s;
   DpvApp app;
   DpvInputs in;
-  shot("0-nothing-connected", ui, (app.update(in, s), app.model()), s);
+  run(app, in, s, 6);
+  shot("0-nothing-connected", ui, app.model(), s);
 
   DpvModel m;
   m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;

@@ -107,6 +107,7 @@ class DpvApp {
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
     void simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings);
     void chooseMessages(bool dpvSimulated, bool compassOnly);
+    bool lookingForDepth(const DpvInputs &real);
     bool lookingForDpv(const DpvInputs &in, const DpvSettings &settings);
 
     SimulatorMode _mode = SimulatorOff;
@@ -122,6 +123,8 @@ class DpvApp {
     bool _realDepthSeen = false;    // During it
     bool _compassOnly = false;
     bool _started = false;
+    uint32_t _startedAt = 0;
+    bool _depthEverSeen = false;
     bool _dpvHeard = false;         // Since it started looking for this one
     uint32_t _lookingSince = 0;
     uint16_t _lookingFor = 0;
