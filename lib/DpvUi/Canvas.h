@@ -33,6 +33,7 @@ extern const Font fontHero;  // Digits only
 extern const Font fontLarge;
 extern const Font fontBody;
 extern const Font fontSmall;
+extern const Font fontHeading;  // Bold, only the letters N, E, S and W
 
 typedef uint16_t Ink;  // RGB565, as sent to the panel
 constexpr Ink rgb(int r, int g, int b) { return (Ink)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3); }
