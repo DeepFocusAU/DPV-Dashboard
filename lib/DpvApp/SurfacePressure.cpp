@@ -10,6 +10,17 @@ static const float STEADY = 3;      // Millibar, which is 3 cm of water
 // dive by 0.6 m, and depth never reads more than 10 cm short because of it.
 static const float MOST_RISE = 10;
 
+// 2 m of water. Readings are about 0.1 s apart, so no diver moves this far between them.
+static const float BIGGEST_STEP = 200;
+
+bool PressureCheck::believable(float mbar) {
+  float step = mbar - _last;
+  bool near = _any && step < BIGGEST_STEP && step > -BIGGEST_STEP;
+  _any = true;
+  _last = mbar;
+  return near;
+}
+
 static bool couldBeAir(float mbar) { return mbar >= LOWEST_AIR && mbar <= HIGHEST_AIR; }
 
 SurfacePressure::SurfacePressure(float saved) : _surface(couldBeAir(saved) ? saved : SEA_LEVEL) {}

@@ -271,6 +271,14 @@ static void testSurfacePressure() {
     CHECK(!faulty.measured() && faulty.mbar() == 1005);
   }
 
+  PressureCheck check;
+  CHECK(!check.believable(1013) && check.believable(1013.4f));  // The first needs another like it
+  CHECK(!check.believable(9000) && !check.believable(1013) && check.believable(1013));  // A wild one
+  CHECK(!check.believable(0) && !check.believable(1013) && check.believable(1010));
+  for (float mbar = 1010; mbar < 5000; mbar += 60) CHECK(check.believable(mbar));  // Sinking at 5 m a second
+  check.lost();
+  CHECK(!check.believable(3000) && check.believable(3000));  // Found again under water
+
   SurfacePressure flapping;  // Readings that keep stopping don't count as steady
   feed(flapping, 1000, 8);
   flapping.lost();
@@ -358,6 +366,8 @@ static void testApp() {
   DpvSettings s;
   DpvInputs in;
   app.update(in, s);
+  CHECK(app.model().signalLost && !app.model().dpvMessage && !app.model().dpvAlarm);  // Not an alarm yet
+  run(app, in, s, 5);
   CHECK(!app.model().dpvValid && !app.model().depthValid && app.model().banner && !strcmp(app.model().dpvMessage, "NO DPV SIGNAL"));
   CHECK(!app.model().chargeValid && !app.model().rangeValid);
 
@@ -444,13 +454,34 @@ static void testApp() {
   }
   CHECK(app.setSimulator(SimulatorBoth));
   app.update(none, s);
-  CHECK(app.simulator() == SimulatorHandset && !app.senderShouldSimulate());
+  CHECK(app.model().simulator == SimulatorHandset && !app.senderShouldSimulate());
+  s.diveMode = DiveSingle;
+  app.update(none, s);
+  CHECK(app.model().simulator == SimulatorBoth && app.senderShouldSimulate());  // Kept for when there is a DPV again
+  CHECK(!app.model().dpvMessage);  // Only just started to listen
+  s.diveMode = DiveCompass;
   CHECK(app.setSimulator(SimulatorSender));
   app.update(none, s);
-  CHECK(app.simulator() == SimulatorOff);
+  CHECK(app.model().simulator == SimulatorOff && !app.senderShouldSimulate());
   s.diveMode = DiveDoubles;
   none = DpvInputs();
   none.now = in.now + 200000;
+
+  // Looking for a DPV is not an alarm for 5 seconds. Losing one is, at once.
+  {
+    DpvApp looking;
+    DpvSettings p = s;
+    DpvInputs i;
+    i.now = 0xFFFFFFFF - 2000;  // The clock wraps
+    auto alarm = [&] { looking.update(i, p); return looking.model().dpvMessage != nullptr; };
+    CHECK(!alarm());
+    i.now += 4900; CHECK(!alarm());
+    i.now += 100; CHECK(alarm());
+    p.pairedSender = 0xA41C; CHECK(!alarm());  // Paired with another
+    i.linkFresh = true; CHECK(!alarm());
+    i.now += 100; i.linkFresh = false; CHECK(alarm());
+    i.now += 100; CHECK(alarm());
+  }
 
   // Pressure in place of depth, until a dive starts and again once it ends
   {
@@ -468,6 +499,7 @@ static void testApp() {
     }
     i.depth = 5; surface.update(i, s);
     CHECK(!surface.newAlarm());
+    run(surface, i, s, 6);  // Without a DPV for long enough to say so
     // Losing the sensor is an alarm, once, and the time keeps going
     uint32_t seconds = surface.model().diveSeconds;
     i.depthValid = false; i.now += 1000; surface.update(i, s);
@@ -483,6 +515,7 @@ static void testApp() {
   }
 
   // Both: nothing real is shown while waiting for the sender to switch over
+  app.update(none, s);
   CHECK(app.setSimulator(SimulatorBoth) && app.senderShouldSimulate());
   DpvInputs radio = none;
   radio.linkFresh = true; radio.telemetry.centivolts = 5000;
@@ -591,6 +624,28 @@ static void testUi() {
     h.headingValid = false;
     ui.handle(UiSelect, s, h, now); CHECK(ui.lockedHeading() == -1);
   }
+  {
+    // Steady instructions while the heading wavers about a limit.
+    DpvUi u = ui;
+    DpvModel h;
+    h.headingValid = true; h.heading = 100;
+    u.handle(UiSelect, s, h, now);
+    auto arrowSide = [&](float heading) {
+      h.heading = heading;
+      u.tick(now, h);
+      u.render(canvas, h, s);
+      int left = 0, right = 0;
+      for (int y = 160; y < 180; y++) for (int x = 0; x < 60; x++) {
+        left += pixels[y * Canvas::WIDTH + 100 + x] == INK_YELLOW;
+        right += pixels[y * Canvas::WIDTH + 160 + x] == INK_YELLOW;
+      }
+      return left + right == 0 ? 0 : (right > left ? 1 : -1);
+    };
+    CHECK(arrowSide(100) == 0 && arrowSide(103) == 0 && arrowSide(97) == 0);
+    CHECK(arrowSide(104) == -1 && arrowSide(103) == -1 && arrowSide(102) == 0 && arrowSide(103) == 0);
+    CHECK(arrowSide(96) == 1 && arrowSide(290) == 1);
+    CHECK(arrowSide(281) == 1 && arrowSide(279) == 1 && arrowSide(275) == 1 && arrowSide(260) == -1);
+  }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageAttitude);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PagePower);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
@@ -620,6 +675,9 @@ static void testUi() {
     select(u, DpvUi::ItemResetCharge, s, lost, now);
     u.handle(UiSelect, s, lost, now);
     CHECK(!u.handle(UiSelect, s, lost, now).resetCharge);  // Nobody to hear it
+    DpvModel busy; busy.resettingCharge = true;
+    u.handle(UiSelect, s, busy, now);
+    CHECK(!u.handle(UiSelect, s, busy, now).resetCharge);  // One at a time
   }
   {
     // A digit at a time, with single presses
@@ -777,22 +835,29 @@ static void screenshots() {
     DpvUi u = ui;
     DpvModel h = m;
     h.heading = 285; u.handle(UiSelect, s, h, 0);
+    u.tick(0, m);
     shot("f-compass-turn-right", u, m, s);
     DpvUi dash = u;
     while (dash.page() != DpvUi::PageMain) dash.handle(UiNext, s, m, 0);
+    dash.tick(0, m);
     shot("p-main-turn-right", dash, m, s);
     h.heading = 286;
+    dash.tick(0, h);
     shot("q-main-on-course", dash, h, s);
     h.heading = 88; h.dpvMessage = "SIM: WAITING FOR SENDER";
+    dash.tick(0, h);
     shot("r-main-turn-left", dash, h, s);
     h.headingValid = false; h.dpvMessage = nullptr;
     shot("s-main-lock-no-heading", dash, h, s);
     h = m; h.heading = 286;
+    u.tick(0, h);
     shot("g-compass-on-course", u, h, s);
     h.heading = 88; h.depth = 123.4f; h.diveSeconds = 7384;
     h.banner = "NO DEPTH SENSOR"; h.chargePercent = 8;
+    u.tick(0, h);
     shot("h-compass-alarm", u, h, s);
     h.heading = 330;
+    u.tick(0, h);
     shot("i-compass-turn-left", u, h, s);
     h = m; h.headingValid = false; h.compass = CompassNotCalibrated;
     shot("j-compass-not-calibrated", ui, h, s);
@@ -879,6 +944,13 @@ static void screenshots() {
     DpvSettings d = s;
     select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);
     select(u, DpvUi::ItemSingle, d, m); shot("ze-dpv-menu-end", u, m, d);
+    select(u, DpvUi::ItemResetCharge, d, m);
+    u.handle(UiSelect, d, m, 0); shot("ze-reset-0", u, m, d);
+    CHECK(u.handle(UiSelect, d, m, 0).resetCharge);
+    DpvModel reset = m;
+    reset.resettingCharge = true; shot("ze-reset-1", u, reset, d);
+    reset.resettingCharge = false; shot("ze-reset-2", u, reset, d);
+    reset.chargeResetFailed = true; shot("ze-reset-3", u, reset, d);
     select(u, DpvUi::ItemWater, d, m); shot("ze-handset-menu", u, m, d);
     for (int percent : {33, 11, 10, 5}) {
       DpvModel low = m;

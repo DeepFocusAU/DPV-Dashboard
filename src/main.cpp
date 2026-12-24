@@ -108,11 +108,15 @@ static void press(UiEvent event, uint32_t now) {
 // LiPo cell voltage to percent, averaged because the ESP32's ADC is noisy
 static int handsetPercent() {
   static float average = 0;
+  static int shown = -1;
   float volts = analogReadMilliVolts(PIN_BATTERY) * 2 / 1000.0f;
   average = average == 0 ? volts : average * 0.98f + volts * 0.02f;
-  if (average < 2.5f) return -1;  // No battery, running from USB
+  if (average < 2.5f) return shown = -1;  // No battery, running from USB
   float x = 1.33f * constrain((average - 3.0f) / 1.2f, 0.0f, 1.0f);
-  return min(100, (int)(101 - 101 / powf(1 + powf(x, 4.5f), 3)));
+  float percent = fminf(100, 101.5f - 101 / powf(1 + powf(x, 4.5f), 3));
+  // A little past the next whole percent before changing, or it flickers between two
+  if (shown < 0 || percent < shown - 0.3f || percent > shown + 1.3f || percent == 100) shown = (int)percent;
+  return shown;
 }
 
 // Does not return: waking up is a restart
@@ -150,6 +154,8 @@ static void updateApp(uint32_t now) {
   app.update(in, settings);
   app.model().pairing = radio.pairing();
   app.model().pairingFailed = radio.pairingFailed();
+  app.model().resettingCharge = radio.resetting();
+  app.model().chargeResetFailed = radio.resetFailed() && app.simulator() != SimulatorFull;
   app.model().calibrationSeconds = sensors.calibrationSeconds;
   app.model().compass = !sensors.motionValid       ? CompassNoSensor
                         : sensors.calibrating       ? CompassCalibrating

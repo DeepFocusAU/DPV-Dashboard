@@ -11,6 +11,18 @@
 
 #include <stdint.h>
 
+// The sensor's readings carry no check, so a bad connection can give a wild one
+// that would start a dive. Only believes a reading that is near the one before.
+class PressureCheck {
+  public:
+    void lost() { _any = false; }
+    bool believable(float mbar);
+
+  private:
+    bool _any = false;
+    float _last = 0;
+};
+
 class SurfacePressure {
   public:
     static constexpr float SEA_LEVEL = 1013;

@@ -45,6 +45,10 @@ void buttonsBegin() {
   pinMode(PIN_BUTTON_NEXT, INPUT_PULLDOWN);
   pinMode(PIN_BUTTON_SELECT, INPUT_PULLDOWN);
   queue = xQueueCreate(8, sizeof(UiEvent));
+  // One still held from waking the handset isn't a new press
+  delay(1);
+  nextButton.pressed = digitalRead(PIN_BUTTON_NEXT) == HIGH;
+  selectButton.pressed = digitalRead(PIN_BUTTON_SELECT) == HIGH;
   esp_timer_create_args_t args = {};
   args.callback = pollAll;
   args.name = "buttons";

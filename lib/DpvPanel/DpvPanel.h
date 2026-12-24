@@ -21,6 +21,7 @@ class DpvPanel {
     int _height;
     bool _drawn[Canvas::HEIGHT] = {};
     uint32_t _rowHash[Canvas::HEIGHT];
+    int _refresh = 0;  // Row sent next even if it is the same, in case the screen lost it
 };
 
 #endif
