@@ -19,15 +19,13 @@
 
 static const uint32_t FRAME_MS = 50;
 static const int BACKLIGHT_CHANNEL = 0;
-// Must be SimulatorOff for diving. SimulatorHandset makes up depth, time and
-// temperature while the depth sensor is missing, for testing.
-static const SimulatorMode START_SIMULATOR = SimulatorOff;
 
 static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
 static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 static float savedSurface = 0;  // Millibar
+static SimulatorMode savedSimulator = SimulatorOff;  // The last one chosen, used again after a restart
 
 static DpvSettings settings;
 static DpvApp app;
@@ -56,6 +54,12 @@ static void save() {
   applyScreenSettings();
 }
 
+static void saveSimulator(SimulatorMode mode) {
+  if (mode == savedSimulator) return;
+  savedSimulator = mode;
+  if (!simulatorSave(mode)) Serial.println("ERROR: simulator mode not saved");
+}
+
 static void press(UiEvent event, uint32_t now) {
   lastPressAt = now;
   if (!screenOn) {  // The first press only wakes the screen
@@ -66,7 +70,7 @@ static void press(UiEvent event, uint32_t now) {
   UiActions actions = ui.handle(event, settings, app.model(), now);
   if (actions.saveSettings) save();
   if (actions.setSimulator) {
-    app.setSimulator(actions.simulator);
+    if (app.setSimulator(actions.simulator)) saveSimulator(actions.simulator);
     // Even if already off here, as the sender may have been left on before a restart
     if (actions.simulator == SimulatorOff) radio.requestSimulator(false);
   }
@@ -128,7 +132,9 @@ static void updateApp(uint32_t now) {
     if (!surfaceSave(savedSurface)) Serial.println("ERROR: surface pressure not saved");
   }
 
-  // The app also stops the simulator by itself when the handset goes under water
+  // The app also stops the simulator by itself when the handset goes under water.
+  // Off is saved then, so a restart during the dive can't bring it back.
+  if (!app.model().simulatorAllowed) saveSimulator(SimulatorOff);
   static bool senderSimulating = false;
   if (app.senderShouldSimulate() != senderSimulating) {
     senderSimulating = app.senderShouldSimulate();
@@ -158,7 +164,8 @@ void setup() {
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);
   radio.setListening(!settings.compassOnly());
-  app.setSimulator(START_SIMULATOR);
+  savedSimulator = simulatorLoad();
+  app.setSimulator(savedSimulator);
   if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
 }

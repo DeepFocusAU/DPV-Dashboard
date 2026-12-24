@@ -86,6 +86,22 @@ bool compassSave(const CompassCalibration &c) {
   return ok;
 }
 
+SimulatorMode simulatorLoad() {
+  Preferences p;
+  if (!p.begin(SPACE, true)) return SimulatorOff;
+  uint8_t mode = p.getUChar("sim", SimulatorOff);
+  p.end();
+  return mode < SimulatorModeCount ? (SimulatorMode)mode : SimulatorOff;
+}
+
+bool simulatorSave(SimulatorMode mode) {
+  Preferences p;
+  if (!p.begin(SPACE, false)) return false;
+  bool ok = p.putUChar("sim", mode) > 0;
+  p.end();
+  return ok;
+}
+
 float surfaceLoad() {
   Preferences p;
   if (!p.begin(SPACE, true)) return 0;

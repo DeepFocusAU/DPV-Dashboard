@@ -60,7 +60,8 @@ stops by itself after 30 minutes, or if a connected depth sensor goes below 0.5 
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 
-The simulator is off at startup. `START_SIMULATOR` in `src/main.cpp` can change that for testing.
+The last simulator mode chosen is saved, and used again after a restart or new firmware. A real dive
+turns it off for good. If Full stops for another reason, it starts again with the next restart.
 
 If the depth sensor is lost during a dive, the dive time keeps counting. An alarm that starts during a
 dive turns the screen back on.
