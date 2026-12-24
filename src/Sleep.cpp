@@ -19,8 +19,8 @@
 */
 static const int TOGETHER_MS = 500;
 
-static_assert(PIN_BUTTON_NEXT == 2 && PIN_BUTTON_SELECT == 34, "Change BOTH_BUTTONS too");
-static const uint32_t BOTH_BUTTONS = BIT(RTCIO_GPIO2_CHANNEL) | BIT(RTCIO_GPIO34_CHANNEL);
+static_assert(PIN_BUTTON_NEXT == 2 && PIN_BUTTON_SELECT == 25, "Change BOTH_BUTTONS too");
+static const uint32_t BOTH_BUTTONS = BIT(RTCIO_GPIO2_CHANNEL) | BIT(RTCIO_GPIO25_CHANNEL);
 
 static const gpio_num_t HELD_PINS[] = {(gpio_num_t)TFT_LED, (gpio_num_t)TFT_CS, (gpio_num_t)TFT_RST};
 
@@ -58,12 +58,13 @@ void sleepUntilBothButtons() {
     gpio_hold_en(pin);
   }
 
-  // SELECT is on an input only pin and has its own pull-down resistor
-  rtc_gpio_init((gpio_num_t)PIN_BUTTON_NEXT);
-  rtc_gpio_set_direction((gpio_num_t)PIN_BUTTON_NEXT, RTC_GPIO_MODE_INPUT_ONLY);
-  rtc_gpio_pullup_dis((gpio_num_t)PIN_BUTTON_NEXT);
-  rtc_gpio_pulldown_en((gpio_num_t)PIN_BUTTON_NEXT);
-  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);  // Keeps the pull-down, and pins readable
+  for (gpio_num_t pin : {(gpio_num_t)PIN_BUTTON_NEXT, (gpio_num_t)PIN_BUTTON_SELECT}) {
+    rtc_gpio_init(pin);
+    rtc_gpio_set_direction(pin, RTC_GPIO_MODE_INPUT_ONLY);
+    rtc_gpio_pullup_dis(pin);
+    rtc_gpio_pulldown_en(pin);
+  }
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);  // Keeps the pull-downs, and pins readable
   esp_sleep_enable_ext1_wakeup(BIT64(PIN_BUTTON_NEXT) | BIT64(PIN_BUTTON_SELECT), ESP_EXT1_WAKEUP_ANY_HIGH);
   esp_set_deep_sleep_wake_stub(&wakeStub);
   esp_deep_sleep_start();

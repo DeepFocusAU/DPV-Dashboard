@@ -18,7 +18,7 @@ heading and attitude. Bluetooth stands in for the final underwater radio during 
 | Adafruit 2.0" screen | SCK 18, MOSI 23, LCD CS 14, D/C 27, RESET 33, VIN 3.3 V, GND. Optional: BACKLIGHT 32 |
 | or LOLIN 2.4" screen | TFT port cable, which uses the same pins |
 | NEXT button | GPIO 2 to 3.3 V |
-| SELECT button | GPIO 34 to 3.3 V, plus **10k from GPIO 34 to GND** (without it, false presses) |
+| SELECT button | GPIO 25 to 3.3 V |
 | Blue Robotics Bar30 | SDA 21, SCL 22, 3.3 V |
 | Adafruit LSM9DS1 | SDA 21, SCL 22, 3.3 V |
 
