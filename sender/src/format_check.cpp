@@ -57,12 +57,16 @@ constexpr bool batterySimIsSane() {
     previous = sim.wattHours;
   }
   if (seconds < 3600 || seconds >= 20000) return false;  // Lasts between 1 and 5.5 hours
-  sim.step(1000);
-  if (sim.motorOn || sim.amps != 0) return false;
+  for (uint32_t ms = 0; ms < DpvBatterySim::EMPTY_MS; ms += 1000) {
+    sim.step(1000);
+    if (sim.motorOn || sim.amps != 0) return false;
+  }
+  sim.step(1000);  // Full again
+  if (!sim.motorOn || sim.volts < 49 || sim.wattHours > 1) return false;
   sim.reset();
   return sim.wattHours == 0;
 }
-static_assert(batterySimIsSane(), "battery drains smoothly to empty and stops");
+static_assert(batterySimIsSane(), "battery drains smoothly to empty, stops, then starts again full");
 
 constexpr bool diveSimIsSane() {
   DpvDiveSim sim;

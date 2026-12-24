@@ -13,7 +13,7 @@ static DpvPanel panel(tft, WIDTH, HEIGHT);
 static const int STRIP_ROWS = 27;
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 
-void senderScreenBegin() {
+bool senderScreenBegin() {
   SPI.begin(PIN_SCLK, -1, PIN_MOSI, PIN_CS);
   tft.init(135, 240);
   tft.setSPISpeed(40000000);
@@ -21,6 +21,7 @@ void senderScreenBegin() {
   tft.fillScreen(0);
   pinMode(PIN_BACKLIGHT, OUTPUT);
   digitalWrite(PIN_BACKLIGHT, HIGH);
+  return true;
 }
 
 static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
