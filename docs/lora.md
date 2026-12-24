@@ -84,4 +84,5 @@ Both ends must match. Australia's class licence for low interference potential d
 
 ## Reserved sender pins
 
-For the battery sensor: GPIO 36 for current and GPIO 39 for pack volts. See `docs/sender-sensing/README.md`.
+For the battery sensor: GPIO 36 for current and GPIO 39 for pack volts. Both are on the header of the 20170815
+board, and neither is used by the radio, screen or button. See `docs/sender-sensing/README.md`.
