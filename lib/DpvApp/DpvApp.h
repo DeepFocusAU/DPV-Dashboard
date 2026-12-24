@@ -64,6 +64,7 @@ struct DpvInputs {
   float pitch = 0;
   bool headingValid = false;
   float heading = 0;
+  int handsetPercent = -1;  // -1 when running from USB
 };
 
 // The same for the DPV and the handset. Goes by the whole percent shown, so 10 is low.
@@ -92,7 +93,8 @@ class DpvApp {
     SimulatorMode simulator() const { return _mode; }
     bool senderShouldSimulate() const { return _mode == SimulatorSender || _mode == SimulatorBoth; }
 
-    void update(const DpvInputs &in, const DpvSettings &settings);
+    void update(const DpvInputs &real, const DpvSettings &settings);
+    void resetSimulatedCharge() { _battery.reset(); }  // For SimulatorFull, which has no sender to ask
     const DpvModel &model() const { return _model; }
     DpvModel &model() { return _model; }
 
@@ -101,6 +103,7 @@ class DpvApp {
 
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
+    void simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings);
     void chooseMessages(bool dpvSimulated, bool compassOnly);
 
     SimulatorMode _mode = SimulatorOff;
@@ -111,6 +114,9 @@ class DpvApp {
     bool _chargeLow = false;  // When last known, so a lost signal doesn't repeat the alarm
     DiveTimer _timer;
     DpvDiveSim _dive;
+    DpvBatterySim _battery;
+    uint32_t _fullMs = 0;           // Time in SimulatorFull
+    bool _realDepthSeen = false;    // During it
     DpvModel _model;
 };
 

@@ -1,10 +1,19 @@
 #include "DpvApp.h"
+#include <math.h>
 
 static const float DIVE_START_METRES = 0.5f;
 static const float DIVE_PAUSE_METRES = 0.3f;  // Lower than the start, so waves don't toggle it
 static const uint32_t NEW_DIVE_AFTER_MS = 10 * 60 * 1000;
 
 static const float SIM_SURFACE_MBAR = 1013;
+static const float SIM_MBAR_PER_METRE = 101;
+
+// SimulatorFull runs the batteries down in about 10 minutes, so that a whole charge
+// can be watched, and stops by itself in case it is forgotten
+static const float FULL_BATTERY_SPEED = 10;
+static const uint32_t FULL_HANDSET_BATTERY_MS = 10 * 60 * 1000;
+static const uint32_t FULL_LIMIT_MS = 30 * 60 * 1000;
+
 // Used by the simulator only, when the real values have not been set
 static const float SIM_MAX_WATTS = 800;
 static const float SIM_WH_PER_100M_SINGLE = 20;
@@ -31,20 +40,59 @@ bool DpvApp::setSimulator(SimulatorMode mode) {
   _timer.reset();
   _depthAnswered = false;
   _dive.reset();
+  _battery.reset();
+  _fullMs = 0;
+  _realDepthSeen = false;
   return true;
 }
 
-void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
-  uint32_t elapsed = in.now - _lastAt;
-  _lastAt = in.now;
+// Replaces every reading. The DPV is scaled to its settings, to use their whole range.
+void DpvApp::simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings) {
+  _fullMs += elapsed;
+  _dive.step(elapsed);
+  in.depthValid = in.attitudeValid = in.headingValid = in.linkFresh = true;
+  in.depth = _dive.depth;
+  in.pressure = SIM_SURFACE_MBAR + _dive.depth * SIM_MBAR_PER_METRE;
+  in.waterTemperature = _dive.temperatureC;
+  in.heading = _dive.heading;
+  in.roll = _dive.roll;
+  in.pitch = _dive.pitch;
+  in.handsetPercent = 100 - (int)(_fullMs % FULL_HANDSET_BATTERY_MS * 100 / FULL_HANDSET_BATTERY_MS);
+
+  if (_battery.wattHours >= DpvBatterySim::CAPACITY_WH) _battery.reset();
+  float before = _battery.wattHours;
+  _battery.step(elapsed);
+  _battery.wattHours = fminf(before + (_battery.wattHours - before) * FULL_BATTERY_SPEED, DpvBatterySim::CAPACITY_WH);
+  float volts = settings.cells ? settings.cells / 12.0f : 1;  // The simulated battery has 12 cells
+  float watts = settings.maxWatts ? settings.maxWatts / SIM_MAX_WATTS : 1;
+  float capacity = settings.capacityWh ? settings.capacityWh / DpvBatterySim::CAPACITY_WH : 1;
+  in.telemetry = DpvTelemetry();
+  in.telemetry.flags = DPV_FLAG_SIMULATED;
+  in.telemetry.centivolts = (uint16_t)(_battery.volts * volts * 100 + 0.5f);
+  in.telemetry.deciamps = (int16_t)(_battery.amps * watts / volts * 10 + 0.5f);
+  in.telemetry.deciWattHours = (uint16_t)(_battery.wattHours * capacity * 10 + 0.5f);
+}
+
+void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
+  uint32_t elapsed = real.now - _lastAt;
+  _lastAt = real.now;
 
   // Never show made up data on a real dive
-  _reallyUnderWater = in.depthValid && in.depth > DIVE_START_METRES;
+  _reallyUnderWater = real.depthValid ? real.depth > DIVE_START_METRES
+                                      : _mode == SimulatorOff && _timer.submerged();  // Sensor lost in a dive
   if (_reallyUnderWater && _mode != SimulatorOff) setSimulator(SimulatorOff);
   if (settings.compassOnly()) {  // No sender to simulate with
     if (_mode == SimulatorSender) setSimulator(SimulatorOff);
     if (_mode == SimulatorBoth) setSimulator(SimulatorHandset);
   }
+  if (_mode == SimulatorFull) {
+    // Without the real depth, it could no longer tell when a real dive starts
+    bool depthLost = _realDepthSeen && !real.depthValid;
+    _realDepthSeen = real.depthValid;
+    if (depthLost || _fullMs >= FULL_LIMIT_MS) setSimulator(SimulatorOff);
+  }
+  DpvInputs in = real;
+  if (_mode == SimulatorFull) simulateEverything(in, elapsed, settings);
   _model.simulator = _mode;
   _model.simulatorAllowed = !_reallyUnderWater;
 
@@ -58,7 +106,7 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
     _dive.step(elapsed);
     _model.depthValid = true;
     _model.depth = _dive.depth;
-    _model.pressure = SIM_SURFACE_MBAR + _dive.depth * 101;
+    _model.pressure = SIM_SURFACE_MBAR + _dive.depth * SIM_MBAR_PER_METRE;
     _model.waterTemperature = _dive.temperatureC;
   } else {
     _model.depthValid = in.depthValid;
@@ -71,6 +119,7 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   _model.heading = in.heading;
   _model.roll = in.roll;
   _model.pitch = in.pitch;
+  _model.handsetPercent = in.handsetPercent;
   if (_model.depthValid) _timer.update(_model.depth, in.now);
   else if (_timer.submerged()) _timer.update(DIVE_START_METRES, in.now);  // Sensor lost: assume still diving
   _model.diveSeconds = _timer.seconds();

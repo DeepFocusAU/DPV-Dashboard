@@ -75,7 +75,10 @@ static void press(UiEvent event, uint32_t now) {
     calibrationFailed = false;
     sensorsStartCompassCalibration();
   }
-  if (actions.resetCharge) radio.requestEnergyReset(now);
+  if (actions.resetCharge) {
+    if (app.simulator() == SimulatorFull) app.resetSimulatedCharge();
+    else radio.requestEnergyReset(now);
+  }
 }
 
 // LiPo cell voltage to percent, averaged because the ESP32's ADC is noisy
@@ -91,6 +94,7 @@ static int handsetPercent() {
 static void updateApp(uint32_t now) {
   DpvInputs in;
   in.now = now;
+  in.handsetPercent = handsetPercent();
   SensorData sensors = sensorsRead();
   in.depthValid = sensors.depthValid;
   in.depth = sensors.depth;
@@ -105,7 +109,6 @@ static void updateApp(uint32_t now) {
   app.update(in, settings);
   app.model().pairing = radio.pairing();
   app.model().pairingFailed = radio.pairingFailed();
-  app.model().handsetPercent = handsetPercent();
   app.model().calibrationSeconds = sensors.calibrationSeconds;
   app.model().compass = !sensors.motionValid       ? CompassNoSensor
                         : sensors.calibrating       ? CompassCalibrating

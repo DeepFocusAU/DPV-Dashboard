@@ -8,6 +8,7 @@ enum SimulatorMode : uint8_t {
   SimulatorHandset,  // Display makes up depth, time and temperature if its sensor is missing
   SimulatorSender,   // Sender makes up DPV data
   SimulatorBoth,     // Both of the above
+  SimulatorFull,     // Display makes up everything, even with real sensors and a sender
   SimulatorModeCount
 };
 
