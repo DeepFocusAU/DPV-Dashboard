@@ -426,24 +426,24 @@ static void turnArrow(Canvas &c, int x, int y, int width, bool right) {
 // The headings slide past a fixed red line. locked is -1 for none.
 static void compassTape(Canvas &c, int y, const DpvModel &m, int locked) {
   static const char *const NAMES[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-  const float cx = 160, pixelsPerDegree = 1.65f;
+  const float cx = 160, pixelsPerDegree = 2;
   if (!m.headingValid) {
-    c.fillRect(10, y + 7, 300, 1, INK_DIM);
+    c.fillRect(10, y + 11, 300, 2, INK_DIM);
     return;
   }
   for (int mark = 0; mark < 360; mark += 15) {
     float offset = fmodf(mark - m.heading + 540, 360) - 180;
-    if (fabsf(offset) > 88) continue;
+    if (fabsf(offset) > 90) continue;  // Off the screen
     float x = cx + offset * pixelsPerDegree;
-    if (mark % 45) c.line(x, y + 5, x, y + 10, 1.5f, INK_LABEL);
-    else c.text((int)(x + 0.5f), y + 3, NAMES[mark / 45], fontSmall, mark % 90 ? INK_LABEL : INK_WHITE, AlignCentre);
+    if (mark % 45) c.line(x, y + 7, x, y + 17, 3, INK_LABEL);
+    else c.text((int)(x + 0.5f), y + 3, NAMES[mark / 45], fontHeading, mark % 90 ? INK_LABEL : INK_WHITE, AlignCentre);
   }
   if (locked >= 0) {
     float offset = fmodf(locked - m.heading + 540, 360) - 180;
     float x = cx + offset * pixelsPerDegree;
-    if (fabsf(offset) <= 90) c.line(x, y, x, y + 16, 4, INK_YELLOW);
+    if (fabsf(offset) <= 78) c.line(x, y + 1, x, y + 23, 6, INK_YELLOW);
   }
-  c.line(cx, y - 1, cx, y + 17, 2, INK_RED);
+  c.line(cx, y, cx, y + 24, 3, INK_RED);
 }
 
 // Roll and pitch move the horizon line, whose short mark points up. Yaw moves N
@@ -489,7 +489,7 @@ static void motorBar(Canvas &c, int cx, int top, int bottom, const DpvModel &m) 
 void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
   struct Layout { int top, hero, tape, middle, radius; };
-  static const Layout FULL = {8, 26, 81, 160, 46}, BELOW_BANNER = {29, 45, 95, 167, 40};
+  static const Layout FULL = {8, 26, 77, 160, 46}, BELOW_BANNER = {29, 45, 93, 167, 40};
   Layout at = m.banner ? BELOW_BANNER : FULL;
   const bool noDpv = s.compassOnly();
   if (noDpv) {
@@ -622,7 +622,7 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
     if (mark % 30 || !m.headingValid) continue;
     int x = cx + (int)lroundf(ux * (r - 23)), y = cy + (int)lroundf(uy * (r - 23));
     if (mark % 90 == 0) {
-      c.text(x, y - 7, CARDINALS[mark / 90], fontBody, mark == 0 ? INK_RED : INK_WHITE, AlignCentre);
+      c.text(x, y - 9, CARDINALS[mark / 90], fontHeading, mark == 0 ? INK_RED : INK_WHITE, AlignCentre);
     } else {
       snprintf(text, sizeof(text), "%d", mark);
       c.text(x, y - 5, text, fontSmall, INK_LABEL, AlignCentre);
@@ -669,7 +669,7 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
 void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
   struct Layout { int radius, top, depth, time, heading, rollPitch; };
-  static const Layout FULL = {92, 8, 25, 58, 107, 158}, BELOW_BANNER = {81, 30, 45, 75, 120, 165};
+  static const Layout FULL = {88, 8, 25, 58, 107, 158}, BELOW_BANNER = {78, 30, 45, 73, 116, 160};
   Layout at = m.banner ? BELOW_BANNER : FULL;
   const int extra = s.compassOnly() ? 20 : 0;
   if (extra) {
@@ -678,7 +678,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
     at.heading += 10;
     at.rollPitch += 16;
   }
-  const float r = at.radius, cx = 102, cy = 196 + extra - r, pixelsPerDegree = 2.4f;
+  const float r = at.radius, cx = 102, cy = 189 + extra - r, pixelsPerDegree = 2.4f;
 
   if (m.attitudeValid) {
     c.horizon(cx, cy, r, m.roll, m.pitch * pixelsPerDegree, INK_SKY, INK_GROUND);
@@ -731,7 +731,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.pitch));
   labelled(c, 310, at.rollPitch, "PITCH", text, AlignRight);
 
-  compassTape(c, 201 + extra, m, _lockedHeading);
+  compassTape(c, 193 + extra, m, _lockedHeading);
 }
 
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
