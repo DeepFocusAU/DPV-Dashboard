@@ -4,7 +4,11 @@
 
 static const uint8_t CALIBRATION_READINGS = 10;
 static const float SAVE_EVERY_WH = 1.0f;  // The most that is lost if power is cut
+#ifdef DPV_ADS1115
+static const char *STORE = "battery_ads";  // Its calibration means nothing to the other build
+#else
 static const char *STORE = "battery";
+#endif
 
 static BatteryMeterConfig meterConfig() {
   BatteryMeterConfig c;
@@ -17,7 +21,7 @@ static BatteryMeterConfig meterConfig() {
 BatterySource::BatterySource() : _meter(meterConfig()) {}
 
 void BatterySource::start() {
-  _currentSum = _voltsSum = _samples = _outside = 0;  // Also called when the simulator is turned off
+  clearSamples();  // Also called when the simulator is turned off
   if (_loaded) return;
   _loaded = true;
   Preferences store;
@@ -26,9 +30,16 @@ void BatterySource::start() {
     _meter.setZero(store.getFloat("zero", BatteryMeter::DEFAULT_ZERO_MV));
     _meter.setVoltsScale(store.getFloat("volts", 1));
     _meter.setReversed(store.getFloat("reversed", _meter.reversed()) != 0);
+#ifdef DPV_ADS1115
+    _ampsInput = store.getFloat("amps in", _ampsInput);
+    _voltsInput = store.getFloat("volts in", _voltsInput);
+#endif
     store.end();
   }
   _savedWattHours = _meter.wattHours();
+#ifdef DPV_ADS1115
+  printInputs();
+#endif
   printCalibration();
 }
 
@@ -37,22 +48,65 @@ void BatterySource::resetEnergy() {
   saveEnergy();
 }
 
+void BatterySource::clearSamples() {
+  _currentSum = _voltsSum = 0;
+  _currentCount = _voltsCount = _outside = 0;
+}
+
+void BatterySource::addAmps(float mv) {
+#ifdef DPV_ADS1115
+  const float highest = 2 * _meter.zero() - BatteryMeter::LOWEST_MV;  // The sensor's own limit
+#else
+  const float highest = BatteryMeter::HIGHEST_MV;
+#endif
+  _currentSum += mv;
+  _currentCount++;
+  if (mv < BatteryMeter::LOWEST_MV || mv > highest) _outside++;
+}
+
 // Called every few milliseconds, so that a whole second is averaged. The motor controller's
 // current comes in pulses.
 void BatterySource::sample() {
-  for (int i = 0; i < 4; i++) {
-    uint32_t mv = analogReadMilliVolts(DPV_AMPS_PIN);
-    _currentSum += mv;
-    if (mv < BatteryMeter::LOWEST_MV || mv > BatteryMeter::HIGHEST_MV) _outside++;
-    _voltsSum += analogReadMilliVolts(DPV_VOLTS_PIN);
-    _samples++;
+#ifdef DPV_ADS1115
+  if (_converting) {
+    if (!_ads.ready()) return;
+    float mv;
+    _converting = false;
+    if (!_ads.take(mv)) return;
+    if (_readingVolts) {
+      _voltsSum += mv;
+      _voltsCount++;
+    } else {
+      addAmps(mv);
+    }
+    _readingVolts = !_readingVolts;
   }
+  _converting = _ads.start(_readingVolts ? _voltsInput : _ampsInput);
+#else
+  for (int i = 0; i < 4; i++) {
+    addAmps(analogReadMilliVolts(DPV_AMPS_PIN));
+    _voltsSum += analogReadMilliVolts(DPV_VOLTS_PIN);
+    _voltsCount++;
+  }
+#endif
 }
 
 void BatterySource::read(DpvTelemetry &reading, uint32_t elapsedMs) {
-  if (!_samples) sample();
-  _meter.update((float)_currentSum / _samples, (float)_voltsSum / _samples, _outside * 20 > _samples, elapsedMs);
-  _currentSum = _voltsSum = _samples = _outside = 0;
+#ifndef DPV_ADS1115
+  if (!_currentCount) sample();
+#else
+  if (!_currentCount || !_voltsCount) {  // The module is not answering. Its wires may be loose.
+    _calibrationLeft = 0;
+    clearSamples();
+    _meter.update(_meter.zero(), 0, false, 0);
+    _meter.fill(reading);
+    _converting = false;
+    _ads.find();
+    return;
+  }
+#endif
+  _meter.update(_currentSum / _currentCount, _voltsSum / _voltsCount, _outside * 20 > _currentCount, elapsedMs);
+  clearSamples();
   _meter.fill(reading);
   if (_calibrationLeft) calibrationStep();
 
@@ -75,8 +129,12 @@ void BatterySource::calibrationStep() {
     save("zero", _meter.zero());
     Serial.printf("Zero saved: %.0f mV\n", _meter.zero());
   } else {
+#ifdef DPV_ADS1115
+    Serial.printf("Zero NOT saved: read %.0f mV, expected about 1650. Type ads to see every input\n", _calibrationSum);
+#else
     Serial.printf("Zero NOT saved: read %.0f mV, expected about 1650. Check VCC is on 3V3 and OU1 is on GPIO %d\n",
                   _calibrationSum, DPV_AMPS_PIN);
+#endif
   }
 }
 
@@ -111,6 +169,39 @@ void BatterySource::printCalibration() {
   Serial.printf("Battery sensor: zero %.0f mV, volts x %.3f, battery on %s\n", _meter.zero(), _meter.voltsScale(),
                 _meter.reversed() ? "IP-" : "IP+");
 }
+
+#ifdef DPV_ADS1115
+void BatterySource::setInputs(int amps, int volts) {
+  if (amps < 0 || amps > 3 || volts < 0 || volts > 3 || amps == volts) {
+    Serial.println("Type two different inputs from 0 to 3, amps first, such as inputs 0 1");
+    return;
+  }
+  _ampsInput = amps;
+  _voltsInput = volts;
+  clearSamples();
+  save("amps in", amps);
+  save("volts in", volts);
+  printInputs();
+}
+
+void BatterySource::printInputs() {
+  _converting = false;
+  if (!_ads.find()) {
+    Serial.println("ADS1115 NOT FOUND. Check its V, G, SCL (15) and SDA (4) wires");
+    return;
+  }
+  Serial.printf("ADS1115 at 0x%02X\n", _ads.address());
+  for (int input = 0; input < 4; input++) {
+    float mv;
+    if (!_ads.average(input, mv)) {
+      Serial.printf("  A%d not answering\n", input);
+      continue;
+    }
+    Serial.printf("  A%d %5.0f mV%s\n", input, mv, input == _ampsInput ? "  amps" : input == _voltsInput ? "  volts" : "");
+    if (input == _ampsInput) Serial.printf("     With the motor off, the sensor's supply is about %.1f V\n", mv * 2 / 1000);
+  }
+}
+#endif
 
 void BatterySource::saveEnergy() {
   _savedWattHours = _meter.wattHours();

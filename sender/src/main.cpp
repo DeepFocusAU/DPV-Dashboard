@@ -10,6 +10,8 @@
   With DPV_BATTERY_SENSOR, an ACS758 and two resistors measure the battery. Over USB, "zero"
   calibrates zero amps, "volts 25.2" sets the volts to what a multimeter shows, "flip" swaps the
   current's direction, "cal" shows the calibration and "cal clear" removes it.
+  With DPV_ADS1115 as well, "ads" shows the converter's four inputs, "inputs 0 1" sets which ones
+  have the amps and the volts.
 */
 #include <Arduino.h>
 #ifdef DPV_RADIO_LORA
@@ -48,7 +50,11 @@ static DpvBleSender radio;
 #endif
 #ifdef DPV_BATTERY_SENSOR
 static BatterySource battery;
-static const char *COMMANDS = "Commands: sim on | sim off | zero | volts 25.2 | flip | cal | cal clear";
+static const char *COMMANDS = "Commands: sim on | sim off | zero | volts 25.2 | flip | cal | cal clear"
+#ifdef DPV_ADS1115
+                              " | ads | inputs 0 1"
+#endif
+    ;
 #else
 static NoSensorSource battery;
 static const char *COMMANDS = "Commands: sim on | sim off";
@@ -129,6 +135,9 @@ static void readSerial() {
       continue;
     }
     line.trim();
+#ifdef DPV_ADS1115
+    int first, second;
+#endif
     if (line == "sim on") setSimulator(true);
     else if (line == "sim off") setSimulator(false);
 #ifdef DPV_BATTERY_SENSOR
@@ -140,6 +149,10 @@ static void readSerial() {
     else if (line == "flip") battery.flipDirection();
     else if (line == "cal") battery.printCalibration();
     else if (line == "cal clear") battery.clearCalibration();
+#ifdef DPV_ADS1115
+    else if (line == "ads") battery.printInputs();
+    else if (sscanf(line.c_str(), "inputs %d %d", &first, &second) == 2) battery.setInputs(first, second);
+#endif
 #endif
     else if (!line.isEmpty()) Serial.println(COMMANDS);
     line = "";

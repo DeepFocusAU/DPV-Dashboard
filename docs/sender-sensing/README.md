@@ -4,8 +4,9 @@ Reads any pack from 24 V lead acid to 14S lithium (58.8 V full), up to about 56 
 
 ![Circuit](schematic.svg)
 
-The same circuit and firmware go in every sender. Calibration is saved on each one, so senders can be swapped between
-DPVs without changing anything but the pairing.
+This is the version that uses the ESP32's own pins, built as `heltec_v2_sensor`. The 12S rig for the DiveX Cuda has an
+ADS1115 converter module instead: see [cuda-12s.md](cuda-12s.md). Both send the same readings to the handset, and save
+their calibration on the sender.
 
 ## Parts for one sender
 

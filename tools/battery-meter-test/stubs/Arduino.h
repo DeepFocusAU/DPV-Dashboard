@@ -14,3 +14,5 @@ struct FakeSerial {
 };
 extern FakeSerial Serial;
 uint32_t analogReadMilliVolts(uint8_t pin);
+inline uint32_t micros() { static uint32_t t = 0; return t += 800; }
+inline void delayMicroseconds(int) {}

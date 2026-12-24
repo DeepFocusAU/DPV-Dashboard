@@ -10,22 +10,46 @@ static int failures = 0;
 // The pretend hardware
 static double packVolts = 0, packAmps = 0, supply = 3300, adcError = 1, offsetMv = 0, noise = 0, ripple = 0;
 static bool batteryOnMinus = true;
-static double bottomOhms = 3900;
+static double bottomOhms = DPV_DIVIDER_BOTTOM;
 
-uint32_t analogReadMilliVolts(uint8_t pin) {
+static double pinMillivolts(bool ampsPin) {
   static uint32_t n = 0;
   n = n * 1664525 + 1013904223;
   double wobble = ((n >> 8) % 2001 / 1000.0 - 1) * noise, mv;
-  if (pin == 36) {
+  if (ampsPin) {
     double amps = packAmps + ((n >> 20) & 1 ? ripple : -ripple);  // Motor controller pulses
     mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * 0.04 * supply / 5 + offsetMv;
     mv = fmin(fmax(mv, 100), supply - 100);  // The sensor can't reach its supply or ground
   } else {
     mv = packVolts * 1000 * bottomOhms / (100000 + bottomOhms);
   }
-  mv = mv * adcError + wobble;
-  return (uint32_t)lround(fmin(fmax(mv, 142), 3150));  // The ESP32 reads 142 at the bottom
+  return mv * adcError + wobble;
 }
+uint32_t analogReadMilliVolts(uint8_t pin) {
+  return (uint32_t)lround(fmin(fmax(pinMillivolts(pin == 36), 142), 3150));  // The ESP32 reads 142 at the bottom
+}
+
+#ifdef DPV_ADS1115
+#include <Wire.h>
+FakeWire Wire;
+static int ampsInput = 0;
+double inputMillivolts(int input) {
+  if (input > 1) return 570;  // Nothing connected
+  return pinMillivolts(input == ampsInput);
+}
+uint8_t FakeWire::endTransmission() {
+  if (!connected || address != 0x48) return 2;
+  if (count) pointer = bytes[0];
+  if (count == 3 && pointer == 1) {
+    config = bytes[1] << 8 | bytes[2];
+  } else if (pointer == 0) {
+    // Only with the right settings: one conversion, against ground, 4.096 V range
+    bool right = (config & 0xCFFF) == 0xC3E3;
+    result = right ? (int16_t)lround(inputMillivolts(config >> 12 & 3) / 0.125) : 0;
+  }
+  return 0;
+}
+#endif
 
 static void check(bool ok, const char *what) {
   if (!ok) failures++;
@@ -35,7 +59,12 @@ static bool near(double a, double b, double within) { return fabs(a - b) <= with
 
 static DpvTelemetry t;
 static void second(BatterySource &s, uint32_t ms = 1000) {
-  for (int i = 0; i < 25; i++) s.sample();
+#ifdef DPV_ADS1115
+  const int samples = 150;  // One input at a time, as many as in a real second
+#else
+  const int samples = 25;
+#endif
+  for (int i = 0; i < samples; i++) s.sample();
   s.read(t, ms);
 }
 static void pack(double volts, double amps) { packVolts = volts; packAmps = amps; }
@@ -125,6 +154,29 @@ int main() {
     check(savedValues["zero"] == BatteryMeter::DEFAULT_ZERO_MV && Serial.log.find("Zero NOT saved") != std::string::npos,
           "zero refused when the sensor is on 5 V");
   }
+#ifdef DPV_ADS1115
+  {
+    batteryOnMinus = true; offsetMv = 0; supply = 3300;
+    BatterySource s;
+    s.start();
+    s.clearCalibration();
+    pack(50.4, 20); second(s, 0);
+    check(near(t.centivolts, 5040, 20) && near(t.deciamps, 200, 3), "12S full through the ADS1115");
+    Wire.connected = false; second(s);
+    check(t.flags == DPV_FLAG_NO_SENSOR && t.deciamps == 0, "a loose wire shows as no sensor, not old readings");
+    Wire.connected = true; second(s); second(s, 0);
+    check(near(t.centivolts, 5040, 20) && !(t.flags & DPV_FLAG_NO_SENSOR), "and it comes back by itself");
+    ampsInput = 1; s.setInputs(1, 0); second(s, 0);
+    check(near(t.centivolts, 5040, 20) && near(t.deciamps, 200, 3), "inputs can be swapped");
+    BatterySource again;
+    again.start(); second(again, 0);
+    check(near(t.centivolts, 5040, 20), "and stay swapped after a restart");
+    Serial.log.clear(); again.setInputs(2, 2);
+    check(Serial.log.find("two different") != std::string::npos, "the same input twice is refused");
+    Serial.log.clear(); again.printInputs();
+    printf("%s", Serial.log.c_str());
+  }
+#endif
   printf(failures ? "%d FAILED\n" : "All passed\n", failures);
   return failures != 0;
 }
