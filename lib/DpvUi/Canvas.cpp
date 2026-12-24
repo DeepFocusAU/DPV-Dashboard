@@ -11,10 +11,9 @@ static int minInt(int a, int b) { return a < b ? a : b; }
 
 void Canvas::clear() { memset(_pixels, 0, (_bottom - _top) * WIDTH * sizeof(uint16_t)); }
 
-void Canvas::blend(int x, int y, Ink ink, float coverage) {
-  if (x < _left || y < _top || x >= _right || y >= _bottom || coverage <= 0) return;
+void Canvas::mix(int x, int y, Ink ink, int a) {
+  if (x < _left || y < _top || x >= _right || y >= _bottom || a <= 0) return;
   uint16_t &p = _pixels[(y - _top) * WIDTH + x];
-  int a = (int)(coverage * 32 + 0.5f);
   if (a >= 32) {
     p = ink;
     return;
@@ -65,6 +64,8 @@ void Canvas::line(float x0, float y0, float x1, float y1, float width, Ink ink) 
   int top = maxInt((int)floorf(fminf(y0, y1) - half - 1), _top);
   int bottom = minInt((int)ceilf(fmaxf(y0, y1) + half + 1), _bottom - 1);
   const float reach = (half + 1.5f) * sqrtf(lengthSq);  // A pixel more than needed
+  const float scale = lengthSq > 0 ? 1 / lengthSq : 0;
+  const float solid = half > 0.5f ? (half - 0.5f) * (half - 0.5f) : 0;
   for (int y = top; y <= bottom; y++) {
     int from = left, to = right;
     if (fabsf(dy) > 0.01f) {  // Where the line crosses this row
@@ -74,10 +75,11 @@ void Canvas::line(float x0, float y0, float x1, float y1, float width, Ink ink) 
     }
     for (int x = from; x <= to; x++) {
       float px = x + 0.5f - x0, py = y + 0.5f - y0;
-      float t = lengthSq > 0 ? clamp01((px * dx + py * dy) / lengthSq) : 0;
+      float t = clamp01((px * dx + py * dy) * scale);
       float ex = px - t * dx, ey = py - t * dy;
       float distSq = ex * ex + ey * ey;
-      if (distSq < (half + 0.5f) * (half + 0.5f)) blend(x, y, ink, clamp01(half + 0.5f - sqrtf(distSq)));
+      if (distSq < solid) mix(x, y, ink, 32);
+      else if (distSq < (half + 0.5f) * (half + 0.5f)) blend(x, y, ink, clamp01(half + 0.5f - sqrtf(distSq)));
     }
   }
 }
@@ -89,7 +91,8 @@ void Canvas::ring(float cx, float cy, float radius, float width, Ink ink) {
     // The empty middle of this row, a pixel less than it could be
     float gap = inner > 0 && dy * dy < inner * inner ? sqrtf(inner * inner - dy * dy) - 1 : 0;
     int gapFrom = (int)ceilf(cx - gap), gapTo = (int)floorf(cx + gap) - 1;
-    for (int x = (int)(cx - outer); x <= (int)(cx + outer); x++) {
+    float side = outer * outer > dy * dy ? sqrtf(outer * outer - dy * dy) + 1 : 1;  // A pixel more than needed
+    for (int x = maxInt((int)(cx - side), 0); x <= (int)(cx + side); x++) {
       if (gap > 1 && x == gapFrom && gapTo > x) x = gapTo;
       float dx = x + 0.5f - cx;
       float dSq = dx * dx + dy * dy;
@@ -105,11 +108,13 @@ void Canvas::horizon(float cx, float cy, float radius, float rollDegrees, float 
   float nx = -sinf(a), ny = cosf(a);
   for (int y = maxInt((int)(cy - radius), _top); y <= minInt((int)(cy + radius), _bottom - 1); y++) {
     float dy = y + 0.5f - cy;
+    if (dy * dy > radius * radius) continue;
+    float side = sqrtf(radius * radius - dy * dy);
     uint16_t *p = row(y);
-    for (int x = maxInt((int)(cx - radius), _left); x <= minInt((int)(cx + radius), _right - 1); x++) {
-      float dx = x + 0.5f - cx;
-      if (dx * dx + dy * dy > radius * radius) continue;
-      float below = dx * nx + dy * ny - pitchPixels;
+    int first = maxInt((int)ceilf(cx - side - 0.5f), _left), last = minInt((int)floorf(cx + side - 0.5f), _right - 1);
+    const float start = dy * ny - pitchPixels;
+    for (int x = first; x <= last; x++) {
+      float below = (x + 0.5f - cx) * nx + start;
       p[x] = below > 0 ? ground : sky;
       if (below > -2 && below < 2) blend(x, y, INK_WHITE, clamp01(1.5f - fabsf(below)));
     }
@@ -124,6 +129,9 @@ int Canvas::textWidth(const char *s, const Font &font) {
   }
   return w;
 }
+
+// Of 32, for each of the 16 shades in a font. Dividing is slow on the ESP32.
+static const uint8_t SHADES[] = {0, 2, 4, 6, 9, 11, 13, 15, 17, 19, 21, 23, 26, 28, 30, 32};
 
 int Canvas::text(int x, int y, const char *s, const Font &font, Ink ink, Align align) {
   int width = textWidth(s, font);
@@ -141,7 +149,7 @@ int Canvas::text(int x, int y, const char *s, const Font &font, Ink ink, Align a
     for (int gy = first; gy < last; gy++) {
       for (int gx = 0; gx < g.width; gx++, i++) {
         uint8_t v = (i & 1) ? (data[i >> 1] & 15) : (data[i >> 1] >> 4);
-        if (v) blend(x + g.left + gx, baseline + g.top + gy, ink, v / 15.0f);
+        if (v) mix(x + g.left + gx, baseline + g.top + gy, ink, SHADES[v]);
       }
     }
     x += g.advance;

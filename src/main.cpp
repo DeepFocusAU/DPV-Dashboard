@@ -201,6 +201,7 @@ void setup() {
   ledcAttachPin(TFT_LED, BACKLIGHT_CHANNEL);
 #ifdef DPV_SCREEN_ST7789
   tft.init(240, 320);
+  tft.setSPISpeed(40000000);  // The library's 32 MHz comes out as 26.7 on the ESP32
 #else
   tft.begin(40000000);
 #endif
