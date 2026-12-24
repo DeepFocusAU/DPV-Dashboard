@@ -43,6 +43,8 @@ struct DpvModel {
   int handsetPercent = -1;
   bool pairing = false;
   bool pairingFailed = false;  // The last try heard no sender
+  bool resettingCharge = false;    // Waiting for the sender to do it
+  bool chargeResetFailed = false;  // The last try had no answer
   bool simulatorAllowed = true;
   SimulatorMode simulator = SimulatorOff;
 
@@ -91,7 +93,7 @@ class DpvApp {
     // Refused, returning false, while the real depth sensor is under water
     bool setSimulator(SimulatorMode mode);
     SimulatorMode simulator() const { return _mode; }
-    bool senderShouldSimulate() const { return _mode == SimulatorSender || _mode == SimulatorBoth; }
+    bool senderShouldSimulate() const { return !_compassOnly && (_mode == SimulatorSender || _mode == SimulatorBoth); }
 
     void update(const DpvInputs &real, const DpvSettings &settings);
     void resetSimulatedCharge() { _battery.reset(); }  // For SimulatorFull, which has no sender to ask
@@ -105,6 +107,7 @@ class DpvApp {
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
     void simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings);
     void chooseMessages(bool dpvSimulated, bool compassOnly);
+    bool lookingForDpv(const DpvInputs &in, const DpvSettings &settings);
 
     SimulatorMode _mode = SimulatorOff;
     bool _reallyUnderWater = false;
@@ -117,6 +120,11 @@ class DpvApp {
     DpvBatterySim _battery;
     uint32_t _fullMs = 0;           // Time in SimulatorFull
     bool _realDepthSeen = false;    // During it
+    bool _compassOnly = false;
+    bool _started = false;
+    bool _dpvHeard = false;         // Since it started looking for this one
+    uint32_t _lookingSince = 0;
+    uint16_t _lookingFor = 0;
     DpvModel _model;
 };
 

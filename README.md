@@ -60,11 +60,18 @@ stops by itself after 30 minutes, or if a connected depth sensor goes below 0.5 
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 
+In Compass mode nothing is asked of the sender, but the mode chosen comes back with Single or Doubles.
+
 The last simulator mode chosen is saved, and used again after a restart or new firmware. A real dive
 turns it off for good. If Full stops for another reason, it starts again with the next restart.
 
 If the depth sensor is lost during a dive, the dive time keeps counting. An alarm that starts during a
 dive turns the screen back on.
+
+NO DPV SIGNAL only shows after looking for the DPV for 5 seconds, when starting, pairing or leaving
+Compass mode. A failed depth reading is tried again for about half a second before it is an alarm.
+
+Reset charge count needs a second press, then shows whether the sender did it.
 
 At the surface, pages show the depth sensor's pressure in millibar in place of depth. Depth appears
 when a dive starts at 0.5 m, and pressure comes back above 0.3 m.

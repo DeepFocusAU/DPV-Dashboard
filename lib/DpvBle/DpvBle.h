@@ -37,6 +37,9 @@ class DpvBleDisplay {
     void requestSimulator(bool on);
     void requestEnergyReset(uint32_t now);  // Gives up after 10 seconds
 
+    bool resetting() const { return _resetting; }
+    bool resetFailed() const { return _resetFailed; }  // Until the next try
+
     // Only listen to this sender. 0 = the first one heard.
     void setPaired(uint16_t senderId);
     // Listens for 5 seconds for the strongest sender
@@ -54,6 +57,7 @@ class DpvBleDisplay {
     uint32_t _checkedAt = 0;
     uint8_t _resetToken = 0;
     bool _resetting = false;
+    bool _resetFailed = false;
     uint16_t _resetFrom = 0;
     uint32_t _resetAt = 0;
     bool _pairing = false;

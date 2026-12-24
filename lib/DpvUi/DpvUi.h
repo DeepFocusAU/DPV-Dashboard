@@ -38,7 +38,7 @@ class DpvUi {
     enum Menu { MenuTop, MenuDpv, MenuHandset };
 
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
-    // Leaves the menu if it has been left alone
+    // Before each render. Leaves the menu if it has been left alone.
     void tick(uint32_t now, const DpvModel &model);
     void render(Canvas &c, const DpvModel &model, const DpvSettings &settings) const;
 
@@ -50,6 +50,7 @@ class DpvUi {
 
   private:
     void step(const DpvSettings &settings);
+    void steer(const DpvModel &model);
     void renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
@@ -62,7 +63,10 @@ class DpvUi {
     bool _editing = false;
     uint8_t _digit = 0;  // Being edited, for values set a digit at a time
     bool _confirming = false;
+    bool _showResult = false;  // Of pairing or a charge reset, until moving on
     int _lockedHeading = -1;
+    bool _onCourse = false;
+    bool _turnRight = false;
     Menu _menu = MenuTop;
     Item _item = ItemDiveMode;
     DpvSettings _draft;  // Value being edited, applied on save

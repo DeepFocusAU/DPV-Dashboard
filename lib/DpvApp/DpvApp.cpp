@@ -14,6 +14,9 @@ static const float FULL_BATTERY_SPEED = 10;
 static const uint32_t FULL_HANDSET_BATTERY_MS = 10 * 60 * 1000;
 static const uint32_t FULL_LIMIT_MS = 30 * 60 * 1000;
 
+// A sender is normally heard within a second or two, so before that nothing is wrong
+static const uint32_t FIND_DPV_MS = 5000;
+
 // Used by the simulator only, when the real values have not been set
 static const float SIM_MAX_WATTS = 800;
 static const float SIM_WH_PER_100M_SINGLE = 20;
@@ -81,10 +84,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _reallyUnderWater = real.depthValid ? real.depth > DIVE_START_METRES
                                       : _mode == SimulatorOff && _timer.submerged();  // Sensor lost in a dive
   if (_reallyUnderWater && _mode != SimulatorOff) setSimulator(SimulatorOff);
-  if (settings.compassOnly()) {  // No sender to simulate with
-    if (_mode == SimulatorSender) setSimulator(SimulatorOff);
-    if (_mode == SimulatorBoth) setSimulator(SimulatorHandset);
-  }
+  _compassOnly = settings.compassOnly();
   if (_mode == SimulatorFull) {
     // Without the real depth, it could no longer tell when a real dive starts
     bool depthLost = _realDepthSeen && !real.depthValid;
@@ -94,6 +94,10 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   DpvInputs in = real;
   if (_mode == SimulatorFull) simulateEverything(in, elapsed, settings);
   _model.simulator = _mode;
+  if (_compassOnly) {  // No sender to simulate with. The choice is kept for the other modes.
+    if (_mode == SimulatorSender) _model.simulator = SimulatorOff;
+    if (_mode == SimulatorBoth) _model.simulator = SimulatorHandset;
+  }
   _model.simulatorAllowed = !_reallyUnderWater;
 
   // Live readings always win. Once the depth sensor has answered, losing it shows
@@ -158,11 +162,28 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
 
   const char *previousBanner = _model.banner, *previousMessage = _model.dpvMessage;
   chooseMessages(simulated, settings.compassOnly());
+  if (lookingForDpv(in, settings)) {
+    _model.dpvMessage = nullptr;
+    _model.dpvAlarm = false;
+  }
   bool bannerStarted = _model.banner && _model.banner != previousBanner;
   bool messageStarted = _model.dpvAlarm && _model.dpvMessage != previousMessage;
   const bool chargeWasLow = _chargeLow;
   if (_model.chargeValid) _chargeLow = batteryLow(_model.chargePercent);
   _newAlarm = _model.diving && (bannerStarted || messageStarted || (_chargeLow && !chargeWasLow));
+}
+
+// True for a few seconds after starting, pairing or leaving Compass mode, until
+// this DPV is heard
+bool DpvApp::lookingForDpv(const DpvInputs &in, const DpvSettings &settings) {
+  if (!_started || settings.compassOnly() || settings.pairedSender != _lookingFor) {
+    _started = true;
+    _dpvHeard = false;
+    _lookingSince = in.now;
+    _lookingFor = settings.pairedSender;
+  }
+  if (in.linkFresh) _dpvHeard = true;
+  return !_dpvHeard && in.now - _lookingSince < FIND_DPV_MS;
 }
 
 void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly) {

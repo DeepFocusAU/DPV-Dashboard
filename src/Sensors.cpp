@@ -44,58 +44,71 @@ static bool depthAnswers() {
   return Wire.endTransmission() == 0;
 }
 
+// One failed depth reading is usually over by the next try, so it isn't an alarm yet
+static const uint32_t DEPTH_RETRY_MS = 100;
+static const int DEPTH_RETRIES = 3;
+
 // One short step at a time, as each conversion takes 20 ms
 static void stepDepth(SensorData &data, uint32_t now) {
   static MS5837 sensor;
+  static PressureCheck check;
   static enum { Missing, StartPressure, StartTemperature, Finish } state = Missing;
+  static int failures = 0;  // In a row
   static uint32_t nextAt = 0;
   if ((int32_t)(now - nextAt) < 0) return;
 
-  if (!depthAnswers()) {
+  bool ok = depthAnswers();
+  nextAt = now + 2 * STEP_MS;
+  if (ok) {
+    switch (state) {
+      case Missing:
+        sensor.setModel(DEPTH_MODEL);
+        if (sensor.init()) {
+          Serial.println("Depth sensor found");
+          state = StartPressure;
+        } else {
+          Serial.println("Depth sensor calibration data is not valid");
+          nextAt = now + RETRY_MS;
+        }
+        return;
+      case StartPressure:
+        sensor.startPressure();
+        state = StartTemperature;
+        return;
+      case StartTemperature:
+        sensor.startTemperature();
+        state = Finish;
+        return;
+      case Finish:
+        state = StartPressure;
+        ok = sensor.finish() && check.believable(sensor.pressure());
+        break;
+    }
+  }
+
+  if (!ok) {  // The last values stay up for the first few tries
+    if (state != Missing && failures++ < DEPTH_RETRIES) {
+      state = StartPressure;
+      nextAt = now + DEPTH_RETRY_MS;
+      return;
+    }
     if (state != Missing) Serial.println("Depth sensor stopped answering");
     state = Missing;
+    failures = 0;
     data.depthValid = false;
+    check.lost();
     surface.lost();
     nextAt = now + RETRY_MS;
     return;
   }
-  nextAt = now + 2 * STEP_MS;
-  switch (state) {
-    case Missing:
-      sensor.setModel(DEPTH_MODEL);
-      if (sensor.init()) {
-        Serial.println("Depth sensor found");
-        state = StartPressure;
-      } else {
-        Serial.println("Depth sensor calibration data is not valid");
-        nextAt = now + RETRY_MS;
-      }
-      break;
-    case StartPressure:
-      sensor.startPressure();
-      state = StartTemperature;
-      break;
-    case StartTemperature:
-      sensor.startTemperature();
-      state = Finish;
-      break;
-    case Finish:
-      if (!sensor.finish()) {
-        Serial.println("Depth reading failed");
-        state = Missing;
-        data.depthValid = false;
-        surface.lost();
-        break;
-      }
-      data.pressure = sensor.pressure();
-      surface.update(data.pressure, now);
-      data.depth = surface.decided() ? (data.pressure - surface.mbar()) * 100 / (density * GRAVITY) : 0;
-      if (surface.measured()) data.surfacePressure = surface.mbar();
-      data.waterTemperature = sensor.temperature();
-      data.depthValid = true;
-      state = StartPressure;
-      break;
-  }
+
+  failures = 0;
+  data.pressure = sensor.pressure();
+  surface.update(data.pressure, now);
+  data.depth = surface.decided() ? (data.pressure - surface.mbar()) * 100 / (density * GRAVITY) : 0;
+  if (surface.measured()) data.surfacePressure = surface.mbar();
+  data.waterTemperature = sensor.temperature();
+  data.depthValid = true;
 }
 
 static void stepMotion(SensorData &data, uint32_t now) {

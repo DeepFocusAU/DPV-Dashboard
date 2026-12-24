@@ -1,6 +1,7 @@
 #include "DpvUi.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const uint32_t MENU_IDLE_MS = 60000;
@@ -86,6 +87,17 @@ static int stepDigit(int value, const Digits &d, int digit) {
 
 static int wholeHeading(const DpvModel &m) { return (int)(m.heading + 0.5f) % 360; }
 
+// Degrees to turn to reach the locked heading. Positive is right.
+static int turnToLock(int locked, const DpvModel &m) { return (locked - wholeHeading(m) + 540) % 360 - 180; }
+
+// Both have some slack, or they would flicker when the heading is on the limit
+void DpvUi::steer(const DpvModel &model) {
+  if (_lockedHeading < 0 || !model.headingValid) return;
+  int turn = turnToLock(_lockedHeading, model);
+  _onCourse = abs(turn) <= (_onCourse ? 3 : 2);
+  if (abs(turn) < 170) _turnRight = turn > 0;  // Either way round is as good behind that
+}
+
 UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now) {
   UiActions actions;
   _lastEventAt = now;
@@ -98,6 +110,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     if (event == UiSelect && _page == PageCompass) {
       if (_lockedHeading >= 0) _lockedHeading = -1;
       else if (model.headingValid) _lockedHeading = wholeHeading(model);
+      steer(model);
     } else if (event == UiSelect) {
       _page = PageSettings;
       _inMenu = true;
@@ -108,7 +121,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
   }
 
   if (event != UiSelect) {
-    _confirming = false;
+    _confirming = _showResult = false;
     if (_editing) {
       step(settings);
     } else {
@@ -153,11 +166,11 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       _page = PageMain;
       break;
     case ItemPair:
-      actions.pair = true;
+      actions.pair = _showResult = true;
       break;
     case ItemResetCharge:
-      if (model.signalLost) break;  // It would not arrive
-      if (_confirming) actions.resetCharge = true;
+      if (model.signalLost || model.resettingCharge) break;  // It would not arrive, or is on its way
+      _showResult = actions.resetCharge = _confirming;
       _confirming = !_confirming;
       break;
     case ItemCompass:
@@ -178,12 +191,13 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
 }
 
 void DpvUi::tick(uint32_t now, const DpvModel &model) {
+  steer(model);
   if (model.compass == CompassCalibrating) _lastEventAt = now;  // Its countdown is in settings
   uint32_t idle = model.diving ? MENU_IDLE_DIVING_MS : MENU_IDLE_MS;
   if (_page == PageSettings && now - _lastEventAt > idle) {
     _page = PageMain;
     _menu = MenuTop;
-    _inMenu = _editing = _confirming = false;  // An unsaved edit is dropped
+    _inMenu = _editing = _confirming = _showResult = false;  // An unsaved edit is dropped
   }
 }
 
@@ -227,12 +241,15 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       break;
     case ItemPair:
       if (m.pairing) text = "Searching...";
-      else if (m.pairingFailed && _inMenu && item == _item) text = "None found";
+      else if (m.pairingFailed && _showResult && item == _item) text = "None found";
       else if (s.pairedSender) { snprintf(out, size, "%04X", s.pairedSender); return; }
       else text = "Not paired";
       break;
     case ItemResetCharge: 
-      if (_inMenu && item == _item) text = m.signalLost ? "No signal" : (_confirming ? "Press again" : "");
+      if (!_inMenu || item != _item) break;
+      if (_confirming) text = m.signalLost ? "No signal" : "Press again";
+      else if (_showResult) text = m.resettingCharge ? "Sending..." : m.chargeResetFailed ? "Failed" : "Done";
+      else if (m.signalLost) text = "No signal";
       break;
     case ItemCapacity:
       if (edited || s.capacityWh) { snprintf(out, size, edited ? "%04u Wh" : "%u Wh", s.capacityWh); return; }
@@ -406,10 +423,6 @@ static void formatHeading(const DpvModel &m, char *out, size_t size) {
   else snprintf(out, size, "--");
 }
 
-// Degrees to turn to reach the locked heading. Positive is right.
-static int turnToLock(int locked, const DpvModel &m) { return (locked - wholeHeading(m) + 540) % 360 - 180; }
-static bool onCourse(int turn) { return turn >= -2 && turn <= 2; }
-
 // x is the left edge and y the middle
 static void turnArrow(Canvas &c, int x, int y, int width, bool right) {
   for (int i = 0; i < width; i++) {
@@ -534,13 +547,12 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   if (_lockedHeading < 0) return;
 
   // The arrow is on the side to turn to
-  int turn = turnToLock(_lockedHeading, m);
-  if (onCourse(turn)) {
+  if (_onCourse) {
     c.text(cx, value + 53, "ON COURSE", fontBody, INK_GREEN, AlignCentre);
   } else {
-    snprintf(text, sizeof(text), "%d\x7f", turn < 0 ? -turn : turn);
+    snprintf(text, sizeof(text), "%d\x7f", abs(turnToLock(_lockedHeading, m)));
     c.text(cx, value + 53, text, fontBody, INK_YELLOW, AlignCentre);
-    turnArrow(c, turn < 0 ? cx - 46 : cx + 32, value + 60, 14, turn > 0);
+    turnArrow(c, _turnRight ? cx + 32 : cx - 46, value + 60, 14, _turnRight);
   }
 }
 
@@ -568,7 +580,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   large(10, at.middle, "VOLTS", AlignLeft, outside ? INK_RED : INK_WHITE);
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.amps);
   large(160, at.middle, "AMPS", AlignCentre);
-  snprintf(text, sizeof(text), m.dpvValid ? "%.0f" : "--", m.volts * m.amps);
+  snprintf(text, sizeof(text), m.dpvValid ? "%ld" : "--", lroundf(m.volts * m.amps));
   large(310, at.middle, "WATTS", AlignRight);
 
   snprintf(text, sizeof(text), m.chargeValid ? "%d" : "--", (int)m.wattHoursLeft);
@@ -648,13 +660,12 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
     float x = cx + cosf(p) * (r - 4), y = cy + sinf(p) * (r - 4);
     if (y < bottom - 4) c.line(x, y, x, y, 12, INK_YELLOW);
 
-    int turn = turnToLock(_lockedHeading, m);
-    if (onCourse(turn)) {
+    if (_onCourse) {
       c.text(cx, cy + 32, "ON COURSE", fontSmall, INK_GREEN, AlignCentre);
     } else {
-      snprintf(text, sizeof(text), "%d\x7f", turn < 0 ? -turn : turn);
+      snprintf(text, sizeof(text), "%d\x7f", abs(turnToLock(_lockedHeading, m)));
       int half = c.text(cx, cy + 31, text, fontBody, INK_YELLOW, AlignCentre) / 2;
-      turnArrow(c, turn < 0 ? cx - half - 18 : cx + half + 8, cy + 38, 10, turn > 0);
+      turnArrow(c, _turnRight ? cx + half + 8 : cx - half - 18, cy + 38, 10, _turnRight);
     }
   }
 
@@ -753,7 +764,7 @@ void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) c
     const Digits digits = digitsOf(item);
     if (editingThis && digits.count) {
       if (s.imperial && digits.count == 2) {  // Set in metric steps, which don't match the digits shown
-        c.text(12 + nameWidth, y + 7, _digit ? ", fine" : ", coarse", fontBody, INK_AMBER);
+        c.text(12 + nameWidth, y + 7, _digit ? ", small" : ", big", fontBody, INK_AMBER);
       } else {  // The last part of 1000, 100, 25 is two digits
         int digitWidth = Canvas::textWidth("0", fontBody);
         int width = _digit == 2 ? 2 * digitWidth : digitWidth;

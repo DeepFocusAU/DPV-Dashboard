@@ -73,7 +73,8 @@ void DpvBleDisplay::requestSimulator(bool on) {
 
 void DpvBleDisplay::requestEnergyReset(uint32_t now) {
   DpvTelemetry t = {};
-  if (!read(t, now)) return;
+  _resetFailed = !read(t, now);
+  if (_resetFailed) return;
   _resetFrom = t.deciWattHours;
   _resetToken = (uint8_t)(1 + (_resetToken + esp_random() % 254) % 255);  // Never the previous one
   _resetAt = now;
@@ -81,6 +82,8 @@ void DpvBleDisplay::requestEnergyReset(uint32_t now) {
 }
 
 void DpvBleDisplay::setPaired(uint16_t senderId) {
+  if (_resetting) _resetFailed = true;  // It was meant for the DPV before this one
+  _resetting = false;
   portENTER_CRITICAL(&lock);
   pairedId = senderId;
   heard = false;
@@ -112,6 +115,7 @@ void DpvBleDisplay::update(uint32_t now) {
   if (!_listening) {
     if (NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->stop();
     if (_broadcasting) NimBLEDevice::getAdvertising()->stop();
+    if (_resetting) _resetFailed = true;
     _broadcasting = _resetting = _pairing = false;
     portENTER_CRITICAL(&lock);
     pairingActive = false;
@@ -136,9 +140,10 @@ void DpvBleDisplay::update(uint32_t now) {
   bool simulating = (t.flags & DPV_FLAG_SIMULATED) != 0;
   bool switchSimulator = fresh && _request != NoRequest && simulating != (_request == RequestOn);
   if (fresh && _request == RequestOff && !simulating) _request = NoRequest;
-  if (_resetting && (now - _resetAt > RESET_TIMEOUT_MS ||
-                     (fresh && (t.deciWattHours == 0 || t.deciWattHours < _resetFrom)))) {
+  bool resetDone = fresh && (t.deciWattHours == 0 || t.deciWattHours < _resetFrom);
+  if (_resetting && (resetDone || now - _resetAt > RESET_TIMEOUT_MS)) {
     _resetting = false;
+    _resetFailed = !resetDone;
   }
   bool send = switchSimulator || (fresh && _resetting);
 
