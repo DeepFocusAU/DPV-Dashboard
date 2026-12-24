@@ -4,9 +4,13 @@ Reads any pack from 24 V lead acid to 14S lithium (58.8 V full), up to about 56 
 
 ![Circuit](schematic.svg)
 
-## Parts
+The same circuit and firmware go in every sender. Calibration is saved on each one, so senders can be swapped between
+DPVs without changing anything but the pairing.
 
-- ACS758-050B sensor board, marked VCC, GND, OU1, OU2, IP+ and IP−
+## Parts for one sender
+
+- LoRa sender board with its 433 MHz antenna
+- ACS758-050B sensor board, marked VCC, GND, OU1, OU2, IP+ and IP−, or a loose ACS758-050B (see below)
 - 100 kΩ and 3.9 kΩ resistors, 1% metal film
 - 100 nF ceramic capacitor, recommended
 
@@ -28,6 +32,24 @@ Battery on IP− makes the output fall as motor current rises, from 1.65 V to 0.
 well. The other way round, 50 A is 2.97 V, where it does not. `flip` is there for a sensor that can't be turned round.
 
 The sensor terminals are at battery voltage: insulate them.
+
+## Using a loose ACS758
+
+Needs two more 100 nF ceramic capacitors and a 1 kΩ resistor. With the printing facing you and the three thin legs pointing down:
+
+| Leg | To |
+|---|---|
+| Thin, left (VCC, beside the dot) | Sender 3V3 |
+| Thin, middle (GND) | Sender GND |
+| Thin, right (output) | 1 kΩ, then sender GPIO 36 |
+| Wide, left (IP−) | Battery positive, after the main fuse |
+| Wide, right (IP+) | Motor controller positive |
+
+- Solder one 100 nF straight across VCC and GND at the sensor.
+- Put the other from GPIO 36 to GND at the sender. It must be on the sender side of the 1 kΩ: the sensor can only drive
+  10 nF directly.
+- Solder the motor cables straight onto the wide legs. Do not run 50 A through stripboard or thin board copper.
+- Tie both cables down so that nothing pulls on the legs, and insulate each wide leg.
 
 ## Calibration
 
