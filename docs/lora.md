@@ -16,6 +16,10 @@ one has the wrong parts for this. The chip decides the firmware:
 | SX1276 or SX1278 | ESP32 | V1, V2 | `heltec_v2` |
 | SX1262 | ESP32-S3 | V3 | `heltec_v3` |
 
+The board in use is an early LoRa32 with 4 MB of flash, marked 20170815, the same as in the Lost and Found
+trackers. It uses `heltec_v2`, whose radio, OLED and button pins match those trackers. Don't use a Heltec V2 board
+setting from elsewhere: it assumes 8 MB, and the board then restarts over and over.
+
 It needs no wiring. It starts with its simulator on, and transmits all the time.
 
 The screen turns off a minute after the last press of the PRG button, and the sender keeps transmitting. A press
@@ -30,17 +34,17 @@ The top line of both has the sender id and SIM, NO SENSR, LIVE, or NO RADIO if t
 
 ## Handset
 
-An SX1278 module such as the Ai-Thinker Ra-02 (433 MHz, 3.3 V). It works with either sender. Its reset and
-DIO pins stay unconnected, as the handset asks it over SPI whether anything has arrived.
+An Ai-Thinker Ra-02 (SX1278, 433 MHz, 3.3 V) on a blue "LoRa-02" breakout. It works with either sender. RST and
+all the DIO pins stay unconnected, as the handset asks it over SPI whether anything has arrived.
 
-| SX1278 module | D32 Pro pin | |
+| Marked on the breakout | D32 Pro pin | |
 |---|---|---|
 | 3.3V | 3V | Not 5 V |
-| GND | GND | |
+| GND | GND | Any one of them |
 | SCK | 18 | Shared with the screen |
 | MOSI | 23 | Shared with the screen |
 | MISO | 19 | |
-| NSS (CS) | 26 | |
+| NSS | 26 | |
 
 Leave the D32 Pro's microSD slot empty, as it uses the same wires.
 
@@ -81,3 +85,4 @@ Both ends must match. Australia's class licence for low interference potential d
 ## Reserved sender pins
 
 For the voltage and current sensor, on its own I2C bus: SDA 23 and SCL 22 on V1 and V2, SDA 41 and SCL 42 on V3.
+Both 23 and 22 are on the header of the 20170815 board.
