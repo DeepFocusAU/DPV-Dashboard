@@ -299,11 +299,17 @@ static void dpvBattery(Canvas &c, const DpvModel &m) {
     c.text(Canvas::WIDTH / 2, 223, m.dpvMessage, fontBody, m.dpvAlarm ? INK_WHITE : INK_BLACK, AlignCentre);
     return;
   }
-  const int y = 223, width = 242, height = 12;
-  c.roundRect(10, y + 1, width, height, height / 2, INK_DIM);
+  // A battery that says whose charge this is
+  c.roundRect(10, 222, 38, 16, 5, INK_LABEL);
+  c.roundRect(11, 223, 36, 14, 4, INK_BLACK);
+  c.roundRect(49, 227, 2, 6, 1, INK_LABEL);
+  c.text(29, 225, "DPV", fontSmall, INK_LABEL, AlignCentre);
+
+  const int x = 58, y = 223, width = 194, height = 12;
+  c.roundRect(x, y + 1, width, height, height / 2, INK_DIM);
   if (m.chargeValid && m.chargePercent > 0) {
     int w = (int)(width * fminf(m.chargePercent, 100) / 100);
-    c.roundRect(10, y + 1, w < height ? height : w, height, height / 2, chargeInk(m.chargePercent));
+    c.roundRect(x, y + 1, w < height ? height : w, height, height / 2, chargeInk(m.chargePercent));
   }
   char text[16];
   snprintf(text, sizeof(text), m.chargeValid ? "%d%%" : "--", (int)m.chargePercent);
