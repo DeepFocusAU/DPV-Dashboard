@@ -417,6 +417,16 @@ static void testApp() {
   app.update(in, s);
   CHECK(!app.model().dpvValid && !app.model().rangeValid);
 
+  // The gear doesn't need the battery sensor, but does need to be recent
+  CHECK(app.model().gear == -1);
+  for (int gear = 0; gear <= 5; gear++) {
+    DpvInputs g = in;
+    g.telemetry.flags = dpvWithGear(DPV_FLAG_NO_SENSOR, gear);
+    app.update(g, s); CHECK(app.model().gear == gear && !app.model().dpvValid);
+    g.linkFresh = false;
+    app.update(g, s); CHECK(app.model().gear == -1);
+  }
+
   // The handset simulator makes up the dive only: the DPV still needs its sender,
   // and heading and attitude are real
   DpvInputs none;
@@ -986,6 +996,15 @@ static void screenshots() {
   m.motorValid = true; m.motorPercent = 60;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
   shot("1-main", ui, m, s);
+  {
+    DpvModel g = m;
+    g.gear = 4;
+    shot("zk-gear", ui, g, s);
+    g.gear = 0; g.motorPercent = 0;
+    shot("zk-gear-stopped", ui, g, s);
+    g.gear = 5; g.motorPercent = 100; g.banner = "NO DEPTH SENSOR"; g.depthValid = false;
+    shot("zk-gear-alarm", ui, g, s);
+  }
   {
     DpvUi u = ui;
     DpvModel r = m;

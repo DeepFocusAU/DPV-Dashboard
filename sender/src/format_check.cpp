@@ -16,6 +16,15 @@ constexpr bool roundTrips() {
 }
 static_assert(roundTrips(), "encode then decode returns the same reading");
 
+constexpr bool gearRoundTrips() {
+  for (int gear = -1; gear <= 5; gear++) {
+    uint8_t flags = dpvWithGear(0xFF, gear);
+    if (dpvGear(flags) != gear || (flags | DPV_FLAG_GEAR) != 0xFF) return false;
+  }
+  return dpvGear(0x0F) == -1 && dpvGear(dpvWithGear(0, 6)) == -1;
+}
+static_assert(gearRoundTrips(), "gear is kept, without changing the other flags");
+
 constexpr bool rejectsEveryBitFlip() {
   for (size_t bit = 0; bit < DPV_FRAME_SIZE * 8; bit++) {
     DpvFrame f = dpvEncode(SAMPLE);

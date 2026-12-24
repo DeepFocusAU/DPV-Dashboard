@@ -42,8 +42,11 @@ class DpvBatterySim {
       t.deciamps = (int16_t)(amps * 10 + 0.5f);
       t.deciWattHours = (uint16_t)(wattHours * 10 + 0.5f);
       t.temperatureC = (int8_t)temperatureC;
-      t.flags = (uint8_t)(DPV_FLAG_SIMULATED | (motorOn ? DPV_FLAG_MOTOR_ON : 0));
+      t.flags = dpvWithGear((uint8_t)(DPV_FLAG_SIMULATED | (motorOn ? DPV_FLAG_MOTOR_ON : 0)), gear());
     }
+
+    // Starts in 4 like the DPV, then a different one for each time on the trigger
+    DPV_FN int gear() const { return motorOn ? (_ms / 80000 + 3) % 5 + 1 : 0; }
 
     float volts = 50.4f;
     float amps = 0;

@@ -37,8 +37,16 @@ enum DpvFlags : uint8_t {
   DPV_FLAG_SIMULATED = 0x01,  // Not real sensor data
   DPV_FLAG_MOTOR_ON = 0x02,
   DPV_FLAG_FAULT = 0x04,
-  DPV_FLAG_NO_SENSOR = 0x08   // Nothing is measuring the battery, values are not valid
+  DPV_FLAG_NO_SENSOR = 0x08,  // Nothing is measuring the battery, values are not valid
+  DPV_FLAG_GEAR = 0x70        // Three bits, see dpvGear. Always 0 from older senders.
 };
+
+// The gear the DPV is running in: 1 to 5, 0 when stopped, or -1 when not known
+DPV_FN int dpvGear(uint8_t flags) { return ((flags & DPV_FLAG_GEAR) >> 4) - 1; }
+
+DPV_FN uint8_t dpvWithGear(uint8_t flags, int gear) {
+  return (uint8_t)((flags & ~DPV_FLAG_GEAR) | ((gear >= 0 && gear <= 5 ? gear + 1 : 0) << 4));
+}
 
 struct DpvTelemetry {
   uint16_t senderId;

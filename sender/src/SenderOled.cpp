@@ -57,7 +57,8 @@ static void showReadings(const SenderStatus &s) {
     snprintf(text, sizeof(text), "%.1fWh %dC", r.deciWattHours / 10.0f, r.temperatureC);
     line(2, text);
   }
-  snprintf(text, sizeof(text), "%s %u", s.sent ? "Sent" : "Failed", r.sequence);
+  if (dpvGear(r.flags) >= 0) snprintf(text, sizeof(text), "Gear %d  %u", dpvGear(r.flags), r.sequence);
+  else snprintf(text, sizeof(text), "%s %u", s.sent ? "Sent" : "Failed", r.sequence);
   line(3, text);
 }
 

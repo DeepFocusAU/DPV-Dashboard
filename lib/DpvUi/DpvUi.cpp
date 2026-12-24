@@ -491,7 +491,7 @@ static void attitudeDial(Canvas &c, float cx, float cy, float r, const DpvModel 
   }
 }
 
-// Power being used now, out of the motor's maximum
+// Power being used now, out of the motor's maximum, and the gear if the DPV sends it
 static void motorBar(Canvas &c, int cx, int top, int bottom, const DpvModel &m) {
   const int width = 22, y = top + 15, height = bottom - 19 - y;
   c.text(cx, top, "MOTOR", fontSmall, INK_LABEL, AlignCentre);
@@ -505,6 +505,10 @@ static void motorBar(Canvas &c, int cx, int top, int bottom, const DpvModel &m) 
   if (m.motorValid) snprintf(text, sizeof(text), "%d%%", (int)lroundf(fminf(m.motorPercent, 999)));
   else snprintf(text, sizeof(text), "--");
   c.text(cx, bottom - 14, text, fontBody, INK_WHITE, AlignCentre);
+  if (m.gear < 0) return;
+  snprintf(text, sizeof(text), "%d", m.gear);
+  c.text(cx + 29, y + height / 2 - 23, "GEAR", fontSmall, INK_LABEL, AlignCentre);
+  c.text(cx + 29, y + height / 2 - 8, text, fontLarge, INK_WHITE, AlignCentre);
 }
 
 void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {

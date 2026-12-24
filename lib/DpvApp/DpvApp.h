@@ -31,6 +31,7 @@ struct DpvModel {
   float rangeMetres = 0;
   bool motorValid = false;   // Maximum motor power is known
   float motorPercent = 0;    // Of the maximum, so it can pass 100
+  int gear = -1;             // 1 to 5, 0 when stopped, or -1 when not known
 
   bool attitudeValid = false;  // Roll and pitch
   float roll = 0;

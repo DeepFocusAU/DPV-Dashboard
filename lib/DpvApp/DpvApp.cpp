@@ -86,7 +86,7 @@ void DpvApp::simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettin
   float watts = settings.maxWatts ? settings.maxWatts / SIM_MAX_WATTS : 1;
   float capacity = settings.capacityWh ? settings.capacityWh / DpvBatterySim::CAPACITY_WH : 1;
   in.telemetry = DpvTelemetry();
-  in.telemetry.flags = DPV_FLAG_SIMULATED;
+  in.telemetry.flags = dpvWithGear(DPV_FLAG_SIMULATED, _battery.gear());
   in.telemetry.centivolts = (uint16_t)(_battery.volts * volts * 100 + 0.5f);
   in.telemetry.deciamps = (int16_t)(_battery.amps * watts / volts * 10 + 0.5f);
   in.telemetry.deciWattHours = (uint16_t)(_battery.wattHours * capacity * 10 + 0.5f);
@@ -174,6 +174,9 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
 
   float watts = _model.volts * _model.amps;
   _model.motorValid = valid && maxWatts > 0;
+  // Doesn't need the battery sensor
+  bool gearValid = !settings.compassOnly() && in.linkFresh && (simulated || !senderShouldSimulate());
+  _model.gear = gearValid ? dpvGear(t.flags) : -1;
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
   const char *previousBanner = _model.banner, *previousMessage = _model.dpvMessage;

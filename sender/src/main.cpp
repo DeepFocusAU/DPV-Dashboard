@@ -9,6 +9,8 @@
 
   With DPV_BATTERY_SENSOR, an INA228 measures the battery. Type "zero" over USB, with
   the motor disconnected, to calibrate zero amps, or "zero clear" to undo that.
+
+  With DPV_NANO_GEAR, it also reads the gear from the Arduino Nano that runs the motor.
 */
 #include <Arduino.h>
 #ifdef DPV_RADIO_LORA
@@ -20,6 +22,9 @@
 #include "ReadingSource.h"
 #ifdef DPV_BATTERY_SENSOR
 #include "Ina228Source.h"
+#endif
+#ifdef DPV_NANO_GEAR
+#include "GearInput.h"
 #endif
 
 #if defined(DPV_T_DISPLAY) || defined(DPV_C3_OLED) || defined(DPV_HELTEC)
@@ -151,6 +156,9 @@ void setup() {
 #ifdef DPV_HAS_SCREEN
   Serial.println(screenOk ? "Screen started" : "ERROR: screen not answering");
 #endif
+#ifdef DPV_NANO_GEAR
+  if (!gearInputBegin()) Serial.println("ERROR: gear input did not start");
+#endif
   Serial.println(COMMANDS);
   source->start();
 #ifdef DPV_START_SIMULATOR
@@ -181,13 +189,20 @@ void loop() {
   readButton();
 #endif
 
+#ifdef DPV_NANO_GEAR
+  int gear = gearInputRead();
+#endif
+
   if ((int32_t)(millis() - nextReadingAt) >= 0) {
     nextReadingAt += READING_INTERVAL_MS;
     reading.sequence++;
     source->read(reading, READING_INTERVAL_MS);
+#ifdef DPV_NANO_GEAR
+    if (source != &simulated) reading.flags = dpvWithGear(reading.flags, gear);
+#endif
     bool ok = radio.publish(reading);
-    Serial.printf("seq %u  %.2f V  %.1f A  %.1f Wh%s%s%s\n", reading.sequence,
-                  reading.centivolts / 100.0f, reading.deciamps / 10.0f, reading.deciWattHours / 10.0f,
+    Serial.printf("seq %u  %.2f V  %.1f A  %.1f Wh  gear %d%s%s%s\n", reading.sequence,
+                  reading.centivolts / 100.0f, reading.deciamps / 10.0f, reading.deciWattHours / 10.0f, dpvGear(reading.flags),
                   (reading.flags & DPV_FLAG_SIMULATED) ? "  SIMULATED" : "",
                   (reading.flags & DPV_FLAG_NO_SENSOR) ? "  NO SENSOR" : "",
                   ok ? "" : "  ERROR: not sent");
