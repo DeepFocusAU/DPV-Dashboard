@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+// Saved as a number, so keep the order
 enum SimulatorMode : uint8_t {
   SimulatorOff,
   SimulatorHandset,  // Display makes up depth, time and temperature if its sensor is missing
@@ -33,8 +34,8 @@ struct DpvProfile {
 static const float CELL_EMPTY_VOLTS = 3.0f;
 static const float CELL_FULL_VOLTS = 4.2f;
 
-// Saved on the display. The simulator mode is deliberately not in here: a
-// restart always goes back to START_SIMULATOR in src/main.cpp.
+// Saved on the display. The simulator mode is saved separately, as a real dive
+// turns it off.
 struct DpvSettings : DpvProfile {
   DiveMode diveMode = DiveSingle;
   bool freshWater = false;

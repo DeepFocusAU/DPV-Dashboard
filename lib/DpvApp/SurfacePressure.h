@@ -31,6 +31,7 @@ class SurfacePressure {
     void measure(float mbar);
 
     float _surface;
+    float _lowestSurface = 0;  // Since the start
     bool _decided = false;
     bool _measured = false;
     bool _watching = false;

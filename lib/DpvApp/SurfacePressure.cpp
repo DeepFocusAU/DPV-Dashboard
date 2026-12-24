@@ -6,7 +6,9 @@ static const float LOWEST_AIR = 600;
 static const float HIGHEST_AIR = 1085;
 static const uint32_t WATCH_MS = 10000;
 static const float STEADY = 3;      // Millibar, which is 3 cm of water
-static const float SMALL_RISE = 10;  // 10 cm of water
+// The most it can rise in total. A descent too slow to notice then still starts a
+// dive by 0.6 m, and depth never reads more than 10 cm short because of it.
+static const float MOST_RISE = 10;
 
 static bool couldBeAir(float mbar) { return mbar >= LOWEST_AIR && mbar <= HIGHEST_AIR; }
 
@@ -14,6 +16,7 @@ SurfacePressure::SurfacePressure(float saved) : _surface(couldBeAir(saved) ? sav
 
 void SurfacePressure::measure(float mbar) {
   _surface = mbar;
+  if (mbar < _lowestSurface) _lowestSurface = mbar;
   _measured = true;
 }
 
@@ -37,12 +40,13 @@ void SurfacePressure::update(float mbar, uint32_t now) {
     if (steady && couldBeAir(_highest)) measure(_highest);
     // The surface can't be higher than anything measured
     else if (couldBeAir(_lowest) && _lowest < _surface) _surface = _lowest;
+    _lowestSurface = _surface;
     return;
   }
   // Follows the weather and altitude. Going down is always right, as nothing under
-  // water is below the surface pressure. Going up could be the handset resting
-  // under water, so only in small steps.
+  // water is below the surface pressure. Going up could be the handset under
+  // water, so only a little.
   bool lower = _highest < _surface;
-  bool slightlyHigher = steady && _highest - _surface <= SMALL_RISE;
+  bool slightlyHigher = steady && _highest <= _lowestSurface + MOST_RISE;
   if ((lower || slightlyHigher) && couldBeAir(_highest)) measure(_highest);
 }

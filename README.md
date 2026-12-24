@@ -75,7 +75,8 @@ stops by itself after 30 minutes, or if a connected depth sensor goes below 0.5 
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 
-The simulator is off at startup. `START_SIMULATOR` in `src/main.cpp` can change that for testing.
+The last simulator mode chosen is saved, and used again after a restart or new firmware. A real dive
+turns it off for good. If Full stops for another reason, it starts again with the next restart.
 
 If the depth sensor is lost during a dive, the dive time keeps counting. An alarm that starts during a
 dive turns the screen back on.
@@ -84,7 +85,8 @@ At the surface, pages show the depth sensor's pressure in millibar in place of d
 when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
 
 Zero depth is the air pressure measured in the first 10 seconds after a start or wake, so leave the
-handset still and out of the water that long. It then follows the weather. If the handset starts under
+handset still and out of the water that long. It then follows the weather, down
+by any amount but up by no more than 10 mbar, so that a very slow descent still counts as a dive. If the handset starts under
 water, it uses the last air pressure it measured. The one case it can't recognise is starting while held
 still less than about 0.7 m down: depth then reads too shallow by that much, until it comes up.
 
