@@ -307,7 +307,8 @@ static void dpvBattery(Canvas &c, const DpvModel &m) {
   }
   char text[16];
   snprintf(text, sizeof(text), m.chargeValid ? "%d%%" : "--", (int)m.chargePercent);
-  c.text(310, y, text, fontBody, INK_WHITE, AlignRight);
+  bool low = m.chargeValid && batteryLow(m.chargePercent);
+  c.text(310, y, text, fontBody, low ? INK_RED : INK_WHITE, AlignRight);
 }
 
 void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {

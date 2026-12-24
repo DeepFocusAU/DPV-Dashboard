@@ -125,7 +125,9 @@ void DpvApp::update(const DpvInputs &in, const DpvSettings &settings) {
   const char *previousBanner = _model.banner;
   chooseBanner(simulated, settings.compassOnly());
   bool bannerStarted = _model.banner && _model.banner != previousBanner && _model.bannerLevel == BannerAlarm;
-  _newAlarm = _model.diving && (bannerStarted || (_model.signalLost && !signalWasLost));
+  const bool chargeWasLow = _chargeLow;
+  if (_model.chargeValid) _chargeLow = batteryLow(_model.chargePercent);
+  _newAlarm = _model.diving && (bannerStarted || (_chargeLow && !chargeWasLow) || (_model.signalLost && !signalWasLost));
 }
 
 void DpvApp::chooseBanner(bool dpvSimulated, bool compassOnly) {
@@ -137,7 +139,6 @@ void DpvApp::chooseBanner(bool dpvSimulated, bool compassOnly) {
     _model.bannerLevel = BannerAlarm;
     if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
     else if (!_model.dpvValid && !_model.signalLost && !compassOnly) _model.banner = "DPV SENDER HAS NO SENSOR";
-    else if (_model.chargeValid && batteryLow(_model.chargePercent)) _model.banner = "DPV BATTERY LOW";
     else _model.banner = nullptr;
   }
 }
