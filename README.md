@@ -36,7 +36,8 @@ then saves. The DPV and Handset items open their own menus (Simulator
 is in Handset); in those, pressing SELECT twice on Back leaves
 settings. Battery capacity, motor power and consumption are set a digit at a time: NEXT changes the
 marked digit and SELECT goes to the next one, then saves. Settings close by themselves after a minute,
-or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. With no
+or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. The
+other pages with a compass strip mark it in yellow, with an arrow at the end of the strip when it is out of view. With no
 buttons wired, type `n` and `s` in the serial monitor.
 
 Settings > Simulator:
