@@ -2,12 +2,16 @@
   DPV display unit (handset).
 
   The pages and menu are in lib/DpvUi, what they show is worked out in
-  lib/DpvApp, and the radio is in lib/DpvBle. This file connects them to the
+  lib/DpvApp, and the radio is in lib/DpvBle or lib/DpvLora. This file connects them to the
   hardware. Over USB, "n" and "s" act as the NEXT and SELECT buttons.
 */
 #include <Arduino.h>
 #include <DpvApp.h>
+#ifdef DPV_RADIO_LORA
+#include <DpvLora.h>
+#else
 #include <DpvBle.h>
+#endif
 #include <DpvPanel.h>
 #include <DpvUi.h>
 #include <SPI.h>
@@ -42,7 +46,12 @@ static DpvSettings settings;
 static DpvApp app;
 static DpvUi ui;
 static DpvAutoSleep autoSleep;
+#ifdef DPV_RADIO_LORA
+static DpvLoraRadio loraRadio(PIN_LORA_CS);
+static DpvLoraDisplay radio(loraRadio);
+#else
 static DpvBleDisplay radio;
+#endif
 
 static bool screenOn = true;
 static uint32_t lastPressAt = 0;
@@ -134,6 +143,27 @@ static void goToSleep() {
   sleepUntilBothButtons();
 }
 
+#ifdef DPV_RADIO_LORA
+// For the radio page, and a line over USB for each reading
+static void updateRadioTest(uint32_t now) {
+  DpvModel &m = app.model();
+  m.radioTest = true;
+  m.radioWorking = radio.working();
+  m.radioHeard = radio.heard();
+  m.radioRssi = radio.signal().rssi;
+  m.radioSnr = radio.signal().snr;
+  m.radioPercent = radio.percentHeard(now);
+  m.radioSilentSeconds = radio.silentMs(now) / 1000;
+
+  static uint16_t printed = 0;
+  DpvTelemetry t;
+  if (!radio.read(t, now) || t.sequence == printed) return;
+  printed = t.sequence;
+  Serial.printf("LoRa reading %u  %d dBm  SNR %.1f dB  %d%% heard\n", t.sequence, m.radioRssi, m.radioSnr,
+                m.radioPercent);
+}
+#endif
+
 static void updateApp(uint32_t now) {
   DpvInputs in;
   in.now = now;
@@ -151,8 +181,15 @@ static void updateApp(uint32_t now) {
   in.heading = sensors.heading;
   in.linkFresh = radio.read(in.telemetry, now);
   if (app.simulator() == SimulatorFull) autoSleep.pressed(now);  // Don't cut the made up dive short
+  if (ui.page() == DpvUi::PageRadio) {  // Stay on during a range test
+    lastPressAt = now;
+    autoSleep.pressed(now);
+  }
   if (autoSleep.due(in, SLEEP_MINUTES[settings.sleepAfter])) goToSleep();
   app.update(in, settings);
+#ifdef DPV_RADIO_LORA
+  updateRadioTest(now);
+#endif
   app.model().pairing = radio.pairing();
   app.model().pairingFailed = radio.pairingFailed();
   app.model().resettingCharge = radio.resetting();
@@ -196,6 +233,9 @@ void setup() {
   Serial.begin(115200);
   setCpuFrequencyMhz(160);
 
+  // Keeps the LoRa module off the screen's bus, whether or not it is used
+  pinMode(PIN_LORA_CS, OUTPUT);
+  digitalWrite(PIN_LORA_CS, HIGH);
   sleepReleasePins();
   settings = settingsLoad();
   ledcSetup(BACKLIGHT_CHANNEL, 5000, 8);
@@ -216,7 +256,7 @@ void setup() {
   radio.setListening(!settings.compassOnly());
   savedSimulator = simulatorLoad();
   app.setSimulator(savedSimulator);
-  if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
+  if (!radio.begin()) Serial.println("ERROR: radio did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
 }
 

@@ -31,7 +31,8 @@ static inline uint32_t RTC_IRAM_ATTR cycles() {
 static_assert(PIN_BUTTON_NEXT == 2 && PIN_BUTTON_SELECT == 25, "Change BOTH_BUTTONS too");
 static const uint32_t BOTH_BUTTONS = BIT(RTCIO_GPIO2_CHANNEL) | BIT(RTCIO_GPIO25_CHANNEL);
 
-static const gpio_num_t HELD_PINS[] = {(gpio_num_t)TFT_LED, (gpio_num_t)TFT_CS, (gpio_num_t)TFT_RST};
+static const gpio_num_t HELD_PINS[] = {(gpio_num_t)TFT_LED, (gpio_num_t)TFT_CS, (gpio_num_t)TFT_RST,
+                                       (gpio_num_t)PIN_LORA_CS};
 
 // Only registers, ROM functions and RTC memory can be used here
 static void RTC_IRAM_ATTR wakeStub() {

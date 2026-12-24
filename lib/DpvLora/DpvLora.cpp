@@ -1,0 +1,91 @@
+#ifdef DPV_RADIO_LORA
+#include "DpvLora.h"
+#include <Arduino.h>
+#include <RadioLib.h>
+#include <SPI.h>
+
+static const uint32_t SEND_TIMEOUT_MS = 800;  // Several times what a reading takes
+
+#ifdef DPV_LORA_SX1262
+typedef SX1262 Chip;
+static const float TCXO_VOLTS = 1.8f;  // Powers the crystal on the Heltec V3
+#else
+typedef SX1278 Chip;
+#endif
+
+static uint32_t pinOrNone(int pin) { return pin < 0 ? RADIOLIB_NC : (uint32_t)pin; }
+
+bool DpvLoraRadio::begin() {
+  if (!_chip) _chip = new Chip(new Module(pinOrNone(_cs), pinOrNone(_irq), pinOrNone(_reset), pinOrNone(_busy), SPI));
+  _sending = false;
+  Chip *chip = static_cast<Chip *>(_chip);
+  int state = chip->begin(DPV_LORA_MHZ, DPV_LORA_BANDWIDTH_KHZ, DPV_LORA_SPREADING, DPV_LORA_CODING,
+                          DPV_LORA_SYNC_WORD, DPV_LORA_POWER_DBM, 8
+#ifdef DPV_LORA_SX1262
+                          , TCXO_VOLTS
+#endif
+  );
+  if (state == RADIOLIB_ERR_NONE) state = _chip->startReceive();
+  if (state != RADIOLIB_ERR_NONE) Serial.printf("ERROR: LoRa radio did not start, RadioLib code %d\n", state);
+  return state == RADIOLIB_ERR_NONE;
+}
+
+void DpvLoraRadio::sleep() {
+  if (_chip) _chip->sleep();
+  _sending = false;
+}
+
+// False while a packet is still going out
+bool DpvLoraRadio::finishSending() {
+  if (!_sending) return true;
+  if (_chip->checkIrq(RADIOLIB_IRQ_TX_DONE) <= 0) return false;
+  _sending = false;
+  _chip->finishTransmit();
+  _chip->startReceive();
+  return true;
+}
+
+bool DpvLoraRadio::send(const uint8_t *data, size_t length) {
+  if (!_chip) return false;
+  if (!finishSending() && millis() - _sentAt < SEND_TIMEOUT_MS) return false;
+  if (_sending) return _sending = false;  // The last one never went, so the radio needs a restart
+  if (_chip->startTransmit(data, length) != RADIOLIB_ERR_NONE) return false;
+  _sending = true;
+  _sentAt = millis();
+  return true;
+}
+
+size_t DpvLoraRadio::receive(uint8_t *data, size_t size, DpvSignal &signal) {
+  if (!_chip || !finishSending()) return 0;
+  if (_chip->checkIrq(RADIOLIB_IRQ_RX_DONE) <= 0) return 0;
+  size_t length = _chip->getPacketLength();
+  // Read even if it is no use, as that makes way for the next one
+  int state = _chip->readData(data, length < size ? length : size);
+  if (state != RADIOLIB_ERR_NONE || length > size) return 0;
+  signal.rssi = (int)lroundf(_chip->getRSSI());
+  signal.snr = _chip->getSNR();
+  return length;
+}
+
+bool DpvLoraSender::begin(uint16_t senderId) {
+  _id = senderId;
+  return _radio.begin();
+}
+
+bool DpvLoraSender::publish(const DpvTelemetry &reading) {
+  DpvFrame frame = dpvEncode(reading);
+  if (_radio.send(frame.bytes, DPV_FRAME_SIZE)) return true;
+  return _radio.begin() && _radio.send(frame.bytes, DPV_FRAME_SIZE);
+}
+
+bool DpvLoraSender::takeCommand(DpvCommand &command) {
+  uint8_t data[DPV_COMMAND_SIZE];
+  DpvSignal signal;
+  size_t length = _radio.receive(data, sizeof(data), signal);
+  DpvCommand c = {};
+  if (!dpvDecodeCommand(data, length, c) || c.senderId != _id) return false;
+  command = c;
+  _signal = signal;
+  return true;
+}
+#endif

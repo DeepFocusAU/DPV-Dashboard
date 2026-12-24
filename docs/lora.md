@@ -1,0 +1,83 @@
+# LoRa 433 MHz proof of concept
+
+Takes the place of Bluetooth between the sender and the handset, with the same data, once a second. It is
+there to find out how far 433 MHz reaches under water before any money goes into a custom board.
+
+**Never power a LoRa board without its antenna.** The sender transmits as soon as it starts, and sending
+without an antenna can destroy the radio.
+
+## Sender
+
+A Heltec WiFi LoRa 32 or a clone. It must be the 433 MHz version, also sold as 470-510 MHz: the 868/915 MHz
+one has the wrong parts for this. The chip decides the firmware:
+
+| LoRa chip | Main chip | Board | Firmware |
+|---|---|---|---|
+| SX1276 or SX1278 | ESP32 | V1, V2 | `heltec_v2` |
+| SX1262 | ESP32-S3 | V3 | `heltec_v3` |
+
+It needs no wiring. It starts with its simulator on, and transmits all the time.
+
+The screen turns off a minute after the last press of the PRG button, and the sender keeps transmitting. A press
+turns the screen on again, and another changes the page. The other button is RST, which restarts the board.
+
+| Page | Shows |
+|---|---|
+| Readings | Volts and amps, energy and temperature, number of the last reading |
+| Radio | Readings sent and failed, minutes since starting, strength of the last command from the handset |
+
+The top line of both has the sender id and SIM, NO SENSR, LIVE, or NO RADIO if the LoRa chip is not working.
+
+## Handset
+
+An SX1278 module such as the Ai-Thinker Ra-02 (433 MHz, 3.3 V). It works with either sender. Its reset and
+DIO pins stay unconnected, as the handset asks it over SPI whether anything has arrived.
+
+| SX1278 module | D32 Pro pin | |
+|---|---|---|
+| 3.3V | 3V | Not 5 V |
+| GND | GND | |
+| SCK | 18 | Shared with the screen |
+| MOSI | 23 | Shared with the screen |
+| MISO | 19 | |
+| NSS (CS) | 26 | |
+
+Leave the D32 Pro's microSD slot empty, as it uses the same wires.
+
+The LoRa firmware has one more page, after the DPV power page. Settings and pairing work as with
+Bluetooth.
+
+| | |
+|---|---|
+| SIGNAL dBm | Strength of the last reading. Nearer 0 is stronger, and about -125 is the limit |
+| SNR dB | Strength above the noise. About -12 is the limit |
+| HEARD, LAST 20 s | Readings that arrived, out of those sent |
+| SILENT FOR | Time since the last reading |
+
+NO RADIO means the module does not answer: check its wires. While this page is open the handset does not
+sleep or turn its screen off, so change page after a test. The same figures go to USB.
+
+## Range test
+
+1. In air, 1 m apart, HEARD should be 100% within half a minute. If not, fix that first.
+2. Note the readings with both units in their housings and still in air.
+3. Use the sea, or 35 g of salt per litre. Fresh water reaches many times further and says nothing about the sea.
+4. Put both units, and all of both antennas, at least 30 cm under water. Keep them that far from the surface, the bottom and
+   the walls too, or the signal can go around through the air.
+5. Hold each distance for 30 seconds and write down SIGNAL and HEARD: 5, 10, 15, 20, 30, 50 and 100 cm.
+6. Repeat the furthest one that worked with one unit turned 90 degrees.
+7. Mount both on the DPV as they will be used, and repeat there. This is the result that counts.
+
+It passes if HEARD stays at 95% or more at the mounted distance and SIGNAL is at least 10 dB above the
+-125 limit. Expect about 10 to 20 cm in the sea: salt water takes 550 to 630 dB off each metre at 433 MHz,
+and the link has about 140 dB to spend before antenna losses. That is a calculation, which this test is there to check.
+
+## Radio settings
+
+433.92 MHz, 125 kHz bandwidth, spreading factor 9, coding rate 4/5, 10 dBm, in `lib/DpvLora/DpvLora.h`.
+Both ends must match. Australia's class licence for low interference potential devices allows 25 mW (14 dBm) EIRP from
+433.05 to 434.79 MHz, including the antenna's gain. More power hardly helps in the sea, where 6 dB is about 1 cm.
+
+## Reserved sender pins
+
+For the voltage and current sensor, on its own I2C bus: SDA 23 and SCL 22 on V1 and V2, SDA 41 and SCL 42 on V3.

@@ -13,7 +13,6 @@
 
 // Reserved id for testing. A released product needs its own.
 static const uint16_t DPV_BLE_COMPANY_ID = 0xFFFF;
-static const uint32_t DPV_READING_INTERVAL_MS = 1000;
 static const uint32_t DPV_ADVERT_INTERVAL_MS = 100;  // Each reading is repeated ~10 times
 static const int8_t DPV_TX_POWER_DBM = 9;            // ESP32 maximum
 

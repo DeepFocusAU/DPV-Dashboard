@@ -4,6 +4,7 @@
 */
 #include <DpvApp.h>
 #include <DpvAttitude.h>
+#include <DpvLoraDisplay.h>
 #include <DpvUi.h>
 #include <SurfacePressure.h>
 #include <initializer_list>
@@ -623,6 +624,121 @@ static void testSleepAfterFullSimulator() {
   CHECK(app.simulator() == SimulatorOff && seconds >= 2100 && seconds <= 2102);  // 30 + 5 minutes
 }
 
+// Hears what it is given and remembers what was sent
+class FakeRadio : public DpvPacketRadio {
+  public:
+    bool answers = true, asleep = true;
+    int begins = 0, sends = 0;
+    DpvCommand command = {};
+    void hear(uint16_t sender, uint16_t sequence, int rssi, uint8_t flags = 0, uint16_t energy = 50) {
+      DpvTelemetry t = {sender, sequence, 4800, 100, energy, 20, flags};
+      _frame = dpvEncode(t);
+      _signal.rssi = rssi;
+      _waiting = !asleep;
+    }
+    void damage() { _frame.bytes[7] ^= 4; }
+    bool begin() override { begins++; asleep = !answers; return answers; }
+    void sleep() override { asleep = true; }
+    bool send(const uint8_t *data, size_t length) override {
+      CHECK(!asleep && dpvDecodeCommand(data, length, command));
+      sends++;
+      return answers;
+    }
+    size_t receive(uint8_t *data, size_t size, DpvSignal &signal) override {
+      if (!_waiting || size < DPV_FRAME_SIZE) return 0;
+      _waiting = false;
+      memcpy(data, _frame.bytes, DPV_FRAME_SIZE);
+      signal = _signal;
+      return DPV_FRAME_SIZE;
+    }
+
+  private:
+    DpvFrame _frame = {};
+    DpvSignal _signal;
+    bool _waiting = false;
+};
+
+static void testLora() {
+  FakeRadio r;
+  DpvLoraDisplay link(r);
+  DpvTelemetry t;
+  uint32_t now = 0xFFFFF000;  // The clock wraps during the test
+  uint16_t sequence = 0;
+  uint8_t flags = 0;
+  uint16_t energy = 50;
+  auto wait = [&](uint32_t ms) { for (uint32_t i = 0; i < ms; i += 10) link.update(now += 10); };
+  auto second = [&](uint16_t sender = 0xA001, int rssi = -90) {
+    r.hear(sender, ++sequence, rssi, flags, energy);
+    wait(1000);
+  };
+
+  CHECK(link.begin() && link.working() && !link.read(t, now) && !link.heard());
+  link.update(now);
+  CHECK(link.percentHeard(now) == -1);
+  for (int i = 0; i < 25; i++) second();
+  CHECK(link.read(t, now) && t.senderId == 0xA001 && t.sequence == 25 && link.signal().rssi == -90);
+  CHECK(link.percentHeard(now) == 100 && link.silentMs(now) == 990 && r.sends == 0);
+  second(0xB002, -30);  // Another DPV is left alone
+  CHECK(link.read(t, now) && t.senderId == 0xA001);
+  r.hear(0xA001, 99, -90); r.damage(); wait(1000);
+  CHECK(link.read(t, now) && t.sequence == 25 && link.percentHeard(now) == 90);
+
+  // One command for each reading, once the sender listens, until it has worked
+  link.requestSimulator(true);
+  wait(1000);
+  CHECK(r.sends == 0);
+  r.hear(0xA001, ++sequence, -90);
+  wait(30); CHECK(r.sends == 0);
+  wait(970); CHECK(r.sends == 1 && r.command.senderId == 0xA001 && r.command.type == DPV_COMMAND_SIMULATOR && r.command.value == 1);
+  second(); CHECK(r.sends == 2);
+  flags = DPV_FLAG_SIMULATED;
+  second(); CHECK(r.sends == 2);
+  link.requestSimulator(false);
+  second(); CHECK(r.sends == 3 && r.command.value == 0);
+  flags = 0;
+  second(); CHECK(r.sends == 3);
+  flags = DPV_FLAG_SIMULATED;  // Turned on at the sender itself
+  second(); CHECK(r.sends == 3);
+
+  link.requestEnergyReset(now);
+  second(); CHECK(link.resetting() && r.command.type == DPV_COMMAND_RESET_ENERGY && r.command.value != 0);
+  uint8_t token = r.command.value;
+  energy = 0;
+  second(); CHECK(!link.resetting() && !link.resetFailed());
+  energy = 50;
+  second();
+  link.requestEnergyReset(now);
+  second(); CHECK(r.command.value != token);
+  for (int i = 0; i < 11; i++) second();
+  CHECK(!link.resetting() && link.resetFailed());
+
+  // Pairing takes the strongest, and then only listens to that one
+  link.startPairing(now);
+  for (int i = 0; i < 6; i++) second(i % 2 ? 0xA001 : 0xB002, i % 2 ? -90 : -60);
+  uint16_t paired = 0;
+  CHECK(!link.pairing() && link.takePaired(paired) && paired == 0xB002 && !link.takePaired(paired));
+  second(); CHECK(!link.read(t, now));
+  second(0xB002, -60); CHECK(link.read(t, now) && t.senderId == 0xB002);
+
+  // Silence: lost after 5 s, and the radio is set up again after 10
+  int begins = r.begins;
+  wait(4500); CHECK(!link.read(t, now) && r.begins == begins);
+  link.startPairing(now);
+  wait(5100); CHECK(link.pairingFailed() && !link.takePaired(paired));
+  wait(20000); CHECK(r.begins >= begins + 2 && r.begins <= begins + 3 && link.percentHeard(now) == 0);
+  r.answers = false;
+  wait(12000); CHECK(!link.working());
+  r.answers = true;
+  wait(12000); CHECK(link.working());
+
+  // Off in Compass mode
+  link.setListening(false);
+  second(0xB002); CHECK(r.asleep && !link.heard());
+  link.setListening(true);
+  wait(10);
+  second(0xB002); CHECK(!r.asleep && link.read(t, now));
+}
+
 static void testUi() {
   DpvUi ui;
   DpvSettings s;
@@ -681,6 +797,13 @@ static void testUi() {
   }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageAttitude);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PagePower);
+  {
+    DpvUi u = ui;
+    DpvModel lora;
+    lora.radioTest = true;
+    u.handle(UiNext, s, lora, now); CHECK(u.page() == DpvUi::PageRadio);
+    u.handle(UiNext, s, lora, now); CHECK(u.page() == DpvUi::PageSettings);
+  }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageMain);
   ui.handle(UiSelect, s, m, now); CHECK(ui.inMenu() && ui.item() == DpvUi::ItemDiveMode);
@@ -863,6 +986,18 @@ static void screenshots() {
   m.motorValid = true; m.motorPercent = 60;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
   shot("1-main", ui, m, s);
+  {
+    DpvUi u = ui;
+    DpvModel r = m;
+    r.radioTest = r.radioWorking = r.radioHeard = true;
+    r.radioRssi = -87; r.radioSnr = 9.5f; r.radioPercent = 95; r.radioSilentSeconds = 0;
+    while (u.page() != DpvUi::PageRadio) u.handle(UiNext, s, r, 0);
+    shot("zr-radio", u, r, s);
+    r.radioRssi = -128; r.radioSnr = -11.5f; r.radioPercent = 40; r.radioSilentSeconds = 3; r.banner = "NO DEPTH SENSOR";
+    shot("zr-radio-weak", u, r, s);
+    r.radioWorking = false; r.radioHeard = false;
+    shot("zr-radio-none", u, r, s);
+  }
   ui.handle(UiNext, s, m, 0);
   shot("e-compass", ui, m, s);
   {
@@ -1106,6 +1241,7 @@ int main(int argc, char **argv) {
   testMovement();
   testAutoSleep();
   testSleepAfterFullSimulator();
+  testLora();
   testUi();
   screenshots();
   printf(failures ? "%d FAILED\n" : "All checks passed\n", failures);

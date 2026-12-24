@@ -1,12 +1,14 @@
 # DPV Dashboard
 
 A sender unit inside the DPV broadcasts battery data to a handset, which adds depth, dive time,
-heading and attitude. Bluetooth stands in for the final underwater radio during bench testing.
+heading and attitude. Bluetooth stands in for the final underwater radio during bench testing. A 433 MHz
+LoRa link can take its place, as a proof of concept: see [docs/lora.md](docs/lora.md) for its boards,
+wiring and range test.
 
 | Folder | What it is |
 |---|---|
 | `/` (this project) | Handset firmware: LOLIN D32 Pro with an Adafruit 2.0" (ST7789) or LOLIN 2.4" (ILI9341) screen |
-| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB), or a small ESP32-C3 board with a 0.42" OLED as a test sender. Only simulated readings for now |
+| `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB), or a small ESP32-C3 board with a 0.42" OLED as a test sender, or a Heltec WiFi LoRa 32 for LoRa. Only simulated readings for now |
 | `lib/` | Code shared by both, and the interface |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
 | `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
@@ -34,6 +36,12 @@ is mounted is set in the same file.
     pio run -e lolin_24 -t upload    (handset with LOLIN 2.4" screen)
     pio run -d sender -t upload      (sender, T-Display)
     pio run -d sender -e c3_oled -t upload    (test sender, ESP32-C3 with OLED)
+
+For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering either one.**
+
+    pio run -e adafruit_20_lora -t upload     (handset)
+    pio run -d sender -e heltec_v2 -t upload  (sender, Heltec V1 or V2 and clones)
+    pio run -d sender -e heltec_v3 -t upload  (sender, Heltec V3 and clones)
 
 The ESP32-C3 test sender starts with its simulator on. Its screen shows the state and sender id, volts and
 amps, energy used and temperature, and the number of the last reading sent.

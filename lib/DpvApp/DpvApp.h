@@ -48,6 +48,15 @@ struct DpvModel {
   bool simulatorAllowed = true;
   SimulatorMode simulator = SimulatorOff;
 
+  // Only for range tests with the LoRa radio. Always real, even in the simulator.
+  bool radioTest = false;     // Show the page
+  bool radioWorking = false;  // The radio in the handset answers
+  bool radioHeard = false;    // Since it started looking for this DPV
+  int radioRssi = 0;          // dBm
+  float radioSnr = 0;
+  int radioPercent = -1;      // Readings that arrived lately, -1 when not known yet
+  uint32_t radioSilentSeconds = 0;
+
   const char *banner = nullptr;      // Alarm across the top
   const char *dpvMessage = nullptr;  // About the DPV, in place of its charge at the bottom
   bool dpvAlarm = false;             // The message is an alarm, not a warning

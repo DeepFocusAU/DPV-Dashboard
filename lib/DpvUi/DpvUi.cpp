@@ -106,6 +106,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     if (event == UiNext) {
       _page = (Page)((_page + 1) % PageCount);
       if (_page == PagePower && settings.compassOnly()) _page = PageSettings;
+      if (_page == PageRadio && !model.radioTest) _page = PageSettings;
     }
     if (event == UiSelect && _page == PageCompass) {
       if (_lockedHeading >= 0) _lockedHeading = -1;
@@ -346,6 +347,7 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   if (_page == PageCompass) renderCompass(c, m, s);
   if (_page == PageAttitude) renderAttitude(c, m, s);
   if (_page == PagePower) renderPower(c, m, s);
+  if (_page == PageRadio) renderRadio(c, m);
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
@@ -602,6 +604,30 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   int use = s.doubles() ? s.whPer100mDoubles : s.whPer100mSingle;
   snprintf(text, sizeof(text), use ? "%ld" : "--", s.imperial ? lroundf(use * METRES_PER_MILE / 100) : (long)use);
   large(310, at.bottom, s.imperial ? "SET Wh/mi" : "SET Wh/100m", AlignRight);
+}
+
+// How well the DPV is heard. Large, to be read through a housing during a range test.
+void DpvUi::renderRadio(Canvas &c, const DpvModel &m) const {
+  const int top = m.banner ? 30 : 8;
+  char text[24];
+  c.text(10, top, "SIGNAL dBm", fontSmall, INK_LABEL);
+  if (!m.radioWorking) {
+    c.text(160, top + 70, "NO RADIO", fontLarge, INK_RED, AlignCentre);
+    c.text(160, top + 105, "Check the LoRa module's wires", fontBody, INK_WHITE, AlignCentre);
+    return;
+  }
+  snprintf(text, sizeof(text), m.radioHeard ? "%d" : "--", m.radioRssi);
+  c.text(8, top + 18, text, fontHero, INK_WHITE);
+  c.text(310, top, "SNR dB", fontSmall, INK_LABEL, AlignRight);
+  snprintf(text, sizeof(text), m.radioHeard ? "%.1f" : "--", m.radioSnr);
+  c.text(310, top + 28, text, fontLarge, INK_WHITE, AlignRight);
+
+  c.text(10, top + 88, "HEARD, LAST 20 s", fontSmall, INK_LABEL);
+  snprintf(text, sizeof(text), m.radioPercent >= 0 ? "%d%%" : "--", m.radioPercent);
+  c.text(10, top + 106, text, fontLarge, m.radioPercent < 0 ? INK_WHITE : chargeInk(m.radioPercent));
+  c.text(310, top + 88, "SILENT FOR", fontSmall, INK_LABEL, AlignRight);
+  snprintf(text, sizeof(text), m.radioHeard ? "%lu s" : "--", (unsigned long)m.radioSilentSeconds);
+  c.text(310, top + 106, text, fontLarge, INK_WHITE, AlignRight);
 }
 
 // A dial that turns under a fixed red line, with the locked heading marked on it

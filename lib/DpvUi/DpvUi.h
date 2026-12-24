@@ -1,5 +1,5 @@
 /*
-  DpvUi.h - The five pages and the settings menu, driven by two buttons.
+  DpvUi.h - The pages and the settings menu, driven by two buttons.
 
   NEXT    changes page; in settings moves down, or steps the value being edited
   SELECT  opens settings; in settings opens a menu, or starts editing, then saves. Long numbers
@@ -26,7 +26,7 @@ struct UiActions {
 
 class DpvUi {
   public:
-    enum Page { PageMain, PageCompass, PageAttitude, PagePower, PageSettings, PageCount };
+    enum Page { PageMain, PageCompass, PageAttitude, PagePower, PageRadio, PageSettings, PageCount };
 
     enum Item {
       ItemDpvMenu, ItemHandsetMenu,
@@ -55,6 +55,7 @@ class DpvUi {
     void renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderRadio(Canvas &c, const DpvModel &m) const;
     void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void valueText(Item item, const DpvModel &m, const DpvSettings &s, char *out, size_t size) const;
 

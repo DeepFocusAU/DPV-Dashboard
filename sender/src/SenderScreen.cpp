@@ -51,10 +51,10 @@ static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
   c.text(232, 105, text, fontBody, INK_WHITE, AlignRight);
 }
 
-void senderScreenShow(const DpvTelemetry &r, bool sent) {
+void senderScreenShow(const SenderStatus &s) {
   for (int top = 0; top < HEIGHT; top += STRIP_ROWS) {
     Canvas strip(pixels, top, STRIP_ROWS);
-    draw(strip, r, sent);
+    draw(strip, s.reading, s.sent);
     panel.show(strip);
   }
 }

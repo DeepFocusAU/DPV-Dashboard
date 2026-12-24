@@ -1,14 +1,22 @@
 /*
   DPV sender unit.
-  Sends one reading a second. The simulator starts off, except on the ESP32-C3
-  test sender (DPV_START_SIMULATOR). It is switched from the display's settings
-  menu, or by typing "sim on" / "sim off" over USB.
+  Sends one reading a second, over Bluetooth or LoRa (DPV_RADIO_LORA). The
+  simulator starts off, except on boards with DPV_START_SIMULATOR. It is switched
+  from the display's settings menu, or by typing "sim on" / "sim off" over USB.
+
+  With DPV_BUTTON_PIN, the screen turns off a minute after the last press. A press
+  turns it on again, or changes its page. Readings are sent all the time.
 */
 #include <Arduino.h>
+#ifdef DPV_RADIO_LORA
+#include <DpvLora.h>
+#include <SPI.h>
+#else
 #include <DpvBle.h>
+#endif
 #include "ReadingSource.h"
 
-#if defined(DPV_T_DISPLAY) || defined(DPV_C3_OLED)
+#if defined(DPV_T_DISPLAY) || defined(DPV_C3_OLED) || defined(DPV_HELTEC)
 #define DPV_HAS_SCREEN
 #include "SenderScreen.h"
 #endif
@@ -17,11 +25,26 @@
 #define DPV_LED_ON HIGH
 #endif
 
+static const uint32_t READING_INTERVAL_MS = 1000;
+
+#ifdef DPV_RADIO_LORA
+// These pins come from the board definition
+#ifdef DPV_LORA_SX1262
+static DpvLoraRadio loraRadio(SS, RST_LoRa, DIO0, BUSY_LoRa);
+#else
+static DpvLoraRadio loraRadio(SS, RST_LoRa);
+#endif
+static DpvLoraSender radio(loraRadio);
+#else
 static DpvBleSender radio;
+#endif
 static NoSensorSource noSensor;  // Replace with the real sensor
 static SimulatedSource simulated;
 static ReadingSource *source = &noSensor;
 
+#ifdef DPV_HAS_SCREEN
+static SenderStatus status;
+#endif
 static DpvTelemetry reading = {};
 static uint32_t nextReadingAt = 0;
 
@@ -40,6 +63,30 @@ static void setSimulator(bool on) {
   source->start();
   Serial.printf("Simulator %s\n", on ? "ON" : "off");
 }
+
+#ifdef DPV_BUTTON_PIN
+static const uint32_t SCREEN_ON_MS = 60000;
+static bool screenOn = true;
+static uint32_t pressedAt = 0;
+
+static void readButton() {
+  static bool wasDown = false;
+  static uint32_t changedAt = 0;
+  uint32_t now = millis();
+  bool down = digitalRead(DPV_BUTTON_PIN) == LOW;
+  if (down != wasDown && now - changedAt > 30) {  // Contacts bounce
+    wasDown = down;
+    changedAt = now;
+    if (down) {
+      pressedAt = now;
+      if (screenOn) senderScreenNextPage();
+      else senderScreenPower(screenOn = true);
+      senderScreenShow(status);
+    }
+  }
+  if (screenOn && now - pressedAt > SCREEN_ON_MS) senderScreenPower(screenOn = false);
+}
+#endif
 
 static void readSerial() {
   static String line;
@@ -68,13 +115,20 @@ void setup() {
 #endif
   setLed(false);
 
+#ifdef DPV_BUTTON_PIN
+  pinMode(DPV_BUTTON_PIN, INPUT_PULLUP);
+#endif
+
   reading.senderId = (uint16_t)(ESP.getEfuseMac() >> 32);
 #ifdef DPV_HAS_SCREEN
   bool screenOk = senderScreenBegin();
 #endif
+#ifdef DPV_RADIO_LORA
+  SPI.begin(SCK, MISO, MOSI);
+#endif
   bool ok = radio.begin(reading.senderId);
   Serial.printf("\nDPV SENDER, id %04X\n", reading.senderId);
-  if (!ok) Serial.println("ERROR: Bluetooth did not start correctly");
+  if (!ok) Serial.println("ERROR: radio did not start correctly");
 #ifdef DPV_HAS_SCREEN
   Serial.println(screenOk ? "Screen started" : "ERROR: screen not answering");
 #endif
@@ -88,6 +142,12 @@ void setup() {
 void loop() {
   DpvCommand command = {};
   if (radio.takeCommand(command)) {
+#ifdef DPV_HAS_SCREEN
+    status.commandHeard = true;
+#ifdef DPV_RADIO_LORA
+    status.commandRssi = radio.signal().rssi;
+#endif
+#endif
     static uint8_t lastResetToken = 0;
     if (command.type == DPV_COMMAND_SIMULATOR) setSimulator(command.value == 1);
     if (command.type == DPV_COMMAND_RESET_ENERGY && command.value != lastResetToken) {
@@ -97,11 +157,14 @@ void loop() {
     }
   }
   readSerial();
+#ifdef DPV_BUTTON_PIN
+  readButton();
+#endif
 
   if ((int32_t)(millis() - nextReadingAt) >= 0) {
-    nextReadingAt += DPV_READING_INTERVAL_MS;
+    nextReadingAt += READING_INTERVAL_MS;
     reading.sequence++;
-    source->read(reading, DPV_READING_INTERVAL_MS);
+    source->read(reading, READING_INTERVAL_MS);
     bool ok = radio.publish(reading);
     Serial.printf("seq %u  %.2f V  %.1f A  %.1f Wh%s%s%s\n", reading.sequence,
                   reading.centivolts / 100.0f, reading.deciamps / 10.0f, reading.deciWattHours / 10.0f,
@@ -109,7 +172,11 @@ void loop() {
                   (reading.flags & DPV_FLAG_NO_SENSOR) ? "  NO SENSOR" : "",
                   ok ? "" : "  ERROR: not sent");
 #ifdef DPV_HAS_SCREEN
-    senderScreenShow(reading, ok);
+    status.reading = reading;
+    status.sent = ok;
+    if (ok) status.sentCount++;
+    else status.failedCount++;
+    senderScreenShow(status);
 #endif
     setLed(ok);
     delay(40);
