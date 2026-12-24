@@ -69,6 +69,7 @@ struct DpvInputs {
   float pressure = 0;  // Millibar
   float waterTemperature = 0;
   bool linkFresh = false;
+  bool severalDpvs = false;  // Heard while not paired, so it is not known whose telemetry this is
   DpvTelemetry telemetry = {};
   bool attitudeValid = false;
   uint32_t movements = 0;  // Changes whenever the handset moves
@@ -134,7 +135,7 @@ class DpvApp {
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
     void simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings);
-    void chooseMessages(bool dpvSimulated, bool compassOnly);
+    void chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs);
     bool lookingForDepth(const DpvInputs &real);
     bool lookingForDpv(const DpvInputs &in, const DpvSettings &settings);
 

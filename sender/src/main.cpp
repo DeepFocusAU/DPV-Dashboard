@@ -1,6 +1,6 @@
 /*
   DPV sender unit.
-  Sends one reading a second, over Bluetooth or LoRa (DPV_RADIO_LORA). The
+  Sends about one reading a second, over Bluetooth or LoRa (DPV_RADIO_LORA). The
   simulator starts off, except on boards with DPV_START_SIMULATOR. It is switched
   from the display's settings menu, or by typing "sim on" / "sim off" over USB.
 
@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #ifdef DPV_RADIO_LORA
 #include <DpvLora.h>
+#include <DpvSendTimer.h>
 #include <SPI.h>
 #else
 #include <DpvBle.h>
@@ -59,7 +60,25 @@ static ReadingSource *source = &battery;
 static SenderStatus status;
 #endif
 static DpvTelemetry reading = {};
+#ifdef DPV_RADIO_LORA
+static DpvSendTimer timer;
+#else
 static uint32_t nextReadingAt = 0;
+#endif
+static uint32_t lastReadingAt = 0;
+
+static bool readingDue(uint32_t now) {
+#ifdef DPV_RADIO_LORA
+  uint32_t otherAt;
+  if (radio.takeOther(otherAt)) timer.heardOther(otherAt);
+  if (!timer.due(now)) return false;
+  timer.sent(now, esp_random());
+#else
+  if ((int32_t)(now - nextReadingAt) < 0) return false;
+  nextReadingAt += READING_INTERVAL_MS;
+#endif
+  return true;
+}
 
 static void setLed(bool on) {
 #ifdef DPV_LED_PIN
@@ -160,7 +179,12 @@ void setup() {
 #ifdef DPV_START_SIMULATOR
   setSimulator(true);
 #endif
+#ifdef DPV_RADIO_LORA
+  timer.start(millis());
+#else
   nextReadingAt = millis();
+#endif
+  lastReadingAt = millis() - READING_INTERVAL_MS;
 }
 
 void loop() {
@@ -186,10 +210,11 @@ void loop() {
   readButton();
 #endif
 
-  if ((int32_t)(millis() - nextReadingAt) >= 0) {
-    nextReadingAt += READING_INTERVAL_MS;
+  uint32_t now = millis();
+  if (readingDue(now)) {
     reading.sequence++;
-    source->read(reading, READING_INTERVAL_MS);
+    source->read(reading, now - lastReadingAt);
+    lastReadingAt = now;
     bool ok = radio.publish(reading);
     Serial.printf("seq %u  %.2f V  %.1f A  %.1f Wh%s%s%s\n", reading.sequence,
                   reading.centivolts / 100.0f, reading.deciamps / 10.0f, reading.deciWattHours / 10.0f,

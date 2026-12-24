@@ -61,6 +61,18 @@ Bluetooth.
 NO RADIO means the module does not answer: check its wires. While this page is open the handset does not
 sleep or turn its screen off, so change page after a test. The same figures go to USB.
 
+## Two DPVs
+
+Each DPV has its own sender, with its own id, shown on the top line of its screen. The handset uses one at a time:
+
+1. Hold the handset next to the DPV you will use. Pairing takes the strongest.
+2. Settings > DPV > Pair DPV. After 5 seconds check that the id is the one on that sender's screen.
+3. Enter that DPV's battery and motor settings once. They are kept for each id, and come back when you pair it again.
+
+What the handset shows then only ever comes from the paired DPV. If it is not paired and hears two, it shows
+2 DPVs HEARD: PAIR ONE and no DPV figures. Senders that hear each other take turns, so they don't
+drown each other out.
+
 ## Range test
 
 1. In air, 1 m apart, HEARD should be 100% within half a minute. If not, fix that first.

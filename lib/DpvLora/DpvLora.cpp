@@ -79,13 +79,25 @@ bool DpvLoraSender::publish(const DpvTelemetry &reading) {
 }
 
 bool DpvLoraSender::takeCommand(DpvCommand &command) {
-  uint8_t data[DPV_COMMAND_SIZE];
+  uint8_t data[DPV_FRAME_SIZE];
   DpvSignal signal;
   size_t length = _radio.receive(data, sizeof(data), signal);
+  DpvTelemetry other = {};
+  if (dpvDecode(data, length, other)) {
+    _otherHeard = true;
+    _otherStartedAt = millis() - DPV_LORA_READING_MS;
+  }
   DpvCommand c = {};
   if (!dpvDecodeCommand(data, length, c) || c.senderId != _id) return false;
   command = c;
   _signal = signal;
   return true;
+}
+
+bool DpvLoraSender::takeOther(uint32_t &startedAt) {
+  bool taken = _otherHeard;
+  startedAt = _otherStartedAt;
+  _otherHeard = false;
+  return taken;
 }
 #endif

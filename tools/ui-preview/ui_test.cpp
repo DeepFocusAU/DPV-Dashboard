@@ -5,6 +5,7 @@
 #include <DpvApp.h>
 #include <DpvAttitude.h>
 #include <DpvLoraDisplay.h>
+#include <DpvSendTimer.h>
 #include <DpvUi.h>
 #include <SurfacePressure.h>
 #include <initializer_list>
@@ -665,6 +666,44 @@ class FakeRadio : public DpvPacketRadio {
     bool _waiting = false;
 };
 
+// Two senders, seen from a handset that hears both. A reading is lost if anything else
+// is on the air during it. Each may also be answered straight after its reading.
+static void testTwoSenders() {
+  const int READING = 165, ANSWER_END = 165 + 60 + 150 + 125;  // The latest an answer can end
+  int longest = 0;
+  for (uint32_t phase = 0; phase < 1000; phase += 25) {
+    DpvSendTimer timers[2];
+    uint32_t start[2] = {0, 0}, seed = 1 + phase, elapsed = 0;
+    bool sending[2] = {false, false}, clean[2] = {true, true};
+    int settled = 0;  // Seconds until the last loss
+    timers[0].start(1000);
+    timers[1].start(1000 + phase);
+    for (uint32_t now = 1000; elapsed < 600000; now += 5, elapsed += 5) {
+      for (int i = 0; i < 2; i++) {
+        int other = 1 - i;
+        if (sending[i] && now - start[i] >= (uint32_t)READING) {
+          sending[i] = false;
+          if (!clean[i]) settled = elapsed / 1000;
+          // Not heard while sending, or if the two overlapped
+          else if (!sending[other]) timers[other].heardOther(now - READING);
+        }
+        if (!sending[i] && timers[i].due(now)) {
+          seed = seed * 1103515245 + 12345;
+          timers[i].sent(now, seed >> 8);
+          sending[i] = true;
+          start[i] = now;
+          clean[i] = !sending[other];
+          if (sending[other]) clean[other] = false;
+          else if (elapsed > 60000) CHECK(now - start[other] >= (uint32_t)ANSWER_END);
+        }
+      }
+    }
+    if (settled > longest) longest = settled;
+  }
+  printf("Two senders stop colliding within %d s\n", longest);
+  CHECK(longest < 45);
+}
+
 static void testLora() {
   FakeRadio r;
   DpvLoraDisplay link(r);
@@ -685,8 +724,9 @@ static void testLora() {
   for (int i = 0; i < 25; i++) second();
   CHECK(link.read(t, now) && t.senderId == 0xA001 && t.sequence == 25 && link.signal().rssi == -90);
   CHECK(link.percentHeard(now) == 100 && link.silentMs(now) == 990 && r.sends == 0);
-  second(0xB002, -30);  // Another DPV is left alone
-  CHECK(link.read(t, now) && t.senderId == 0xA001);
+  CHECK(!link.several(now));
+  second(0xB002, -30);  // Another DPV is left alone, but it can't tell which one is wanted
+  CHECK(link.read(t, now) && t.senderId == 0xA001 && link.several(now));
   r.hear(0xA001, 99, -90); r.damage(); wait(1000);
   CHECK(link.read(t, now) && t.sequence == 25 && link.percentHeard(now) == 90);
 
@@ -724,8 +764,14 @@ static void testLora() {
   for (int i = 0; i < 6; i++) second(i % 2 ? 0xA001 : 0xB002, i % 2 ? -90 : -60);
   uint16_t paired = 0;
   CHECK(!link.pairing() && link.takePaired(paired) && paired == 0xB002 && !link.takePaired(paired));
-  second(); CHECK(!link.read(t, now));
+  second(); CHECK(!link.read(t, now) && !link.several(now));
   second(0xB002, -60); CHECK(link.read(t, now) && t.senderId == 0xB002);
+  for (int i = 0; i < 10; i++) {  // Both around: never the other one's data, or a command to it
+    link.requestSimulator(i % 2);
+    second(); second(0xB002, -60);
+    CHECK(link.read(t, now) && t.senderId == 0xB002 && !link.several(now) && r.command.senderId == 0xB002);
+  }
+  link.requestSimulator(false);
 
   // Silence: lost after 5 s, and the radio is set up again after 10
   int begins = r.begins;
@@ -1248,7 +1294,20 @@ int main(int argc, char **argv) {
   testMovement();
   testAutoSleep();
   testSleepAfterFullSimulator();
+  testTwoSenders();
   testLora();
+  {
+    DpvApp app; DpvSettings s; DpvInputs in;
+    in.linkFresh = in.severalDpvs = true;
+    in.telemetry.centivolts = 5000;
+    s.capacityWh = 900;
+    run(app, in, s, 6);
+    CHECK(!app.model().dpvValid && !app.model().chargeValid && app.model().dpvMessage && !app.model().dpvAlarm);
+    shot("zr-two-dpvs", DpvUi(), app.model(), s);
+    in.severalDpvs = false;
+    run(app, in, s, 1);
+    CHECK(app.model().dpvValid && app.model().chargeValid);
+  }
   testUi();
   screenshots();
   printf(failures ? "%d FAILED\n" : "All checks passed\n", failures);

@@ -5,8 +5,9 @@ static const uint32_t PAIRING_MS = 5000;
 static const uint32_t RESET_TIMEOUT_MS = 10000;
 // A loose wire can leave the radio off or with the wrong settings, so it is set up again when nothing is heard
 static const uint32_t RESTART_AFTER_MS = 10000;
-// After a reading the sender needs a moment before it listens, and is soon busy with the next one
-static const uint32_t ANSWER_AFTER_MS = 30, ANSWER_BEFORE_MS = 500;
+// After a reading the sender needs a moment before it listens. Another DPV may send half a second
+// after this one, and the answer must be over by then.
+static const uint32_t ANSWER_AFTER_MS = 30, ANSWER_BEFORE_MS = 150;
 static const uint32_t READING_MS = 1000;
 static const uint32_t WINDOW_READINGS = 20, FEWEST_READINGS = 5;
 
@@ -54,7 +55,7 @@ void DpvLoraDisplay::setPaired(uint16_t senderId) {
   if (_resetting) _resetFailed = true;  // It was meant for the DPV before this one
   _resetting = false;
   _pairedId = senderId;
-  _heard = _answerDue = _counting = false;
+  _heard = _answerDue = _counting = _several = false;
   _arrivalCount = 0;
 }
 
@@ -78,7 +79,13 @@ void DpvLoraDisplay::hear(const DpvTelemetry &t, const DpvSignal &signal, uint32
     _strongestId = t.senderId;
   }
   bool wanted = _pairedId ? t.senderId == _pairedId : (!_heard || t.senderId == _latest.senderId);
-  if (!wanted) return;
+  if (!wanted) {
+    if (!_pairedId) {
+      _several = true;
+      _otherHeardAt = now;
+    }
+    return;
+  }
   _latest = t;
   _signal = signal;
   _heard = _answerDue = true;
@@ -91,7 +98,7 @@ void DpvLoraDisplay::update(uint32_t now) {
     if (!_asleep) _radio.sleep();
     _asleep = true;
     if (_resetting) _resetFailed = true;
-    _resetting = _pairing = _heard = _counting = false;
+    _resetting = _pairing = _heard = _counting = _several = false;
     _arrivalCount = 0;
     return;
   }
