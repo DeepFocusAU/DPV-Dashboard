@@ -64,7 +64,7 @@ Settings > Simulator:
 Heading and attitude are always real. Depth, time and temperature are only made up until the depth
 sensor answers: after that they are real, and losing the sensor shows as a fault.
 
-**Simulated data is not marked on the screen**, except for an amber banner if made up DPV data is
+**Simulated data is not marked on the screen**, except for an amber message in place of the DPV charge if made up DPV data is
 still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
 real depth sensor goes below 0.5 m.
 

@@ -10,8 +10,6 @@
 
 enum CompassState : uint8_t { CompassNoSensor, CompassNotCalibrated, CompassCalibrating, CompassFailed, CompassReady };
 
-enum BannerLevel : uint8_t { BannerWarning, BannerAlarm };
-
 // Everything the pages need. Values are only meaningful when their flag is set.
 struct DpvModel {
   bool depthValid = false;
@@ -21,7 +19,7 @@ struct DpvModel {
   float waterTemperature = 0;  // From the depth sensor, so valid with it
   uint32_t diveSeconds = 0;
 
-  bool signalLost = false;  // Nothing heard from the DPV. Shown in place of its charge.
+  bool signalLost = false;  // Nothing heard from the DPV
   bool dpvValid = false;
   float volts = 0;
   float amps = 0;
@@ -48,8 +46,9 @@ struct DpvModel {
   bool simulatorAllowed = true;
   SimulatorMode simulator = SimulatorOff;
 
-  const char *banner = nullptr;
-  BannerLevel bannerLevel = BannerWarning;
+  const char *banner = nullptr;      // Alarm across the top
+  const char *dpvMessage = nullptr;  // About the DPV, in place of its charge at the bottom
+  bool dpvAlarm = false;             // The message is an alarm, not a warning
 };
 
 struct DpvInputs {
@@ -121,7 +120,7 @@ class DpvApp {
 
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
-    void chooseBanner(bool dpvSimulated, bool compassOnly);
+    void chooseMessages(bool dpvSimulated, bool compassOnly);
 
     SimulatorMode _mode = SimulatorOff;
     bool _reallyUnderWater = false;

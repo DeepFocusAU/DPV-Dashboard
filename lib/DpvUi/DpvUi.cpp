@@ -292,11 +292,11 @@ static Ink chargeInk(float percent) {
 }
 static Ink powerInk(float percent) { return chargeInk(100 - percent); }
 
-// The DPV's charge, or a warning if it can't be heard, along the bottom of every page
+// The DPV's charge, or a message about it, along the bottom of every page
 static void dpvBattery(Canvas &c, const DpvModel &m) {
-  if (m.signalLost) {
-    c.fillRect(0, 219, Canvas::WIDTH, Canvas::HEIGHT - 219, INK_RED);
-    c.text(Canvas::WIDTH / 2, 223, "NO DPV SIGNAL", fontBody, INK_WHITE, AlignCentre);
+  if (m.dpvMessage) {
+    c.fillRect(0, 219, Canvas::WIDTH, Canvas::HEIGHT - 219, m.dpvAlarm ? INK_RED : INK_AMBER);
+    c.text(Canvas::WIDTH / 2, 223, m.dpvMessage, fontBody, m.dpvAlarm ? INK_WHITE : INK_BLACK, AlignCentre);
     return;
   }
   const int y = 223, width = 242, height = 12;
@@ -314,9 +314,8 @@ static void dpvBattery(Canvas &c, const DpvModel &m) {
 void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   c.clear();
   if (m.banner) {
-    c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, m.bannerLevel == BannerAlarm ? INK_RED : INK_AMBER);
-    c.text(Canvas::WIDTH / 2, 4, m.banner, fontBody, m.bannerLevel == BannerAlarm ? INK_WHITE : INK_BLACK,
-           AlignCentre);
+    c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, INK_RED);
+    c.text(Canvas::WIDTH / 2, 4, m.banner, fontBody, INK_WHITE, AlignCentre);
   }
   if (!s.compassOnly()) dpvBattery(c, m);  // Without it, pages use the space
   if (_page == PageMain) renderMain(c, m, s);

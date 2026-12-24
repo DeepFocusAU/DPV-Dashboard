@@ -254,14 +254,14 @@ static void testApp() {
   DpvSettings s;
   DpvInputs in;
   app.update(in, s);
-  CHECK(!app.model().dpvValid && !app.model().depthValid && app.model().banner);
+  CHECK(!app.model().dpvValid && !app.model().depthValid && app.model().banner && !strcmp(app.model().dpvMessage, "NO DPV SIGNAL"));
   CHECK(!app.model().chargeValid && !app.model().rangeValid);
 
   // Real data without settings: volts and amps, but no invented charge or range
   in.depthValid = in.linkFresh = true;
   in.telemetry.centivolts = 4980; in.telemetry.deciamps = 105; in.telemetry.deciWattHours = 1000;
   app.update(in, s);
-  CHECK(app.model().dpvValid && !app.model().chargeValid && !app.model().rangeValid && !app.model().banner);
+  CHECK(app.model().dpvValid && !app.model().chargeValid && !app.model().rangeValid && !app.model().banner && !app.model().dpvMessage);
   s.capacityWh = 500; s.whPer100mSingle = 20; s.whPer100mDoubles = 40;
   app.update(in, s);
   CHECK(app.model().chargePercent == 80 && app.model().rangeMetres == 2000);
@@ -276,7 +276,7 @@ static void testApp() {
 
   in.telemetry.deciWattHours = 4600;
   app.update(in, s);
-  CHECK(!app.model().banner && batteryLow(app.model().chargePercent));  // 8% left, shown by its red percentage
+  CHECK(!app.model().dpvMessage && batteryLow(app.model().chargePercent));  // 8% left, shown by its red percentage
 
   for (int used : {4445, 4455, 4499}) {  // 11.1%, 10.9% and 10.02% left. Shown as 11, 10 and 10.
     in.telemetry.deciWattHours = used;
@@ -291,7 +291,7 @@ static void testApp() {
     i.depth = 5; i.telemetry.deciWattHours = 1000;
     dive.update(i, s); dive.update(i, s); CHECK(!dive.newAlarm());
     i.telemetry.deciWattHours = 4600;
-    dive.update(i, s); CHECK(dive.newAlarm() && !dive.model().banner);
+    dive.update(i, s); CHECK(dive.newAlarm() && !dive.model().banner && !dive.model().dpvMessage);
     dive.update(i, s); CHECK(!dive.newAlarm());
     i.linkFresh = false; dive.update(i, s); CHECK(dive.newAlarm());
     i.linkFresh = true; dive.update(i, s); CHECK(!dive.newAlarm());
@@ -314,10 +314,10 @@ static void testApp() {
   none.linkFresh = true; none.telemetry.centivolts = 5000; none.telemetry.flags = DPV_FLAG_SIMULATED;
   app.update(none, s);
   CHECK(app.model().roll == 7 && app.model().heading == 123 && app.model().volts == 50);
-  CHECK(!app.model().banner && !app.model().signalLost);
+  CHECK(!app.model().banner && !app.model().dpvMessage);
   none.telemetry.flags = DPV_FLAG_NO_SENSOR;
   app.update(none, s);
-  CHECK(!strcmp(app.model().banner, "DPV SENDER HAS NO SENSOR"));  // Alarms still work
+  CHECK(!strcmp(app.model().dpvMessage, "DPV SENDER HAS NO SENSOR") && app.model().dpvAlarm);  // Alarms still work
 
   // A depth sensor that answers takes over for good, and restarts the time
   none.depthValid = true; none.depth = 0.2f; none.waterTemperature = 21;
@@ -325,7 +325,7 @@ static void testApp() {
   CHECK(app.model().depth == 0.2f && app.model().waterTemperature == 21 && app.model().diveSeconds == 0);
   none.depthValid = false;
   app.update(none, s);
-  CHECK(!app.model().depthValid && !strcmp(app.model().banner, "NO DEPTH SENSOR") && !app.model().signalLost);
+  CHECK(!app.model().depthValid && !strcmp(app.model().banner, "NO DEPTH SENSOR") && app.model().dpvMessage);  // Both show
   none = DpvInputs();
   none.now = in.now + 200000;
 
@@ -336,7 +336,7 @@ static void testApp() {
     none.linkFresh = fresh;
     app.update(none, s);
     CHECK(!app.model().dpvValid && !app.model().chargeValid && !app.model().motorValid && !app.model().rangeValid);
-    CHECK(!app.model().signalLost && !app.model().banner);
+    CHECK(!app.model().signalLost && !app.model().banner && !app.model().dpvMessage);
   }
   CHECK(app.setSimulator(SimulatorBoth));
   app.update(none, s);
@@ -383,10 +383,14 @@ static void testApp() {
   DpvInputs radio = none;
   radio.linkFresh = true; radio.telemetry.centivolts = 5000;
   app.update(radio, s);
-  CHECK(!app.model().dpvValid && strstr(app.model().banner, "WAITING"));
+  CHECK(!app.model().dpvValid && strstr(app.model().dpvMessage, "WAITING") && !app.model().dpvAlarm);
+  radio.linkFresh = false;
+  app.update(radio, s);
+  CHECK(!strcmp(app.model().dpvMessage, "NO DPV SIGNAL"));  // Comes before the others
+  radio.linkFresh = true;
   radio.telemetry.flags = DPV_FLAG_SIMULATED;
   app.update(radio, s);
-  CHECK(app.model().dpvValid && !app.model().banner);
+  CHECK(app.model().dpvValid && !app.model().dpvMessage);
 
   // Going under water for real ends the simulator and prevents starting it
   radio.depthValid = true; radio.depth = 1.2f;
@@ -394,7 +398,7 @@ static void testApp() {
   CHECK(app.simulator() == SimulatorOff && !app.senderShouldSimulate() && app.model().depth == 1.2f);
   CHECK(app.model().diveSeconds == 0);
   CHECK(!app.setSimulator(SimulatorHandset) && !app.model().simulatorAllowed);
-  CHECK(!strcmp(app.model().banner, "SIMULATED DPV DATA"));  // On a real dive, until the sender stops
+  CHECK(!strcmp(app.model().dpvMessage, "SIMULATED DPV DATA") && !app.model().banner);  // On a real dive, until the sender stops
 }
 
 static void testMovement() {
@@ -657,14 +661,14 @@ static void screenshots() {
     shot("p-main-turn-right", dash, m, s);
     h.heading = 286;
     shot("q-main-on-course", dash, h, s);
-    h.heading = 88; h.banner = "SIM: WAITING FOR SENDER";
+    h.heading = 88; h.dpvMessage = "SIM: WAITING FOR SENDER";
     shot("r-main-turn-left", dash, h, s);
-    h.headingValid = false; h.banner = nullptr;
+    h.headingValid = false; h.dpvMessage = nullptr;
     shot("s-main-lock-no-heading", dash, h, s);
     h = m; h.heading = 286;
     shot("g-compass-on-course", u, h, s);
     h.heading = 88; h.depth = 123.4f; h.diveSeconds = 7384;
-    h.banner = "NO DEPTH SENSOR"; h.bannerLevel = BannerAlarm; h.chargePercent = 8;
+    h.banner = "NO DEPTH SENSOR"; h.chargePercent = 8;
     shot("h-compass-alarm", u, h, s);
     h.heading = 330;
     shot("i-compass-turn-left", u, h, s);
@@ -682,11 +686,20 @@ static void screenshots() {
   shot("4-attitude-extreme", ui, wide, s);
   ui = DpvUi();
   shot("5-main-extreme", ui, wide, s);
+  for (const char *message : {"SIM: WAITING FOR SENDER", "SIMULATED DPV DATA", "DPV SENDER HAS NO SENSOR"}) {
+    CHECK(Canvas::textWidth(message, fontBody) <= Canvas::WIDTH - 20);
+    DpvModel d = m;
+    d.dpvMessage = message; d.dpvAlarm = message[0] == 'D';
+    if (message[5] != 'A') d.dpvValid = d.chargeValid = d.rangeValid = d.motorValid = false;
+    shot((std::string("zf-") + message[5]).c_str(), ui, d, s);
+    d.banner = "NO DEPTH SENSOR"; d.depthValid = false;
+    shot((std::string("zf-both-") + message[5]).c_str(), ui, d, s);
+  }
   DpvModel low = m; low.chargePercent = 8; low.wattHoursLeft = 80; low.rangeMetres = 400;
   low.depth = 102.8f; low.diveSeconds = 5999;
   shot("6-main-low-battery", ui, low, s);
   DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
-  lost.signalLost = true;
+  lost.signalLost = lost.dpvAlarm = true; lost.dpvMessage = "NO DPV SIGNAL";
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
   second.handle(UiNext, s, m, 0);
@@ -755,11 +768,11 @@ static void screenshots() {
   }
   {
     DpvModel l = m;
-    l.depthValid = false; l.banner = "NO DEPTH SENSOR"; l.bannerLevel = BannerAlarm; l.signalLost = true;
+    l.depthValid = false; l.banner = "NO DEPTH SENSOR"; l.signalLost = l.dpvAlarm = true; l.dpvMessage = "NO DPV SIGNAL";
     l.dpvValid = l.chargeValid = l.motorValid = l.rangeValid = false;
     shot("zd-lost-in-dive", DpvUi(), l, s);
   }
-  m.banner = "SIM: WAITING FOR SENDER"; m.handsetPercent = 100;
+  m.banner = "NO DEPTH SENSOR"; m.handsetPercent = 100;
   shot("d-settings-banner", ui, m, s);
   select(ui, DpvUi::ItemUnits, s, m, 0);
   ui.handle(UiSelect, s, m, 0); ui.handle(UiNext, s, m, 0);
@@ -791,7 +804,7 @@ static void screenshots() {
     DpvModel top = m;
     top.diving = false; top.pressure = 1012.6f; top.depth = 0; top.diveSeconds = 0;
     DpvModel after = top;
-    after.diveSeconds = 7384; after.banner = "DPV SENDER HAS NO SENSOR"; after.bannerLevel = BannerAlarm; after.chargePercent = 8;
+    after.diveSeconds = 7384; after.banner = "NO DEPTH SENSOR"; after.chargePercent = 8;
     DpvUi u;
     shot("zs-main", u, top, p);
     shot("zs-main-after", u, after, p);
@@ -809,7 +822,7 @@ static void screenshots() {
   s.diveMode = DiveCompass;
   m.compass = CompassReady;
   DpvModel alarm = wide;
-  alarm.banner = "NO DEPTH SENSOR"; alarm.bannerLevel = BannerAlarm;
+  alarm.banner = "NO DEPTH SENSOR";
   ui = DpvUi();
   shot("zc-main", ui, m, s);
   shot("zc-main-extreme", ui, wide, s);
