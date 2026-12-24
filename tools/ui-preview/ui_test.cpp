@@ -528,6 +528,21 @@ static void testAutoSleep() {
   }
 }
 
+// The same order of calls as updateApp() in src/main.cpp
+static void testSleepAfterFullSimulator() {
+  DpvApp app; DpvAutoSleep a; DpvSettings s;
+  DpvInputs in;
+  in.attitudeValid = true;
+  app.setSimulator(SimulatorFull);
+  int seconds = 0;
+  for (; seconds < 7200; seconds++, in.now += 1000) {
+    if (app.simulator() == SimulatorFull) a.pressed(in.now);
+    if (a.due(in, 5)) break;
+    app.update(in, s);
+  }
+  CHECK(app.simulator() == SimulatorOff && seconds >= 2100 && seconds <= 2102);  // 30 + 5 minutes
+}
+
 static void testUi() {
   DpvUi ui;
   DpvSettings s;
@@ -939,6 +954,7 @@ int main(int argc, char **argv) {
   testApp();
   testMovement();
   testAutoSleep();
+  testSleepAfterFullSimulator();
   testUi();
   screenshots();
   printf(failures ? "%d FAILED\n" : "All checks passed\n", failures);

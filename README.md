@@ -52,6 +52,7 @@ It stays awake:
 - during a dive, and for 10 minutes after one, so the dive time isn't lost
 - while the motion sensor is missing or not answering
 - if the depth sensor was working and stopped, as that may be during a dive
+- while the Full simulator is on, which is at most 30 minutes
 
 Settings > Simulator:
 
