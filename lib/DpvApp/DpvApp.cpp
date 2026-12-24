@@ -16,6 +16,8 @@ static const uint32_t FULL_LIMIT_MS = 30 * 60 * 1000;
 
 // A sender is normally heard within a second or two, so before that nothing is wrong
 static const uint32_t FIND_DPV_MS = 5000;
+// The depth sensor needs about 0.3 s to start
+static const uint32_t FIND_DEPTH_MS = 1500;
 
 // Used by the simulator only, when the real values have not been set
 static const float SIM_MAX_WATTS = 800;
@@ -176,6 +178,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
 
   const char *previousBanner = _model.banner, *previousMessage = _model.dpvMessage;
   chooseMessages(simulated, settings.compassOnly());
+  if (lookingForDepth(real)) _model.banner = nullptr;
   if (lookingForDpv(in, settings)) {
     _model.dpvMessage = nullptr;
     _model.dpvAlarm = false;
@@ -185,6 +188,13 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   const bool chargeWasLow = _chargeLow;
   if (_model.chargeValid) _chargeLow = batteryLow(_model.chargePercent);
   _newAlarm = _model.diving && (bannerStarted || messageStarted || (_chargeLow && !chargeWasLow));
+}
+
+// True just after starting, until the depth sensor answers
+bool DpvApp::lookingForDepth(const DpvInputs &real) {
+  if (!_started) _startedAt = real.now;
+  if (real.depthValid) _depthEverSeen = true;
+  return !_depthEverSeen && real.now - _startedAt < FIND_DEPTH_MS;
 }
 
 // True for a few seconds after starting, pairing or leaving Compass mode, until

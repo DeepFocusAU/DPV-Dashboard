@@ -85,7 +85,7 @@ If the depth sensor is lost during a dive, the dive time keeps counting. An alar
 dive turns the screen back on.
 
 NO DPV SIGNAL only shows after looking for the DPV for 5 seconds, when starting, pairing or leaving
-Compass mode. A failed depth reading is tried again for up to half a second before it is an alarm.
+Compass mode, and NO DEPTH SENSOR 1.5 seconds after starting. A failed depth reading is tried again for up to half a second before it is an alarm.
 
 Reset charge count needs a second press, then shows whether the sender did it.
 
