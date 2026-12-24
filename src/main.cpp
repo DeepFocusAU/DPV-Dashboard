@@ -33,6 +33,7 @@ static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
 #endif
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
 static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
+static_assert(STRIP_ROWS <= DpvPanel::MOST_ROWS, "DpvPanel can't show this many rows at once");
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 static float savedSurface = 0;  // Millibar
 static SimulatorMode savedSimulator = SimulatorOff;  // The last one chosen, used again after a restart

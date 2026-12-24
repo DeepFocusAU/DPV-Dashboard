@@ -4,8 +4,13 @@
 
 static uint32_t hashPixels(const uint16_t *p, int length) {
   uint32_t h = 2166136261u;
-  for (int i = 0; i < length; i += 2) h = (h ^ (p[i] | (uint32_t)p[i + 1] << 16)) * 16777619u;
-  return h ^ h >> 15;
+  for (int i = 0; i < length; i += 2) {
+    h = (h ^ (p[i] | (uint32_t)p[i + 1] << 16)) * 16777619u;
+    // Multiplying only carries changes upwards. Without this, two changes near the
+    // top could cancel out, and the row would not be sent.
+    h ^= h >> 15;
+  }
+  return h;
 }
 
 DpvPanel::Change DpvPanel::changed(const uint16_t *row, int y) {
