@@ -347,17 +347,17 @@ static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s, bo
   if (w < 4) w = 4;
   snprintf(text, sizeof(text), "%d%%", percent);
   Ink ink = chargeInk(percent);
-  if (ink == INK_RED) {  // Low: red text, on black as it can't be read on a red fill
+  if (batteryLow(percent)) {  // Red text, on black as it can't be read on a red fill
     c.roundRect(left, y, width, 16, 5, INK_RED);
     c.roundRect(left + 1, y + 1, width - 2, 14, 4, INK_BLACK);
     c.text(left + width / 2, y + 3, text, fontSmall, INK_RED, AlignCentre);
     return;
   }
   c.roundRect(left, y, width, 16, 5, INK_DIM);
-  // Green and amber need black text, and the empty part white
+  // Green and amber need black text, and red and the empty part white
   c.clipColumns(left, left + w);
   c.roundRect(left, y, width, 16, 5, ink);
-  c.text(left + width / 2, y + 3, text, fontSmall, INK_BLACK, AlignCentre);
+  c.text(left + width / 2, y + 3, text, fontSmall, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
   c.clipColumns(left + w, left + width);
   c.text(left + width / 2, y + 3, text, fontSmall, INK_WHITE, AlignCentre);
   c.clipNone();

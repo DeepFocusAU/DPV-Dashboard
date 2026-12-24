@@ -123,7 +123,7 @@ void DpvApp::chooseBanner(bool dpvSimulated, bool compassOnly) {
     _model.bannerLevel = BannerAlarm;
     if (!_model.depthValid) _model.banner = "NO DEPTH SENSOR";
     else if (!_model.dpvValid && !_model.signalLost && !compassOnly) _model.banner = "DPV SENDER HAS NO SENSOR";
-    else if (_model.chargeValid && _model.chargePercent < CHARGE_ALARM_PERCENT) _model.banner = "DPV BATTERY LOW";
+    else if (_model.chargeValid && batteryLow(_model.chargePercent)) _model.banner = "DPV BATTERY LOW";
     else _model.banner = nullptr;
   }
 }
