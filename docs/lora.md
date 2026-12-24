@@ -84,5 +84,4 @@ Both ends must match. Australia's class licence for low interference potential d
 
 ## Reserved sender pins
 
-For the voltage and current sensor, on its own I2C bus: SDA 23 and SCL 22 on V1 and V2, SDA 41 and SCL 42 on V3.
-Both 23 and 22 are on the header of the 20170815 board.
+For the battery sensor: GPIO 36 for current and GPIO 39 for pack volts. See `docs/sender-sensing/README.md`.

@@ -8,10 +8,9 @@
 struct FakeSerial {
   std::string log;
   void println(const char *s) { log += s; log += "\n"; }
-  void printf(const char *f, ...) {
+  __attribute__((format(printf, 2, 3))) void printf(const char *f, ...) {
     char b[200]; va_list a; va_start(a, f); vsnprintf(b, sizeof(b), f, a); va_end(a); log += b;
   }
 };
 extern FakeSerial Serial;
-extern uint32_t fakeMillis;
-inline uint32_t millis() { return fakeMillis; }
+uint32_t analogReadMilliVolts(uint8_t pin);

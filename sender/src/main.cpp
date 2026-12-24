@@ -7,8 +7,9 @@
   With DPV_BUTTON_PIN, the screen turns off a minute after the last press. A press
   turns it on again, or changes its page. Readings are sent all the time.
 
-  With DPV_BATTERY_SENSOR, an INA228 measures the battery. Type "zero" over USB, with
-  the motor disconnected, to calibrate zero amps, or "zero clear" to undo that.
+  With DPV_BATTERY_SENSOR, an ACS758 and two resistors measure the battery. Over USB, "zero"
+  calibrates zero amps, "volts 25.2" sets the volts to what a multimeter shows, "flip" swaps the
+  current's direction, "cal" shows the calibration and "cal clear" removes it.
 */
 #include <Arduino.h>
 #ifdef DPV_RADIO_LORA
@@ -19,7 +20,7 @@
 #endif
 #include "ReadingSource.h"
 #ifdef DPV_BATTERY_SENSOR
-#include "Ina228Source.h"
+#include "BatterySource.h"
 #endif
 
 #if defined(DPV_T_DISPLAY) || defined(DPV_C3_OLED) || defined(DPV_HELTEC)
@@ -45,8 +46,8 @@ static DpvLoraSender radio(loraRadio);
 static DpvBleSender radio;
 #endif
 #ifdef DPV_BATTERY_SENSOR
-static Ina228Source battery;
-static const char *COMMANDS = "Commands: sim on | sim off | zero | zero clear";
+static BatterySource battery;
+static const char *COMMANDS = "Commands: sim on | sim off | zero | volts 25.2 | flip | cal | cal clear";
 #else
 static NoSensorSource battery;
 static const char *COMMANDS = "Commands: sim on | sim off";
@@ -112,11 +113,14 @@ static void readSerial() {
     if (line == "sim on") setSimulator(true);
     else if (line == "sim off") setSimulator(false);
 #ifdef DPV_BATTERY_SENSOR
-    else if (line == "zero") {
-      setSimulator(false);
-      battery.startZeroCalibration();
+    else if (line == "zero" || line.startsWith("volts ")) {
+      if (source != &battery) Serial.println("Type sim off first, and wait a few seconds");
+      else if (line == "zero") battery.startZeroCalibration();
+      else battery.calibrateVolts(line.substring(6).toFloat());
     }
-    else if (line == "zero clear") battery.restoreDefaultZero();
+    else if (line == "flip") battery.flipDirection();
+    else if (line == "cal") battery.printCalibration();
+    else if (line == "cal clear") battery.clearCalibration();
 #endif
     else if (!line.isEmpty()) Serial.println(COMMANDS);
     line = "";
@@ -177,6 +181,7 @@ void loop() {
     }
   }
   readSerial();
+  source->sample();
 #ifdef DPV_BUTTON_PIN
   readButton();
 #endif

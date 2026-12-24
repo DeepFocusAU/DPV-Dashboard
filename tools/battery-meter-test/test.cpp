@@ -1,13 +1,31 @@
-// Runs the sender's INA228 code against a pretend sensor. Build and run with run.sh
-#include "../../sender/src/Ina228Source.h"
+// Runs the sender's battery code against a pretend ACS758 and divider. Build and run with run.sh
+#include "../../sender/src/BatterySource.h"
 #include <Preferences.h>
 
 FakeSerial Serial;
-uint32_t fakeMillis = 0;
-TwoWire Wire1;
 std::map<std::string, float> savedValues;
 int saves = 0;
 static int failures = 0;
+
+// The pretend hardware
+static double packVolts = 0, packAmps = 0, supply = 3300, adcError = 1, offsetMv = 0, noise = 0, ripple = 0;
+static bool batteryOnMinus = true;
+static double bottomOhms = 3900;
+
+uint32_t analogReadMilliVolts(uint8_t pin) {
+  static uint32_t n = 0;
+  n = n * 1664525 + 1013904223;
+  double wobble = ((n >> 8) % 2001 / 1000.0 - 1) * noise, mv;
+  if (pin == 36) {
+    double amps = packAmps + ((n >> 20) & 1 ? ripple : -ripple);  // Motor controller pulses
+    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * 0.04 * supply / 5 + offsetMv;
+    mv = fmin(fmax(mv, 100), supply - 100);  // The sensor can't reach its supply or ground
+  } else {
+    mv = packVolts * 1000 * bottomOhms / (100000 + bottomOhms);
+  }
+  mv = mv * adcError + wobble;
+  return (uint32_t)lround(fmin(fmax(mv, 142), 3150));  // The ESP32 reads 142 at the bottom
+}
 
 static void check(bool ok, const char *what) {
   if (!ok) failures++;
@@ -15,105 +33,97 @@ static void check(bool ok, const char *what) {
 }
 static bool near(double a, double b, double within) { return fabs(a - b) <= within; }
 
-// What the chip would measure, including the loss in R1 and F1
-static void setPack(double volts, double amps, double busOhms = 1e6, double celsius = 25) {
-  double shuntVolts = amps * 0.00075 - volts / busOhms * 10.5;
-  int32_t s = (int32_t)lround(shuntVolts / 312.5e-9);
-  if (s > 524287) s = 524287;
-  if (s < -524288) s = -524288;
-  Wire1.regs[0x04] = ((uint32_t)s & 0xFFFFF) << 4;
-  Wire1.regs[0x05] = (uint32_t)lround(volts / 195.3125e-6) << 4;
-  Wire1.regs[0x06] = (uint16_t)(int16_t)lround(celsius / 0.0078125);
+static DpvTelemetry t;
+static void second(BatterySource &s, uint32_t ms = 1000) {
+  for (int i = 0; i < 25; i++) s.sample();
+  s.read(t, ms);
+}
+static void pack(double volts, double amps) { packVolts = volts; packAmps = amps; }
+static void zero(BatterySource &s) {
+  s.startZeroCalibration();
+  for (int i = 0; i < 10; i++) second(s);
 }
 
 int main() {
-  DpvTelemetry t = {};
+  noise = 15;
   {
-    Ina228Source s;
+    BatterySource s;
     s.start();
-    check(s.connected(), "sensor found");
-    s.read(t, 1000);
-    check((t.flags & DPV_FLAG_NO_SENSOR) && s.connected(), "nothing is reported before the first result");
-    fakeMillis += 1000;
-    check(Wire1.regs[0x01] == 0xFBE4, "ADC settings: continuous, 1052/4120/540 us, 128 averages");
-    for (double v : {18.0, 24.0, 50.4, 58.8})
-      for (double a : {-20.0, 0.0, 0.5, 15.0, 50.0, 79.0}) {
-        setPack(v, a, 1e6, -3);
-        s.read(t, 0);
-        if (!near(t.centivolts, v * 100, 1) || !near(t.deciamps, a * 10, 1) || t.temperatureC != -3 ||
-            (t.flags & DPV_FLAG_FAULT)) {
-          printf("at %.1f V %.1f A got %u %d\n", v, a, t.centivolts, t.deciamps);
-          failures++;
+    bool good = true;
+    for (double v : {18.0, 21.0, 29.4, 42.0, 58.8})
+      for (double a : {-20.0, 0.0, 1.5, 10.0, 30.0, 50.0}) {
+        pack(v, a);
+        second(s, 0);
+        if (!near(t.centivolts, v * 100, 20) || !near(t.deciamps, a * 10, 2) || (t.flags & (DPV_FLAG_FAULT | DPV_FLAG_NO_SENSOR))) {
+          printf("at %.1f V %.1f A got %u %d flags %u\n", v, a, t.centivolts, t.deciamps, t.flags);
+          good = false;
         }
       }
-    check(!failures, "volts, amps and temperature across the whole range");
-    setPack(58.8, 90); s.read(t, 0);
-    check(t.flags & DPV_FLAG_FAULT, "fault above the current limit");
-    setPack(58.8, 300); s.read(t, 0);
-    check((t.flags & DPV_FLAG_FAULT) && t.deciamps > 2100, "fault when the shunt reading clips");
-    setPack(61, 0); s.read(t, 0);
-    check(t.flags & DPV_FLAG_FAULT, "fault above the voltage limit");
-    setPack(50, 5); s.read(t, 0);
-    check(t.flags == DPV_FLAG_MOTOR_ON, "motor on, no fault");
-    setPack(50, 0.7); s.read(t, 0);
-    check(t.flags & DPV_FLAG_MOTOR_ON, "motor flag doesn't flicker near its limit");
-    setPack(50, 0.1); s.read(t, 0);
-    check(t.flags == 0, "motor off");
-
-    s.resetEnergy();
-    saves = 0;
-    setPack(50, 20);
-    for (int i = 0; i < 3600; i++) s.read(t, 1000);
-    check(near(t.deciWattHours, 10000, 10), "50 V at 20 A for an hour is 1000 Wh");
-    check(saves >= 900 && saves <= 1000, "saved about once per Wh");
-    setPack(50, -10);
-    for (int i = 0; i < 3600; i++) s.read(t, 1000);
-    check(near(t.deciWattHours, 5000, 10), "charging gives energy back");
+    check(good, "volts and amps from 24 V lead acid to 14S, and 7S");
+    pack(25, 45); ripple = 5; for (int i = 0; i < 175; i++) s.sample();  // As many as in a real second
+    second(s, 0); check(near(t.deciamps, 450, 8), "controller pulses are averaged"); ripple = 0;
+    pack(25, 75); second(s, 0);
+    check((t.flags & DPV_FLAG_FAULT) && t.deciamps > 550, "fault when current is past what can be read");
+    pack(62, 0); second(s, 0); check(t.flags & DPV_FLAG_FAULT, "fault above 60 V");
+    pack(0, 0); second(s, 0); check(t.flags & DPV_FLAG_NO_SENSOR, "no pack is reported as no sensor");
+    pack(25, 0.8); second(s, 0); check(t.deciamps == 0 && !(t.flags & DPV_FLAG_MOTOR_ON), "under 1 A counts as none");
+    pack(25, 5); second(s, 0); check(t.flags == DPV_FLAG_MOTOR_ON, "motor on, no fault");
+    // Different supply without calibrating again: zero and scale move, so calibrate then compare
+    for (double mv : {3200.0, 3400.0}) {
+      supply = mv; adcError = mv > 3300 ? 1.06 : 0.94;
+      pack(25, 0); zero(s);
+      pack(25, 30); second(s, 0);
+      check(near(t.deciamps, 300, 4), "amps right after zeroing, whatever the supply and ESP32 error");
+    }
+    s.calibrateVolts(25); second(s, 0);
+    check(near(t.centivolts, 2500, 10), "volts right after calibrating");
+    pack(58.8, 0); second(s, 0); check(near(t.centivolts, 5880, 20), "and at another voltage");
+    float good2 = savedValues["volts"];
+    s.calibrateVolts(12); check(savedValues["volts"] == good2, "a mistyped voltage is refused");
+    supply = 3300; adcError = 1; s.clearCalibration(); 
   }
   {
-    Ina228Source s;
+    BatterySource s;
     s.start();
-    fakeMillis += 1000;
-    setPack(50, 0); s.read(t, 0);
-    check(near(t.deciWattHours, 5000, 12), "energy count survives a restart");
-
-    Wire1.present = false; s.read(t, 1000);
-    check((t.flags & DPV_FLAG_NO_SENSOR) && !s.connected(), "unplugged sensor is reported");
-    check(near(t.deciWattHours, 5000, 12), "energy count is kept while unplugged");
-    Wire1.present = true; s.read(t, 1000); fakeMillis += 1000; s.read(t, 1000);
-    check(!(t.flags & DPV_FLAG_NO_SENSOR) && t.centivolts == 5000, "recovers when plugged back in");
-    Wire1.powerCycle(); s.read(t, 1000);
-    check(t.flags & DPV_FLAG_NO_SENSOR, "a sensor that restarted is not trusted");
-    fakeMillis += 1000;
-    s.read(t, 1000);
-    check(Wire1.regs[0x01] == 0xFBE4 && t.centivolts == 5000, "and is set up again");
-
-    // A chip at the edge of its range, so the built in correction is out
-    setPack(58.8, 0, 0.8e6); s.read(t, 0);
-    check(near(t.deciamps, -2, 1), "about 0.2 A off before calibration");
-    s.startZeroCalibration();
-    for (int i = 0; i < 10; i++) s.read(t, 0);
-    s.read(t, 0);
-    check(t.deciamps == 0, "zero after calibration");
-    setPack(24, 0, 0.8e6); s.read(t, 0);
-    check(t.deciamps == 0, "and still zero at another voltage");
-    float good = savedValues["zero"];
-    setPack(50, 3, 0.8e6);
-    s.startZeroCalibration();
-    for (int i = 0; i < 10; i++) s.read(t, 0);
-    check(savedValues["zero"] == good, "calibration refused with the motor running");
+    s.resetEnergy(); saves = 0;
+    pack(25, 20);
+    for (int i = 0; i < 3600; i++) second(s);
+    check(near(t.deciWattHours, 5000, 50), "25 V at 20 A for an hour is 500 Wh");
+    check(saves >= 450 && saves <= 520, "saved about once per Wh");
+    pack(25, -10);
+    for (int i = 0; i < 1800; i++) second(s);
+    check(near(t.deciWattHours, 3750, 50), "charging gives energy back");
+    double before = t.deciWattHours;
+    pack(25, 0);
+    for (int i = 0; i <= 7200; i++) { offsetMv = 40.0 * i / 7200; second(s); }  // 1.5 A of slow drift
+    check(t.deciWattHours == before && t.deciamps == 0, "slow drift is not counted while the motor is off");
+    pack(25, 20); second(s, 0); check(near(t.deciamps, 200, 6), "and is taken off when it runs");
+    pack(25, 0);
+    for (int i = 0; i <= 7200; i++) { offsetMv = 40 + 200.0 * i / 7200; second(s); }
+    check(t.deciamps != 0, "but it doesn't follow a large change");
+    offsetMv = 0;
   }
   {
-    Ina228Source s;
+    BatterySource s;
+    float before = savedValues["wh"];
     s.start();
-    fakeMillis += 1000;
-    setPack(58.8, 0, 0.8e6); s.read(t, 0);
-    check(t.deciamps == 0, "calibration survives a restart");
-    s.resetEnergy(); s.read(t, 0);
+    pack(25, 0); second(s, 0);
+    check(before > 100 && near(t.deciWattHours, before * 10, 1), "energy count survives a restart");
+    s.resetEnergy(); second(s, 0);
     check(t.deciWattHours == 0 && savedValues["wh"] == 0, "reset clears the saved count");
-    Wire1.regs[0x3F] = 0x2381;
+    batteryOnMinus = false; pack(25, 10); second(s, 0);
+    check(t.deciamps < -95, "cable the other way round shows negative");
+    s.flipDirection(); second(s, 0);
+    check(near(t.deciamps, 100, 3), "and flip puts it right");
+  }
+  {
+    BatterySource s;
     s.start();
-    check(!s.connected(), "a different chip is rejected");
+    second(s, 0); check(near(t.deciamps, 100, 3), "flip survives a restart");
+    offsetMv = 850; pack(25, 0);  // Sensor on 5 V
+    zero(s);
+    check(savedValues["zero"] == BatteryMeter::DEFAULT_ZERO_MV && Serial.log.find("Zero NOT saved") != std::string::npos,
+          "zero refused when the sensor is on 5 V");
   }
   printf(failures ? "%d FAILED\n" : "All passed\n", failures);
   return failures != 0;

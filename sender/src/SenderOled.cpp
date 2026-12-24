@@ -54,7 +54,11 @@ static void showReadings(const SenderStatus &s) {
   } else {
     snprintf(text, sizeof(text), "%.1fV %.1fA", r.centivolts / 100.0f, r.deciamps / 10.0f);
     line(1, text);
+#ifdef DPV_BATTERY_SENSOR
+    snprintf(text, sizeof(text), "%.1fWh", r.deciWattHours / 10.0f);  // Temperature is not measured
+#else
     snprintf(text, sizeof(text), "%.1fWh %dC", r.deciWattHours / 10.0f, r.temperatureC);
+#endif
     line(2, text);
   }
   snprintf(text, sizeof(text), "%s %u", s.sent ? "Sent" : "Failed", r.sequence);
