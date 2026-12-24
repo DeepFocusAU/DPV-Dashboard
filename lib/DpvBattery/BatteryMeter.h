@@ -60,6 +60,7 @@ class BatteryMeter {
       _currentMv = currentMv;
       _clipped = clipped;
       _volts = voltsMv / 1000 * (_config.topOhms + _config.bottomOhms) / _config.bottomOhms * _voltsScale;
+      if (_volts < 0) _volts = 0;  // An ADS1115 reads slightly below ground with no pack
 
       // The sensor's zero and its millivolts per amp both follow the supply, so dividing by
       // the zero cancels the supply and the ESP32's own error
