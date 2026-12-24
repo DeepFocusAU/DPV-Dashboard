@@ -436,8 +436,9 @@ static void turnArrow(Canvas &c, int x, int y, int width, bool right) {
   }
 }
 
-// The headings slide past a fixed red line. locked is -1 for none.
-static void compassTape(Canvas &c, int y, const DpvModel &m, int locked) {
+// The headings slide past a fixed red line. locked is -1 for none. When it is out
+// of view, an arrow at that end shows the way to turn.
+static void compassTape(Canvas &c, int y, const DpvModel &m, int locked, bool turnRight) {
   static const char *const NAMES[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
   const float cx = 160, pixelsPerDegree = 2;
   if (!m.headingValid) {
@@ -454,7 +455,12 @@ static void compassTape(Canvas &c, int y, const DpvModel &m, int locked) {
   if (locked >= 0) {
     float offset = fmodf(locked - m.heading + 540, 360) - 180;
     float x = cx + offset * pixelsPerDegree;
-    if (fabsf(offset) <= 78) c.line(x, y + 1, x, y + 23, 6, INK_YELLOW);
+    if (fabsf(offset) <= 78) {
+      c.line(x, y + 1, x, y + 23, 6, INK_YELLOW);
+    } else {
+      c.fillRect(turnRight ? 296 : 0, y, 24, 25, INK_BLACK);
+      turnArrow(c, turnRight ? 301 : 3, y + 12, 16, turnRight);
+    }
   }
   c.line(cx, y, cx, y + 24, 3, INK_RED);
 }
@@ -522,7 +528,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   if (depthWidth + Canvas::textWidth(text, fontHero) > 296) c.text(310, at.hero + 12, text, fontLarge, INK_WHITE, AlignRight);
   else c.text(312, at.hero, text, fontHero, INK_WHITE, AlignRight);
 
-  compassTape(c, at.tape, m, _lockedHeading);
+  compassTape(c, at.tape, m, _lockedHeading, _turnRight);
 
   // Motor (or temperature without a DPV), attitude and heading, side by side
   if (noDpv) {
@@ -742,7 +748,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.pitch));
   labelled(c, 310, at.rollPitch, "PITCH", text, AlignRight);
 
-  compassTape(c, 193 + extra, m, _lockedHeading);
+  compassTape(c, 193 + extra, m, _lockedHeading, _turnRight);
 }
 
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {

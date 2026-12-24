@@ -41,7 +41,8 @@ then saves. The DPV and Handset items open their own menus (Simulator
 is in Handset); in those, pressing SELECT twice on Back leaves
 settings. Battery capacity, motor power and consumption are set a digit at a time: NEXT changes the
 marked digit and SELECT goes to the next one, then saves. Settings close by themselves after a minute,
-or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. With no
+or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. The
+other pages with a compass strip mark it in yellow, with an arrow at the end of the strip when it is out of view. With no
 buttons wired, type `n` and `s` in the serial monitor.
 
 The handset goes into deep sleep after 5 minutes without movement or a button press. Change the time or
@@ -84,7 +85,7 @@ If the depth sensor is lost during a dive, the dive time keeps counting. An alar
 dive turns the screen back on.
 
 NO DPV SIGNAL only shows after looking for the DPV for 5 seconds, when starting, pairing or leaving
-Compass mode. A failed depth reading is tried again for about half a second before it is an alarm.
+Compass mode. A failed depth reading is tried again for up to half a second before it is an alarm.
 
 Reset charge count needs a second press, then shows whether the sender did it.
 

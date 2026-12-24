@@ -646,6 +646,25 @@ static void testUi() {
     CHECK(arrowSide(96) == 1 && arrowSide(290) == 1);
     CHECK(arrowSide(281) == 1 && arrowSide(279) == 1 && arrowSide(275) == 1 && arrowSide(260) == -1);
   }
+  {
+    // On the other pages, a lock out of view leaves an arrow at that end of the strip
+    DpvUi u = ui;
+    DpvModel h;
+    h.headingValid = true; h.heading = 20;
+    u.handle(UiSelect, s, h, now);
+    const struct { float heading; int side; } LOOKING[] = {{20, 0}, {303, 0}, {301, 1}, {262, 1}, {90, 0}, {99, -1}, {140, -1}};
+    for (int page = 0; page < 2; page++) {
+      const int middle = page ? 77 + 12 : 193 + 12;
+      do u.handle(UiNext, s, h, now); while (u.page() != (page ? DpvUi::PageMain : DpvUi::PageAttitude));
+      for (auto look : LOOKING) {
+        h.heading = look.heading;
+        u.tick(now, h);
+        u.render(canvas, h, s);
+        const uint16_t *row = pixels + middle * Canvas::WIDTH;
+        CHECK((row[4] == INK_YELLOW) == (look.side < 0) && (row[315] == INK_YELLOW && row[303] == INK_YELLOW) == (look.side > 0));
+      }
+    }
+  }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageAttitude);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PagePower);
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
@@ -847,7 +866,14 @@ static void screenshots() {
     h.heading = 88; h.dpvMessage = "SIM: WAITING FOR SENDER";
     dash.tick(0, h);
     shot("r-main-turn-left", dash, h, s);
-    h.headingValid = false; h.dpvMessage = nullptr;
+    while (dash.page() != DpvUi::PageAttitude) dash.handle(UiNext, s, m, 0);
+    h.dpvMessage = nullptr;
+    shot("zh-attitude-turn-left", dash, h, s);
+    h.heading = 180; dash.tick(0, h);
+    shot("zh-attitude-turn-right", dash, h, s);
+    while (dash.page() != DpvUi::PageMain) dash.handle(UiNext, s, m, 0);
+    shot("zh-main-turn-right", dash, h, s);
+    h.headingValid = false;
     shot("s-main-lock-no-heading", dash, h, s);
     h = m; h.heading = 286;
     u.tick(0, h);
