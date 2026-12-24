@@ -18,6 +18,15 @@
   straight back to sleep with the screen still off.
 */
 static const int TOGETHER_MS = 500;
+// The chip runs from its 40 MHz crystal here. ets_delay_us doesn't know that yet,
+// and would only wait a third as long.
+static const uint32_t CYCLES_PER_MS = 40000;
+
+static inline uint32_t RTC_IRAM_ATTR cycles() {
+  uint32_t count;
+  __asm__ __volatile__("rsr %0, ccount" : "=a"(count));
+  return count;
+}
 
 static_assert(PIN_BUTTON_NEXT == 2 && PIN_BUTTON_SELECT == 25, "Change BOTH_BUTTONS too");
 static const uint32_t BOTH_BUTTONS = BIT(RTCIO_GPIO2_CHANNEL) | BIT(RTCIO_GPIO25_CHANNEL);
@@ -41,7 +50,7 @@ static void RTC_IRAM_ATTR wakeStub() {
     REG_WRITE(RTC_CNTL_WDTWPROTECT_REG, RTC_CNTL_WDT_WKEY_VALUE);
     REG_WRITE(RTC_CNTL_WDTFEED_REG, RTC_CNTL_WDT_FEED);
     REG_WRITE(RTC_CNTL_WDTWPROTECT_REG, 0);
-    ets_delay_us(1000);
+    for (uint32_t start = cycles(); cycles() - start < CYCLES_PER_MS;) {}
   }
   REG_SET_BIT(RTC_CNTL_EXT_WAKEUP1_REG, RTC_CNTL_EXT_WAKEUP1_STATUS_CLR);
   esp_wake_stub_sleep(&wakeStub);
