@@ -68,7 +68,8 @@ struct DpvInputs {
   float heading = 0;
 };
 
-static const float CHARGE_ALARM_PERCENT = 10;
+// The same for the DPV and the handset. Goes by the whole percent shown, so 10 is low.
+inline bool batteryLow(float percent) { return (int)percent <= 10; }
 
 // Counts from passing 0.5 m. Holds on the surface, and starts a new dive after
 // 10 minutes up there.

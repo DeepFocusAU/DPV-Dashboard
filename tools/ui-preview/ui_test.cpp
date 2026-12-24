@@ -278,6 +278,13 @@ static void testApp() {
   app.update(in, s);
   CHECK(app.model().banner && app.model().bannerLevel == BannerAlarm);  // 8% left
 
+  for (int used : {4445, 4455, 4499}) {  // 11.1%, 10.9% and 10.02% left. Shown as 11, 10 and 10.
+    in.telemetry.deciWattHours = used;
+    app.update(in, s);
+    CHECK((app.model().banner != nullptr) == (used > 4445));
+  }
+  CHECK(!batteryLow(11) && batteryLow(10) && batteryLow(0));
+
   in.telemetry.flags = DPV_FLAG_NO_SENSOR;
   app.update(in, s);
   CHECK(!app.model().dpvValid && !app.model().rangeValid);
@@ -706,7 +713,7 @@ static void screenshots() {
     select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);
     select(u, DpvUi::ItemSingle, d, m); shot("ze-dpv-menu-end", u, m, d);
     select(u, DpvUi::ItemWater, d, m); shot("ze-handset-menu", u, m, d);
-    for (int percent : {33, 8}) {
+    for (int percent : {33, 11, 10, 5}) {
       DpvModel low = m;
       low.handsetPercent = percent;
       shot(("ze-low-main-" + std::to_string(percent)).c_str(), DpvUi(), low, s);
