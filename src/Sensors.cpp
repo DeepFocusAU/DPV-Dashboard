@@ -15,6 +15,9 @@ static const float GRAVITY = 9.80665f;
 
 static const uint32_t STEP_MS = 20;
 static const uint32_t RETRY_MS = 1000;
+// A single failed motion reading is usually over by the next try
+static const uint32_t QUICK_RETRY_MS = 100;
+static const int QUICK_RETRIES = 3;
 
 /*
   How the motion sensor is mounted: the chip axis that points forward, and the
@@ -119,6 +122,7 @@ static void stepMotion(SensorData &data, uint32_t now) {
   static CompassCalibrator calibrator;
   static MovementDetector movement;
   static bool found = false;
+  static int failures = 0;  // Readings in a row
   static uint32_t nextAt = 0;
   static uint32_t lastAt = 0;
   if ((int32_t)(now - nextAt) < 0) return;
@@ -133,16 +137,19 @@ static void stepMotion(SensorData &data, uint32_t now) {
       return;
     }
     Serial.println("Motion sensor found");
+    failures = 0;
     attitude.reset();
     lastAt = now;
     return;
   }
   if (!lsm9ds1Read(accel, gyro, mag)) {
+    nextAt = now + QUICK_RETRY_MS;
+    if (failures++ < QUICK_RETRIES) return;  // The last values stay up meanwhile
     Serial.println("Motion sensor stopped answering");
     found = data.motionValid = false;
-    nextAt = now + RETRY_MS;
     return;
   }
+  failures = 0;
 
   if (movement.moved(accel, gyro)) data.movements++;
   mag = toHandset(mag);
