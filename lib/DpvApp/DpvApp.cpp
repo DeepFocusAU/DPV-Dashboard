@@ -165,6 +165,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
     if (capacity <= 0) capacity = DpvBatterySim::CAPACITY_WH;
     if (per100m <= 0) per100m = settings.doubles() ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
   }
+  if (maxWatts <= 0) maxWatts = FULL_POWER_AMPS * _model.volts;  // Works for any battery type
   float left = capacity - _model.wattHoursUsed;
   _model.wattHoursLeft = left > 0 ? left : 0;
   _model.chargeValid = valid && capacity > 0;

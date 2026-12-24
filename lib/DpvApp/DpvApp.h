@@ -29,7 +29,7 @@ struct DpvModel {
   float wattHoursLeft = 0;
   bool rangeValid = false;   // Consumption is known too
   float rangeMetres = 0;
-  bool motorValid = false;   // Maximum motor power is known
+  bool motorValid = false;   // Motor power is known
   float motorPercent = 0;    // Of the maximum, so it can pass 100
 
   bool attitudeValid = false;  // Roll and pitch

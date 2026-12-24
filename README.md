@@ -121,8 +121,9 @@ still less than about 0.7 m down: depth then reads too shallow by that much, unt
 
 Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
 dive mode. Until then they show `--`. Battery cells is the number of lithium cells in series. The
-volts on the power page turn red outside 3.0 to 4.25 V a cell. The motor bar needs the motor's
-maximum power. All of these are saved for each DPV, and change when you pair a different one. Units
+volts on the power page turn red outside 3.0 to 4.25 V a cell. The motor bar is
+the measured watts as a percentage of Motor max power, which is best set to the watts the power page shows
+at full speed. Until it is set, 100% is 50 A at the pack's present voltage. All of these are saved for each DPV, and change when you pair a different one. Units
 switches between Metric and Stupid (feet and miles). Heading shows `--` until the compass is
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
 mounted as it will be used.

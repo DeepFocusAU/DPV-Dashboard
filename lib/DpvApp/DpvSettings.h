@@ -26,11 +26,12 @@ enum DiveMode : uint8_t {
 struct DpvProfile {
   uint16_t capacityWh = 0;         // 0 = not set, so no percentage or range is shown
   uint8_t cells = 0;               // Lithium cells in series, 0 = not set
-  uint16_t maxWatts = 0;           // Motor at full power, 0 = not set
+  uint16_t maxWatts = 0;           // Motor at full power, 0 = FULL_POWER_AMPS at the pack's present voltage
   uint8_t whPer100mSingle = 0;     // 0 = not set
   uint8_t whPer100mDoubles = 0;    // 0 = not set
 };
 
+static const uint8_t FULL_POWER_AMPS = 50;
 static const float CELL_EMPTY_VOLTS = 3.0f;
 static const float CELL_FULL_VOLTS = 4.2f;
 

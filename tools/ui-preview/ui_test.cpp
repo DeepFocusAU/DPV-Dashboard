@@ -385,7 +385,14 @@ static void testApp() {
   app.update(in, s);
   CHECK(app.model().rangeMetres == 1000);
 
-  CHECK(!app.model().motorValid);
+  CHECK(app.model().motorValid && fabsf(app.model().motorPercent - 21) < 0.1f);  // 10.5 A of 50 A
+  in.telemetry.centivolts = 2400;  // The same on a lead acid pack
+  app.update(in, s);
+  CHECK(fabsf(app.model().motorPercent - 21) < 0.1f);
+  in.telemetry.centivolts = 4980; in.telemetry.deciamps = -30;  // Charging
+  app.update(in, s);
+  CHECK(app.model().motorValid && app.model().motorPercent == 0);
+  in.telemetry.deciamps = 105;
   s.maxWatts = 1000;
   app.update(in, s);
   CHECK(app.model().motorValid && fabsf(app.model().motorPercent - 52.29f) < 0.1f);

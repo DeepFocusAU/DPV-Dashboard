@@ -266,8 +266,8 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       break;
     case ItemMaxWatts:
       if (edited || s.maxWatts) { snprintf(out, size, edited ? "%04u W" : "%u W", s.maxWatts); return; }
-      text = "Not set";
-      break;
+      snprintf(out, size, "%u A", FULL_POWER_AMPS);
+      return;
     case ItemSingle:
     case ItemDoubles: {
       uint8_t v = item == ItemSingle ? s.whPer100mSingle : s.whPer100mDoubles;
