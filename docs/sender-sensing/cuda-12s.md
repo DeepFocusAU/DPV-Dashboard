@@ -25,9 +25,10 @@ This sensor board does not work at 3.3 V: OU1 gave 0.5 V instead of 1.65 V. At 5
 10 kΩ resistors halve that, because the converter runs on 3.3 V. Keep the converter on 3.3 V, as it would otherwise put 5 V
 on the ESP32's 3.3 V pins.
 
-On the 18650 alone the 5V pin gives only 3.4 V. The current sensor does not work on that, and the sender could show about
-50 A with the motor off. Power the board with 5 V through its USB socket, such as from a USB power bank, and leave the
-18650 out. For good, a 5 V boost module on the 18650 can feed the 5V pin.
+The 18650 cannot run this sensor by itself. The 5V pin gave 3.4 V with a flat cell, and a full cell is only 4.2 V. The
+sender could then show about 50 A with the motor off. Power the board through its USB socket, such as from a USB power
+bank, and leave the 18650 out. For good, a 5 V boost module can run from the 18650 and feed the sensor's VCC only. Take that
+wire off the 5V pin first, because that pin also feeds the board's 18650 charger.
 
 A full 12S pack (50.4 V) puts 2.6 V on the converter, inside its 3.3 V supply. This rig is not for 14S.
 
