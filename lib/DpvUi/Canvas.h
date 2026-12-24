@@ -79,7 +79,8 @@ class Canvas {
     uint16_t *row(int y) { return _pixels + (y - _top) * WIDTH; }
 
   private:
-    void blend(int x, int y, Ink ink, float coverage);
+    void blend(int x, int y, Ink ink, float coverage) { mix(x, y, ink, (int)(coverage * 32 + 0.5f)); }
+    void mix(int x, int y, Ink ink, int amount);  // Of 32
     uint16_t *_pixels;
     int _top;
     int _bottom;
