@@ -363,6 +363,50 @@ static void testFullSimulator() {
   CHECK(app.simulator() == SimulatorFull && !app.model().dpvValid && !app.model().dpvMessage && app.model().headingValid);
 }
 
+// Charge from the volts while no current flows
+static void testRestingCharge() {
+  DpvApp app;
+  DpvSettings s;
+  s.cells = NIMH_34S; s.pairedSender = 0x9054;
+  DpvInputs in;
+  in.now = 1000; in.linkFresh = true;
+  auto pack = [&](float volts, float amps, float used, int seconds) {
+    in.telemetry.centivolts = lroundf(volts * 100); in.telemetry.deciamps = lroundf(amps * 10);
+    in.telemetry.deciWattHours = lroundf(used * 10);
+    run(app, in, s, seconds);
+    return app.model().chargePercent;
+  };
+  auto near = [](float a, float b) { return fabsf(a - b) < 1.1f; };
+  // Motor already running: nothing to go by
+  pack(33.9f, 16.3f, 0, 5); CHECK(app.model().dpvValid && !app.model().chargeValid);
+  float rest = pack(40.15f, 0, 1, 1);  // 1.18 V a cell
+  CHECK(app.model().chargeValid && near(rest, 11) && !app.model().leftValid && !app.model().rangeValid);
+  // Volts sag under load and recover slowly after it. Neither moves the percentage.
+  CHECK(pack(33.9f, 16.3f, 2, 30) == rest && pack(39.5f, 0, 2, 50) == rest);
+  CHECK(near(pack(39.9f, 0, 2, 15), 10));
+  CHECK(near(pack(42.5f, 0, 2, 70), 29) && near(pack(44.2f, 0, 2, 70), 83) && pack(48, 0, 2, 70) == 100 && pack(33, 0, 2, 70) == 0);
+  // With the capacity, the watt hours used since the last rest come off
+  s.capacityWh = 400; s.whPer100mSingle = 20;
+  rest = pack(44.2f, 0, 10, 70);
+  CHECK(near(pack(39, 16, 50, 60), rest - 10) && near(app.model().wattHoursLeft, (rest - 10) * 4) && app.model().rangeValid);
+  // The sender's count is reset with the motor running
+  float before = app.model().chargePercent;
+  CHECK(pack(39, 16, 0, 1) >= before);
+  // Signal lost during a run: volts need a full rest again
+  rest = pack(44.2f, 0, 0, 70);
+  in.linkFresh = false; run(app, in, s, 100); CHECK(!app.model().chargeValid);
+  in.linkFresh = true; CHECK(near(pack(41, 0, 0, 30), rest) && near(pack(41, 0, 0, 40), 15));
+  // Another DPV starts again, and lithium has its own table
+  s.pairedSender = 0x4C54; s.cells = 7; s.capacityWh = 0;
+  CHECK(near(pack(26.74f, 0, 0, 1), 50) && near(pack(29.4f, 0, 0, 70), 100) && near(pack(25.76f, 0, 0, 70), 10));
+  // Without cells it still counts down from the capacity
+  s.cells = 0; s.capacityWh = 100;
+  CHECK(near(pack(26, 0, 20, 1), 80));
+  float last = -1;
+  s.cells = NIMH_34S;
+  for (float v = 30; v < 52; v += 0.01f) { float p = RestingCharge::percentAt(v, s); CHECK(p >= last && p <= 100); last = p; }
+}
+
 static void testApp() {
   DpvApp app;
   DpvSettings s;
@@ -1046,7 +1090,7 @@ static void screenshots() {
   shot("0-nothing-connected", ui, app.model(), s);
 
   DpvModel m;
-  m.depthValid = m.dpvValid = m.chargeValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
+  m.depthValid = m.dpvValid = m.chargeValid = m.leftValid = m.rangeValid = m.attitudeValid = m.headingValid = true;
   m.diving = true;
   m.waterTemperature = 19.4f; m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
   m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
@@ -1120,7 +1164,7 @@ static void screenshots() {
     CHECK(Canvas::textWidth(message, fontBody) <= Canvas::WIDTH - 20);
     DpvModel d = m;
     d.dpvMessage = message; d.dpvAlarm = message[0] == 'D';
-    if (message[5] != 'A') d.dpvValid = d.chargeValid = d.rangeValid = d.motorValid = false;
+    if (message[5] != 'A') d.dpvValid = d.chargeValid = d.leftValid = d.rangeValid = d.motorValid = false;
     shot((std::string("zf-") + message[5]).c_str(), ui, d, s);
     d.banner = "NO DEPTH SENSOR"; d.depthValid = false;
     shot((std::string("zf-both-") + message[5]).c_str(), ui, d, s);
@@ -1128,7 +1172,7 @@ static void screenshots() {
   DpvModel low = m; low.chargePercent = 8; low.wattHoursLeft = 80; low.rangeMetres = 400;
   low.depth = 102.8f; low.diveSeconds = 5999;
   shot("6-main-low-battery", ui, low, s);
-  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
+  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.leftValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
   lost.signalLost = lost.dpvAlarm = true; lost.dpvMessage = "NO DPV SIGNAL";
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
@@ -1145,7 +1189,7 @@ static void screenshots() {
 
   {
     DpvModel unknown = m;
-    unknown.chargeValid = unknown.rangeValid = false;
+    unknown.chargeValid = unknown.leftValid = unknown.rangeValid = false;
     shot("z-charge-unknown", ui, unknown, s);
   }
   app.setSimulator(SimulatorHandset);
@@ -1233,7 +1277,7 @@ static void screenshots() {
   {
     DpvModel l = m;
     l.depthValid = false; l.banner = "NO DEPTH SENSOR"; l.signalLost = l.dpvAlarm = true; l.dpvMessage = "NO DPV SIGNAL";
-    l.dpvValid = l.chargeValid = l.motorValid = l.rangeValid = false;
+    l.dpvValid = l.chargeValid = l.leftValid = l.motorValid = l.rangeValid = false;
     shot("zd-lost-in-dive", DpvUi(), l, s);
   }
   m.banner = "NO DEPTH SENSOR"; m.handsetPercent = 100;
@@ -1311,6 +1355,7 @@ int main(int argc, char **argv) {
   testCalibration();
   testFullSimulator();
   testApp();
+  testRestingCharge();
   testMovement();
   testAutoSleep();
   testSleepAfterFullSimulator();

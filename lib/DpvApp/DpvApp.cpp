@@ -167,11 +167,21 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
     if (per100m <= 0) per100m = settings.doubles() ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
   }
   if (maxWatts <= 0) maxWatts = FULL_POWER_AMPS * _model.volts;  // Works for any battery type
-  float left = capacity - _model.wattHoursUsed;
-  _model.wattHoursLeft = left > 0 ? left : 0;
-  _model.chargeValid = valid && capacity > 0;
-  _model.chargePercent = capacity > 0 ? 100 * _model.wattHoursLeft / capacity : 0;
-  _model.rangeValid = _model.chargeValid && per100m > 0;
+  if (valid && !simulated && settings.cells) {
+    // From the resting volts, which also works for a pack that was not full at the start
+    _resting.update(in.now, _model.volts, _model.amps, _model.wattHoursUsed, settings, settings.pairedSender);
+    _model.chargeValid = _resting.known();
+    _model.chargePercent = _resting.percent();
+    _model.wattHoursLeft = capacity * _model.chargePercent / 100;
+  } else {
+    _resting.lost();
+    float left = capacity - _model.wattHoursUsed;
+    _model.wattHoursLeft = left > 0 ? left : 0;
+    _model.chargeValid = valid && capacity > 0;
+    _model.chargePercent = capacity > 0 ? 100 * _model.wattHoursLeft / capacity : 0;
+  }
+  _model.leftValid = _model.chargeValid && capacity > 0;
+  _model.rangeValid = _model.leftValid && per100m > 0;
   _model.rangeMetres = per100m > 0 ? 100 * _model.wattHoursLeft / per100m : 0;
 
   float watts = _model.volts * _model.amps;

@@ -600,7 +600,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   snprintf(text, sizeof(text), m.dpvValid ? "%ld" : "--", lroundf(m.volts * m.amps));
   large(310, at.middle, "WATTS", AlignRight);
 
-  snprintf(text, sizeof(text), m.chargeValid ? "%d" : "--", (int)m.wattHoursLeft);
+  snprintf(text, sizeof(text), m.leftValid ? "%d" : "--", (int)m.wattHoursLeft);
   large(10, at.bottom, "LEFT Wh", AlignLeft);
   snprintf(text, sizeof(text), m.dpvValid ? "%d" : "--", (int)m.wattHoursUsed);
   large(160, at.bottom, "USED Wh", AlignCentre);

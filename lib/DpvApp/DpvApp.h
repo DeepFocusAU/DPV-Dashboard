@@ -7,6 +7,7 @@
 
 #include <DpvSim.h>
 #include "DpvSettings.h"
+#include "RestingCharge.h"
 
 enum CompassState : uint8_t { CompassNoSensor, CompassNotCalibrated, CompassCalibrating, CompassFailed, CompassReady };
 
@@ -24,8 +25,9 @@ struct DpvModel {
   float volts = 0;
   float amps = 0;
   float wattHoursUsed = 0;
-  bool chargeValid = false;  // Battery capacity is known
+  bool chargeValid = false;  // Battery cells or capacity is known
   float chargePercent = 0;
+  bool leftValid = false;    // Battery capacity is known
   float wattHoursLeft = 0;
   bool rangeValid = false;   // Consumption is known too
   float rangeMetres = 0;
@@ -157,6 +159,7 @@ class DpvApp {
     bool _dpvHeard = false;         // Since it started looking for this one
     uint32_t _lookingSince = 0;
     uint16_t _lookingFor = 0;
+    RestingCharge _resting;
     DpvModel _model;
 };
 
