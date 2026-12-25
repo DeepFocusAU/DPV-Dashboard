@@ -10,7 +10,7 @@ static const uint32_t MENU_IDLE_DIVING_MS = 15000;  // Settings hide depth and t
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "DPV", "Handset",
-    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles",
+    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles", "Radio range",
     "Single, use", "Single, cruise", "Single, max", "Doubles, use", "Doubles, cruise", "Doubles, max",
     "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Back"};
 
@@ -35,6 +35,7 @@ static DpvUi::Menu menuOf(DpvUi::Item item) {
     case DpvUi::ItemDpvMenu:
     case DpvUi::ItemHandsetMenu: return DpvUi::MenuTop;
     case DpvUi::ItemPair:
+    case DpvUi::ItemRange:
     case DpvUi::ItemResetCharge:
     case DpvUi::ItemCapacity:
     case DpvUi::ItemCells:
@@ -51,7 +52,7 @@ static DpvUi::Menu menuOf(DpvUi::Item item) {
   }
 }
 
-static ItemList itemsOf(DpvUi::Menu menu, const DpvSettings &s) {
+static ItemList itemsOf(DpvUi::Menu menu, const DpvSettings &s, const DpvModel &m) {
   ItemList list;
   if (menu == DpvUi::MenuTop) {
     list.add(DpvUi::ItemDiveMode);
@@ -61,6 +62,7 @@ static ItemList itemsOf(DpvUi::Menu menu, const DpvSettings &s) {
   } else {
     for (int i = 0; i < DpvUi::ItemBack; i++) {
       DpvUi::Item item = (DpvUi::Item)i;
+      if (item == DpvUi::ItemRange && !m.radioTest) continue;  // Only LoRa has it
       if (menuOf(item) == menu && item != DpvUi::ItemSimulator) list.add(item);
     }
     if (menu == DpvUi::MenuHandset) list.add(DpvUi::ItemSimulator);  // Last, as it is only for testing
@@ -160,7 +162,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     if (_editing) {
       step(settings);
     } else {
-      ItemList list = itemsOf(_menu, settings);
+      ItemList list = itemsOf(_menu, settings, model);
       _item = list.items[(list.find(_item) + 1) % list.count];
     }
     return actions;
@@ -200,7 +202,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     case ItemSingleMenu:
     case ItemDoublesMenu:
       _menu = _item == ItemDpvMenu ? MenuDpv : _item == ItemSingleMenu ? MenuSingle : _item == ItemDoublesMenu ? MenuDoubles : MenuHandset;
-      _item = itemsOf(_menu, settings).items[0];
+      _item = itemsOf(_menu, settings, model).items[0];
       break;
     case ItemBack:
       if (_menu != MenuTop) {  // Stays on Back, so a second press leaves settings
@@ -272,6 +274,7 @@ void DpvUi::step(const DpvSettings &settings) {
       value = stepDigit(value, digits, _digit);
       break;
     }
+    case ItemRange: _draft.longRange = !_draft.longRange; break;
     case ItemWater: _draft.freshWater = !_draft.freshWater; break;
     case ItemUnits: _draft.imperial = !_draft.imperial; break;
     case ItemBrightness: _draft.brightness = _draft.brightness % 4 + 1; break;
@@ -355,6 +358,7 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       text = "Not set";
       break;
     }
+    case ItemRange: text = s.longRange ? "Long" : "Normal"; break;
     case ItemWater: text = s.freshWater ? "Fresh" : "Salt"; break;
     case ItemUnits: text = s.imperial ? "Stupid" : "Metric"; break;
     case ItemCompass:
@@ -426,7 +430,7 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   if (_page == PageCompass) renderCompass(c, m, s);
   if (_page == PageAttitude) renderAttitude(c, m, s);
   if (_page == PagePower) renderPower(c, m, s);
-  if (_page == PageRadio) renderRadio(c, m);
+  if (_page == PageRadio) renderRadio(c, m, s);
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
@@ -684,7 +688,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
 }
 
 // How well the DPV is heard. Large, to be read through a housing during a range test.
-void DpvUi::renderRadio(Canvas &c, const DpvModel &m) const {
+void DpvUi::renderRadio(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   const int top = m.banner ? 30 : 8;
   char text[24];
   c.text(10, top, "SIGNAL dBm", fontSmall, INK_LABEL);
@@ -699,12 +703,19 @@ void DpvUi::renderRadio(Canvas &c, const DpvModel &m) const {
   snprintf(text, sizeof(text), m.radioHeard ? "%.1f" : "--", m.radioSnr);
   c.text(310, top + 28, text, fontLarge, INK_WHITE, AlignRight);
 
-  c.text(10, top + 88, "HEARD, LAST 20 s", fontSmall, INK_LABEL);
+  snprintf(text, sizeof(text), "HEARD, LAST %d s", m.radioWindowSeconds);
+  c.text(10, top + 88, text, fontSmall, INK_LABEL);
   snprintf(text, sizeof(text), m.radioPercent >= 0 ? "%d%%" : "--", m.radioPercent);
   c.text(10, top + 106, text, fontLarge, m.radioPercent < 0 ? INK_WHITE : chargeInk(m.radioPercent));
   c.text(310, top + 88, "SILENT FOR", fontSmall, INK_LABEL, AlignRight);
   snprintf(text, sizeof(text), m.radioHeard ? "%lu s" : "--", (unsigned long)m.radioSilentSeconds);
   c.text(310, top + 106, text, fontLarge, INK_WHITE, AlignRight);
+
+  // The range in use, and why it is not the one in settings
+  int width = c.text(10, top + 158, m.radioLong ? "Long range" : "Normal range", fontBody, INK_WHITE);
+  if (m.radioLong != s.longRange) {
+    c.text(20 + width, top + 158, !s.pairedSender ? "DPV not paired" : m.radioRefused ? "Sender didn't change" : "Changing...", fontBody, INK_AMBER);
+  }
 }
 
 // A dial that turns under a fixed red line, with the locked heading marked on it
@@ -857,7 +868,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   const int rowHeight = 30, top = m.banner ? 27 : 1, visible = (m.banner ? 6 : 7) + (s.compassOnly() ? 1 : 0);
   const int height = visible * rowHeight - 2;
-  const ItemList list = itemsOf(_menu, s);
+  const ItemList list = itemsOf(_menu, s, m);
   const int count = list.count;
   int first = _inMenu ? list.find(_item) - 3 : 0;
   if (first > count - visible) first = count - visible;

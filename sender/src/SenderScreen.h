@@ -11,6 +11,7 @@ struct SenderStatus {
   uint32_t sentCount = 0;
   uint32_t failedCount = 0;
   bool commandHeard = false;  // From the handset
+  bool longRange = false;     // LoRa only
   int commandRssi = 0;        // dBm. Only measured with LoRa.
 };
 

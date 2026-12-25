@@ -49,6 +49,7 @@ DpvSettings settingsLoad() {
   s.sleepAfter = p.getUChar("sleep", s.sleepAfter) % SLEEP_COUNT;
   s.flipScreen = p.getBool("flip", s.flipScreen);
   s.pairedSender = p.getUShort("sender", s.pairedSender);
+  s.longRange = p.getBool("long", s.longRange);
   if (!loadProfile(p, s.pairedSender, s)) {  // Saved by firmware that had one set for all DPVs
     s.capacityWh = p.getUShort("capacity", 0);
     s.use[0] = p.getUChar("single", 0) * 10;
@@ -79,6 +80,7 @@ bool settingsSave(const DpvSettings &s) {
   ok = p.putUChar("sleep", s.sleepAfter) > 0 && ok;
   ok = p.putBool("flip", s.flipScreen) > 0 && ok;
   ok = p.putUShort("sender", s.pairedSender) > 0 && ok;
+  ok = p.putBool("long", s.longRange) > 0 && ok;
   p.end();
   return ok;
 }

@@ -81,6 +81,9 @@ static void setScreenOn(bool on) {
 static void save() {
   if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
   sensorsSetWater(settings.freshWater);
+#ifdef DPV_RADIO_LORA
+  radio.setLongRange(settings.longRange);
+#endif
   radio.setListening(!settings.compassOnly());
   applyScreenSettings();
 }
@@ -164,6 +167,9 @@ static void updateRadioTest(uint32_t now) {
   m.radioHeard = radio.heard();
   m.radioRssi = radio.signal().rssi;
   m.radioSnr = radio.signal().snr;
+  m.radioLong = radio.longRange();
+  m.radioRefused = radio.rangeRefused();
+  m.radioWindowSeconds = radio.windowSeconds();
   m.radioPercent = radio.percentHeard(now);
   m.radioSilentSeconds = radio.silentMs(now) / 1000;
 
@@ -171,8 +177,8 @@ static void updateRadioTest(uint32_t now) {
   DpvTelemetry t;
   if (!radio.read(t, now) || t.sequence == printed) return;
   printed = t.sequence;
-  Serial.printf("LoRa reading %u  %d dBm  SNR %.1f dB  %d%% heard\n", t.sequence, m.radioRssi, m.radioSnr,
-                m.radioPercent);
+  Serial.printf("LoRa reading %u  %d dBm  SNR %.1f dB  %d%% heard  %s range\n", t.sequence, m.radioRssi, m.radioSnr,
+                m.radioPercent, m.radioLong ? "long" : "normal");
 }
 #endif
 
@@ -195,6 +201,7 @@ static void updateApp(uint32_t now) {
   in.linkFresh = radio.read(in.telemetry, now);
 #ifdef DPV_RADIO_LORA
   in.severalDpvs = radio.several(now);
+  in.dpvLostMs = radio.lostMs();
 #endif
   if (app.simulator() == SimulatorFull) autoSleep.pressed(now);  // Don't cut the made up dive short
   if (ui.page() == DpvUi::PageRadio) {  // Stay on during a range test
@@ -270,6 +277,9 @@ void setup() {
   savedSurface = surfaceLoad();
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);
+#ifdef DPV_RADIO_LORA
+  radio.setLongRange(settings.longRange);
+#endif
   radio.setListening(!settings.compassOnly());
   savedSimulator = simulatorLoad();
   app.setSimulator(savedSimulator);

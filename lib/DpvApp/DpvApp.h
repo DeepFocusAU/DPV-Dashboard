@@ -58,6 +58,9 @@ struct DpvModel {
   bool radioHeard = false;    // Since it started looking for this DPV
   int radioRssi = 0;          // dBm
   float radioSnr = 0;
+  bool radioLong = false;     // Long range is in use
+  bool radioRefused = false;  // The sender did not change to the range that was set
+  int radioWindowSeconds = 20;  // For the percentage
   int radioPercent = -1;      // Readings that arrived lately, -1 when not known yet
   uint32_t radioSilentSeconds = 0;
 
@@ -73,6 +76,7 @@ struct DpvInputs {
   float pressure = 0;  // Millibar
   float waterTemperature = 0;
   bool linkFresh = false;
+  uint32_t dpvLostMs = 5000;  // How long to wait for a first reading before saying there is no signal
   bool severalDpvs = false;  // Heard while not paired, so it is not known whose telemetry this is
   DpvTelemetry telemetry = {};
   bool attitudeValid = false;

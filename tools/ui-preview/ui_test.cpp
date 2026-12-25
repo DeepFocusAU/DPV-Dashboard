@@ -800,6 +800,7 @@ class FakeRadio : public DpvPacketRadio {
   public:
     bool answers = true, asleep = true;
     int begins = 0, sends = 0;
+    bool isLong = false;
     DpvCommand command = {};
     void hear(uint16_t sender, uint16_t sequence, int rssi, uint8_t flags = 0, uint16_t energy = 50) {
       DpvTelemetry t = {sender, sequence, 4800, 100, energy, 20, flags};
@@ -808,7 +809,7 @@ class FakeRadio : public DpvPacketRadio {
       _waiting = !asleep;
     }
     void damage() { _frame.bytes[7] ^= 4; }
-    bool begin() override { begins++; asleep = !answers; return answers; }
+    bool begin(const DpvLoraRange &range) override { isLong = range.spreading == DPV_RANGE_LONG.spreading; begins++; _waiting = false; asleep = !answers; return answers; }
     void sleep() override { asleep = true; }
     bool send(const uint8_t *data, size_t length) override {
       CHECK(!asleep && dpvDecodeCommand(data, length, command));
@@ -831,17 +832,18 @@ class FakeRadio : public DpvPacketRadio {
 
 // Two senders, seen from a handset that hears both. A reading is lost if anything else
 // is on the air during it. Each may also be answered straight after its reading.
-static void testTwoSenders() {
-  const int READING = 165, ANSWER_END = 165 + 60 + 150 + 125;  // The latest an answer can end
+static void testTwoSenders(const DpvLoraRange &range) {
+  // The latest an answer can end. The timer runs from when the reading was heard.
+  const int READING = range.readingMs, ANSWER_END = READING + 150 + range.commandMs;
   int longest = 0;
-  for (uint32_t phase = 0; phase < 1000; phase += 25) {
+  for (uint32_t phase = 0; phase < range.intervalMs; phase += range.intervalMs / 40) {
     DpvSendTimer timers[2];
     uint32_t start[2] = {0, 0}, seed = 1 + phase, elapsed = 0;
     bool sending[2] = {false, false}, clean[2] = {true, true};
     int settled = 0;  // Seconds until the last loss
-    timers[0].start(1000);
-    timers[1].start(1000 + phase);
-    for (uint32_t now = 1000; elapsed < 600000; now += 5, elapsed += 5) {
+    timers[0].start(1000, range);
+    timers[1].start(1000 + phase, range);
+    for (uint32_t now = 1000; elapsed < 600u * range.intervalMs; now += 5, elapsed += 5) {
       for (int i = 0; i < 2; i++) {
         int other = 1 - i;
         if (sending[i] && now - start[i] >= (uint32_t)READING) {
@@ -857,14 +859,14 @@ static void testTwoSenders() {
           start[i] = now;
           clean[i] = !sending[other];
           if (sending[other]) clean[other] = false;
-          else if (elapsed > 60000) CHECK(now - start[other] >= (uint32_t)ANSWER_END);
+          else if (elapsed > 60u * range.intervalMs) CHECK(now - start[other] >= (uint32_t)ANSWER_END);
         }
       }
     }
     if (settled > longest) longest = settled;
   }
   printf("Two senders stop colliding within %d s\n", longest);
-  CHECK(longest < 45);
+  CHECK(longest < 45 * range.intervalMs / 1000);
 }
 
 static void testLora() {
@@ -925,6 +927,9 @@ static void testLora() {
   // Pairing takes the strongest, and then only listens to that one
   link.startPairing(now);
   for (int i = 0; i < 6; i++) second(i % 2 ? 0xA001 : 0xB002, i % 2 ? -90 : -60);
+  CHECK(link.pairing() && r.isLong);  // Then the same on long range
+  wait(11000);
+  CHECK(!r.isLong);
   uint16_t paired = 0;
   CHECK(!link.pairing() && link.takePaired(paired) && paired == 0xB002 && !link.takePaired(paired));
   second(); CHECK(!link.read(t, now) && !link.several(now));
@@ -940,12 +945,13 @@ static void testLora() {
   int begins = r.begins;
   wait(4500); CHECK(!link.read(t, now) && r.begins == begins);
   link.startPairing(now);
-  wait(5100); CHECK(link.pairingFailed() && !link.takePaired(paired));
-  wait(20000); CHECK(r.begins >= begins + 2 && r.begins <= begins + 3 && link.percentHeard(now) == 0);
+  wait(16100); CHECK(link.pairingFailed() && !link.takePaired(paired));
+  begins = r.begins;
+  wait(25000); CHECK(r.begins >= begins + 2 && r.begins <= begins + 3 && link.percentHeard(now) == 0);
   r.answers = false;
-  wait(12000); CHECK(!link.working());
+  wait(17000); CHECK(!link.working());
   r.answers = true;
-  wait(12000); CHECK(link.working());
+  wait(17000); CHECK(link.working());
 
   // Off in Compass mode
   link.setListening(false);
@@ -953,6 +959,103 @@ static void testLora() {
   link.setListening(true);
   wait(10);
   second(0xB002); CHECK(!r.asleep && link.read(t, now));
+}
+
+// A sender that is on one range at a time, and changes when it is told to
+struct FakeSender {
+  FakeRadio &radio;
+  DpvLoraDisplay &link;
+  bool isLong = false, obeys = true, inReach = true;
+  uint32_t now = 1000, nextAt = 1000, obeyAt = 0;
+  uint16_t sequence = 0;
+  int answered = 0;
+  void run(uint32_t ms) {
+    for (uint32_t end = now + ms; now < end; now += 10) {
+      if (now >= nextAt) {
+        nextAt += dpvLoraRange(isLong).intervalMs;
+        if (inReach && radio.isLong == isLong) radio.hear(0xA001, ++sequence, -90);
+      }
+      link.update(now);
+      if (radio.sends != answered) {
+        answered = radio.sends;
+        CHECK(radio.isLong == isLong);
+        if (obeys && radio.command.type == DPV_COMMAND_LONG_RANGE) obeyAt = now + dpvLoraRange(isLong).commandMs;
+      }
+      if (obeyAt && now >= obeyAt) {
+        CHECK(radio.isLong == isLong);  // The handset must not change over while still sending
+        isLong = radio.command.value == 1;
+        nextAt = now + 300 + dpvLoraRange(isLong).readingMs;
+        obeyAt = 0;
+      }
+    }
+  }
+};
+
+static void testLongRange() {
+  FakeRadio r;
+  DpvLoraDisplay link(r);
+  FakeSender sender = {r, link};
+  DpvTelemetry t;
+  link.setPaired(0xA001);
+  link.setLongRange(false);
+  link.begin();
+  sender.run(25000);
+  CHECK(!link.longRange() && link.percentHeard(sender.now) == 100 && r.sends == 0);
+
+  link.setLongRange(true);
+  sender.run(4500);  // One reading to answer, then the first on long range. The signal is never lost.
+  CHECK(sender.isLong && link.longRange() && link.read(t, sender.now) && r.sends == 1);
+  sender.run(70000);
+  CHECK(link.read(t, sender.now) && link.percentHeard(sender.now) == 100 && link.windowSeconds() == 60 && r.sends == 1);
+
+  // Out of reach for a while. The other range is only tried at times, and what comes back is found.
+  sender.inReach = false;
+  sender.run(200000);
+  CHECK(!link.read(t, sender.now) && link.percentHeard(sender.now) == 0 && link.longRange());
+  sender.inReach = true;
+  sender.run(30000);
+  CHECK(link.read(t, sender.now));
+
+  // The sender was changed by something else, or missed being told: the handset finds it and asks again
+  sender.isLong = false;
+  sender.run(75000);
+  CHECK(sender.isLong && link.longRange() && link.read(t, sender.now));
+
+  link.setLongRange(false);
+  sender.run(12000);
+  CHECK(!sender.isLong && !link.longRange() && link.read(t, sender.now) && !link.rangeRefused());
+
+  // Older sender firmware ignores it. The handset gives up, and stays with the sender.
+  sender.obeys = false;
+  link.setLongRange(true);
+  sender.run(120000);
+  int sends = r.sends;
+  sender.run(60000);
+  CHECK(link.rangeRefused() && !link.longRange() && r.sends == sends && link.percentHeard(sender.now) == 100);
+
+  // A new start with the wrong range
+  FakeRadio r2;
+  DpvLoraDisplay link2(r2);
+  FakeSender sender2 = {r2, link2};
+  sender2.isLong = true;
+  link2.setPaired(0xA001);
+  link2.setLongRange(false);
+  link2.begin();
+  sender2.run(30000);
+  CHECK(!sender2.isLong && !link2.longRange() && link2.read(t, sender2.now));
+
+  // Pairing finds a sender on either range. An unpaired handset never changes one.
+  FakeRadio r3;
+  DpvLoraDisplay link3(r3);
+  FakeSender sender3 = {r3, link3};
+  sender3.isLong = true;
+  link3.begin();
+  sender3.run(40000);
+  CHECK(link3.longRange() && r3.sends == 0);
+  link3.startPairing(sender3.now);
+  sender3.run(16100);
+  uint16_t paired = 0;
+  CHECK(link3.takePaired(paired) && paired == 0xA001 && link3.longRange());
 }
 
 static void testUi() {
@@ -1019,6 +1122,22 @@ static void testUi() {
     lora.radioTest = true;
     u.handle(UiNext, s, lora, now); CHECK(u.page() == DpvUi::PageRadio);
     u.handle(UiNext, s, lora, now); CHECK(u.page() == DpvUi::PageSettings);
+    // Radio range is only in the DPV menu of a LoRa handset
+    for (bool has : {true, false}) {
+      DpvUi v = u;
+      DpvSettings saved = s;
+      lora.radioTest = has;
+      v.handle(UiSelect, saved, lora, now);
+      while (v.item() != DpvUi::ItemDpvMenu) v.handle(UiNext, saved, lora, now);
+      v.handle(UiSelect, saved, lora, now);
+      while (v.item() != DpvUi::ItemRange && v.item() != DpvUi::ItemBack) v.handle(UiNext, saved, lora, now);
+      CHECK((v.item() == DpvUi::ItemRange) == has);
+      if (!has) continue;
+      v.handle(UiSelect, saved, lora, now);
+      v.handle(UiNext, saved, lora, now);
+      CHECK(!saved.longRange && v.handle(UiSelect, saved, lora, now).saveSettings && saved.longRange);
+      shot("zr-radio-setting", v, lora, saved);
+    }
   }
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageSettings && !ui.inMenu());
   ui.handle(UiNext, s, m, now); CHECK(ui.page() == DpvUi::PageMain);
@@ -1090,7 +1209,7 @@ static void testUi() {
   }
 
   // Every value can be stepped all the way round without leaving its limits
-  m.simulatorAllowed = true;
+  m.simulatorAllowed = m.radioTest = true;
   for (int i = 0; i < DpvUi::ItemBack; i++) {
     DpvUi::Item item = (DpvUi::Item)i;
     if (item == DpvUi::ItemDpvMenu || item == DpvUi::ItemHandsetMenu || item == DpvUi::ItemDiveMode ||
@@ -1112,6 +1231,7 @@ static void testUi() {
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
     CHECK(s.sleepAfter < SLEEP_COUNT);
   }
+  m.radioTest = s.longRange = false;
   {
     // Battery cells: NiMH first, then lead acid, then lithium, then back to not set
     DpvUi u;
@@ -1263,8 +1383,13 @@ static void screenshots() {
     r.radioRssi = -87; r.radioSnr = 9.5f; r.radioPercent = 95; r.radioSilentSeconds = 0;
     while (u.page() != DpvUi::PageRadio) u.handle(UiNext, s, r, 0);
     shot("zr-radio", u, r, s);
+    DpvSettings l = s;
+    l.longRange = true;
+    r.radioRefused = true;
+    shot("zr-radio-refused", u, r, l);
+    r.radioRefused = false; r.radioLong = true; r.radioWindowSeconds = 60;
     r.radioRssi = -128; r.radioSnr = -11.5f; r.radioPercent = 40; r.radioSilentSeconds = 3; r.banner = "NO DEPTH SENSOR";
-    shot("zr-radio-weak", u, r, s);
+    shot("zr-radio-weak", u, r, l);
     r.radioWorking = false; r.radioHeard = false;
     shot("zr-radio-none", u, r, s);
   }
@@ -1542,7 +1667,9 @@ int main(int argc, char **argv) {
   testMovement();
   testAutoSleep();
   testSleepAfterFullSimulator();
-  testTwoSenders();
+  testTwoSenders(DPV_RANGE_NORMAL);
+  testTwoSenders(DPV_RANGE_LONG);
+  testLongRange();
   testLora();
   {
     DpvApp app; DpvSettings s; DpvInputs in;

@@ -123,7 +123,8 @@ static const size_t DPV_COMMAND_SIZE = 8;
 
 enum DpvCommandType : uint8_t {
   DPV_COMMAND_SIMULATOR = 1,    // value 1 = on, 0 = off
-  DPV_COMMAND_RESET_ENERGY = 2  // value = token, 1-255
+  DPV_COMMAND_RESET_ENERGY = 2,  // value = token, 1-255
+  DPV_COMMAND_LONG_RANGE = 3     // value 1 = on, 0 = off. The sender changes its radio at once. LoRa only.
 };
 
 struct DpvCommand {

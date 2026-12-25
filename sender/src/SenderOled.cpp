@@ -68,7 +68,7 @@ static void showReadings(const SenderStatus &s) {
 // Under the title: how the radio is doing. The handset only answers to pass on a command.
 static void showLink(const SenderStatus &s) {
   char text[24];
-  snprintf(text, sizeof(text), "Sent %lu", (unsigned long)s.sentCount);
+  snprintf(text, sizeof(text), "Sent %lu%s", (unsigned long)s.sentCount, s.longRange ? " LONG" : "");
   line(1, text);
   snprintf(text, sizeof(text), "Fail %lu Up %lum", (unsigned long)s.failedCount, millis() / 60000);
   line(2, text);

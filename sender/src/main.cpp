@@ -16,6 +16,7 @@
 #include <Arduino.h>
 #ifdef DPV_RADIO_LORA
 #include <DpvLora.h>
+#include <Preferences.h>
 #include <DpvSendTimer.h>
 #include <SPI.h>
 #else
@@ -48,16 +49,21 @@ static DpvLoraSender radio(loraRadio);
 #else
 static DpvBleSender radio;
 #endif
+#ifdef DPV_RADIO_LORA
+#define RANGE_COMMANDS " | range long | range normal"
+#else
+#define RANGE_COMMANDS ""
+#endif
 #ifdef DPV_BATTERY_SENSOR
 static BatterySource battery;
-static const char *COMMANDS = "Commands: sim on | sim off | zero | volts 25.2 | amps 8.4 | flip | cal | cal clear"
+static const char *COMMANDS = "Commands: sim on | sim off" RANGE_COMMANDS " | zero | volts 25.2 | amps 8.4 | flip | cal | cal clear"
 #ifdef DPV_ADS1115
                               " | ads | inputs 0 1"
 #endif
     ;
 #else
 static NoSensorSource battery;
-static const char *COMMANDS = "Commands: sim on | sim off";
+static const char *COMMANDS = "Commands: sim on | sim off" RANGE_COMMANDS;
 #endif
 static SimulatedSource simulated;
 static ReadingSource *source = &battery;
@@ -68,6 +74,25 @@ static SenderStatus status;
 static DpvTelemetry reading = {};
 #ifdef DPV_RADIO_LORA
 static DpvSendTimer timer;
+
+// The handset chooses, and it is kept over a restart
+static void setLongRange(bool on) {
+  if (on == radio.longRange()) return;
+  Preferences p;
+  if (!p.begin("radio", false) || !p.putBool("long", on)) Serial.println("ERROR: radio range not saved");
+  p.end();
+  bool ok = radio.setLongRange(on);
+  timer.start(millis() + 300, dpvLoraRange(on));  // The handset changes over first
+  Serial.printf("Radio range %s%s\n", on ? "LONG" : "normal", ok ? "" : "  ERROR: radio did not start correctly");
+}
+
+static bool loadLongRange() {
+  Preferences p;
+  if (!p.begin("radio", true)) return false;  // Nothing saved yet
+  bool on = p.getBool("long", false);
+  p.end();
+  return on;
+}
 #else
 static uint32_t nextReadingAt = 0;
 #endif
@@ -140,6 +165,10 @@ static void readSerial() {
 #endif
     if (line == "sim on") setSimulator(true);
     else if (line == "sim off") setSimulator(false);
+#ifdef DPV_RADIO_LORA
+    else if (line == "range long") setLongRange(true);  // Until a paired handset sets it again
+    else if (line == "range normal") setLongRange(false);
+#endif
 #ifdef DPV_BATTERY_SENSOR
     else if (line == "zero" || line.startsWith("volts ") || line.startsWith("amps ")) {
       if (source != &battery) Serial.println("Type sim off first, and wait a few seconds");
@@ -182,7 +211,11 @@ void setup() {
 #ifdef DPV_RADIO_LORA
   SPI.begin(SCK, MISO, MOSI);
 #endif
+#ifdef DPV_RADIO_LORA
+  bool ok = radio.begin(reading.senderId, loadLongRange());
+#else
   bool ok = radio.begin(reading.senderId);
+#endif
   Serial.printf("\nDPV SENDER, id %04X\n", reading.senderId);
   if (!ok) Serial.println("ERROR: radio did not start correctly");
 #ifdef DPV_HAS_SCREEN
@@ -194,7 +227,7 @@ void setup() {
   setSimulator(true);
 #endif
 #ifdef DPV_RADIO_LORA
-  timer.start(millis());
+  timer.start(millis(), dpvLoraRange(radio.longRange()));
 #else
   nextReadingAt = millis();
 #endif
@@ -209,6 +242,9 @@ void loop() {
 #ifdef DPV_RADIO_LORA
     status.commandRssi = radio.signal().rssi;
 #endif
+#endif
+#ifdef DPV_RADIO_LORA
+    if (command.type == DPV_COMMAND_LONG_RANGE) setLongRange(command.value == 1);
 #endif
     static uint8_t lastResetToken = 0;
     if (command.type == DPV_COMMAND_SIMULATOR) setSimulator(command.value == 1);
@@ -238,6 +274,9 @@ void loop() {
 #ifdef DPV_HAS_SCREEN
     status.reading = reading;
     status.sent = ok;
+#ifdef DPV_RADIO_LORA
+    status.longRange = radio.longRange();
+#endif
     if (ok) status.sentCount++;
     else status.failedCount++;
     senderScreenShow(status);

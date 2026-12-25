@@ -16,7 +16,6 @@ static const uint32_t FULL_HANDSET_BATTERY_MS = 10 * 60 * 1000;
 static const uint32_t FULL_LIMIT_MS = 30 * 60 * 1000;
 
 // A sender is normally heard within a second or two, so before that nothing is wrong
-static const uint32_t FIND_DPV_MS = 5000;
 // The depth sensor needs about 0.3 s to start
 static const uint32_t FIND_DEPTH_MS = 1500;
 
@@ -227,7 +226,7 @@ bool DpvApp::lookingForDpv(const DpvInputs &in, const DpvSettings &settings) {
     _lookingFor = settings.pairedSender;
   }
   if (in.linkFresh) _dpvHeard = true;
-  return !_dpvHeard && in.now - _lookingSince < FIND_DPV_MS;
+  return !_dpvHeard && in.now - _lookingSince < in.dpvLostMs;
 }
 
 void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs, bool noVoltage) {

@@ -18,16 +18,10 @@
 #include "DpvLoraDisplay.h"
 #include "DpvPacketRadio.h"
 
-// Both ends must use the same values
+// Both ends must use the same values, and those in DpvLoraRange.h
 static const float DPV_LORA_MHZ = 433.92f;
-static const float DPV_LORA_BANDWIDTH_KHZ = 125;
-static const uint8_t DPV_LORA_SPREADING = 9;  // A reading takes 0.17 s to send. Each step up doubles that.
-static const uint8_t DPV_LORA_CODING = 5;     // 4/5
-static const uint32_t DPV_LORA_READING_MS = 165;  // To send one, with the settings above
+static const uint8_t DPV_LORA_CODING = 5;  // 4/5
 static const uint8_t DPV_LORA_SYNC_WORD = 0x12;
-// Australia allows 25 mW (14 dBm) EIRP at 433.05 to 434.79 MHz, which includes the
-// antenna's gain. This leaves room for a 4 dBi antenna.
-static const int8_t DPV_LORA_POWER_DBM = 10;
 
 class PhysicalLayer;
 
@@ -38,7 +32,7 @@ class DpvLoraRadio : public DpvPacketRadio {
     // SX1262 needs them all.
     explicit DpvLoraRadio(int cs, int reset = -1, int irq = -1, int busy = -1)
         : _cs(cs), _reset(reset), _irq(irq), _busy(busy) {}
-    bool begin() override;
+    bool begin(const DpvLoraRange &range) override;
     void sleep() override;
     bool send(const uint8_t *data, size_t length) override;
     size_t receive(uint8_t *data, size_t size, DpvSignal &signal) override;
@@ -51,12 +45,15 @@ class DpvLoraRadio : public DpvPacketRadio {
     bool _sending = false;
     bool _missing = false;  // Did not answer at the last start
     uint32_t _sentAt = 0;
+    uint32_t _sendTimeoutMs = 0;
 };
 
 class DpvLoraSender {
   public:
     explicit DpvLoraSender(DpvPacketRadio &radio) : _radio(radio) {}
-    bool begin(uint16_t senderId);
+    bool begin(uint16_t senderId, bool longRange);
+    bool setLongRange(bool on);  // Stops anything being sent or received
+    bool longRange() const { return _long; }
     // Restarts the radio if it has stopped working
     bool publish(const DpvTelemetry &reading);
     // True once for each command addressed to this sender. Call often.
@@ -69,6 +66,7 @@ class DpvLoraSender {
     DpvPacketRadio &_radio;
     DpvSignal _signal;
     uint16_t _id = 0;
+    bool _long = false;
     bool _otherHeard = false;
     uint32_t _otherStartedAt = 0;
 };

@@ -7,6 +7,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "DpvLoraRange.h"
 
 struct DpvSignal {
   int rssi = 0;   // Strength, dBm
@@ -17,7 +18,7 @@ class DpvPacketRadio {
   public:
     virtual ~DpvPacketRadio() {}
     // Starts listening. Also used to restart it. False if the radio does not answer.
-    virtual bool begin() = 0;
+    virtual bool begin(const DpvLoraRange &range) = 0;
     virtual void sleep() = 0;  // Until begin()
     // Returns before the packet has gone. Listens again by itself after it.
     virtual bool send(const uint8_t *data, size_t length) = 0;

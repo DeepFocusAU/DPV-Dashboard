@@ -4,7 +4,7 @@
 #include <RadioLib.h>
 #include <SPI.h>
 
-static const uint32_t SEND_TIMEOUT_MS = 800;  // Several times what a reading takes
+static const float CURRENT_LIMIT_MA = 100;  // RadioLib sets 60, which could hold the power down at 12 dBm
 
 #ifdef DPV_LORA_SX1262
 typedef SX1262 Chip;
@@ -15,9 +15,10 @@ typedef SX1278 Chip;
 
 static uint32_t pinOrNone(int pin) { return pin < 0 ? RADIOLIB_NC : (uint32_t)pin; }
 
-bool DpvLoraRadio::begin() {
+bool DpvLoraRadio::begin(const DpvLoraRange &range) {
   if (!_chip) _chip = new Chip(new Module(pinOrNone(_cs), pinOrNone(_irq), pinOrNone(_reset), pinOrNone(_busy), SPI));
   _sending = false;
+  _sendTimeoutMs = 2 * range.readingMs + 400;
   Chip *chip = static_cast<Chip *>(_chip);
 #ifndef DPV_LORA_SX1262
   // RadioLib looks for a missing chip for 0.16 s, which would hold up the screen at every retry.
@@ -28,13 +29,14 @@ bool DpvLoraRadio::begin() {
         version != RADIOLIB_SX1278_CHIP_VERSION_RFM9X) return false;
   }
 #endif
-  int state = chip->begin(DPV_LORA_MHZ, DPV_LORA_BANDWIDTH_KHZ, DPV_LORA_SPREADING, DPV_LORA_CODING,
-                          DPV_LORA_SYNC_WORD, DPV_LORA_POWER_DBM, 8
+  int state = chip->begin(DPV_LORA_MHZ, range.bandwidthKhz, range.spreading, DPV_LORA_CODING,
+                          DPV_LORA_SYNC_WORD, range.powerDbm, 8
 #ifdef DPV_LORA_SX1262
                           , TCXO_VOLTS
 #endif
   );
   _missing = state == RADIOLIB_ERR_CHIP_NOT_FOUND;
+  if (state == RADIOLIB_ERR_NONE) state = chip->setCurrentLimit(CURRENT_LIMIT_MA);
   if (state == RADIOLIB_ERR_NONE) state = _chip->startReceive();
   if (state != RADIOLIB_ERR_NONE) Serial.printf("ERROR: LoRa radio did not start, RadioLib code %d\n", state);
   return state == RADIOLIB_ERR_NONE;
@@ -57,7 +59,7 @@ bool DpvLoraRadio::finishSending() {
 
 bool DpvLoraRadio::send(const uint8_t *data, size_t length) {
   if (!_chip) return false;
-  if (!finishSending() && millis() - _sentAt < SEND_TIMEOUT_MS) return false;
+  if (!finishSending() && millis() - _sentAt < _sendTimeoutMs) return false;
   if (_sending) return _sending = false;  // The last one never went, so the radio needs a restart
   if (_chip->startTransmit(data, length) != RADIOLIB_ERR_NONE) return false;
   _sending = true;
@@ -77,15 +79,20 @@ size_t DpvLoraRadio::receive(uint8_t *data, size_t size, DpvSignal &signal) {
   return length;
 }
 
-bool DpvLoraSender::begin(uint16_t senderId) {
+bool DpvLoraSender::begin(uint16_t senderId, bool longRange) {
   _id = senderId;
-  return _radio.begin();
+  return setLongRange(longRange);
+}
+
+bool DpvLoraSender::setLongRange(bool on) {
+  _long = on;
+  return _radio.begin(dpvLoraRange(_long));
 }
 
 bool DpvLoraSender::publish(const DpvTelemetry &reading) {
   DpvFrame frame = dpvEncode(reading);
   if (_radio.send(frame.bytes, DPV_FRAME_SIZE)) return true;
-  return _radio.begin() && _radio.send(frame.bytes, DPV_FRAME_SIZE);
+  return _radio.begin(dpvLoraRange(_long)) && _radio.send(frame.bytes, DPV_FRAME_SIZE);
 }
 
 bool DpvLoraSender::takeCommand(DpvCommand &command) {
@@ -95,7 +102,7 @@ bool DpvLoraSender::takeCommand(DpvCommand &command) {
   DpvTelemetry other = {};
   if (dpvDecode(data, length, other)) {
     _otherHeard = true;
-    _otherStartedAt = millis() - DPV_LORA_READING_MS;
+    _otherStartedAt = millis() - dpvLoraRange(_long).readingMs;
   }
   DpvCommand c = {};
   if (!dpvDecodeCommand(data, length, c) || c.senderId != _id) return false;

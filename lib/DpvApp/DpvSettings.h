@@ -58,6 +58,7 @@ struct DpvSettings : DpvProfile {
   uint8_t sleepAfter = 3;          // Index into SLEEP_MINUTES
   bool flipScreen = false;
   uint16_t pairedSender = 0;       // 0 = not paired
+  bool longRange = false;          // Of the LoRa radio, see DpvLoraRange.h
 
   bool doubles() const { return diveMode == DiveDoubles; }
   bool compassOnly() const { return diveMode == DiveCompass; }

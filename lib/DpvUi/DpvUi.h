@@ -31,7 +31,7 @@ class DpvUi {
 
     enum Item {
       ItemDpvMenu, ItemHandsetMenu,
-      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu,
+      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu, ItemRange,
       ItemSingle, ItemCruiseSingle, ItemMaxSingle, ItemDoubles, ItemCruiseDoubles, ItemMaxDoubles,
       ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemBack, ItemCount
     };
@@ -57,7 +57,7 @@ class DpvUi {
     void renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
-    void renderRadio(Canvas &c, const DpvModel &m) const;
+    void renderRadio(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void valueText(Item item, const DpvModel &m, const DpvSettings &s, char *out, size_t size) const;
 

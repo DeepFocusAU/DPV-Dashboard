@@ -9,23 +9,25 @@
 #ifndef DpvSendTimer_h
 #define DpvSendTimer_h
 
-#include <stdint.h>
+#include "DpvLoraRange.h"
 
 class DpvSendTimer {
   public:
-    static const uint32_t INTERVAL_MS = 1000;
-    static const uint32_t VARIATION_MS = 100;  // Either way
-
-    void start(uint32_t now) { _next = now; }
+    // Also when the range changes
+    void start(uint32_t now, const DpvLoraRange &range) {
+      _next = now;
+      _interval = range.intervalMs;
+      _variation = range.variationMs;
+    }
     bool due(uint32_t now) const { return (int32_t)(now - _next) >= 0; }
     void sent(uint32_t now, uint32_t random) {
-      _next = now + INTERVAL_MS - VARIATION_MS + random % (2 * VARIATION_MS + 1);
+      _next = now + _interval - _variation + random % (2 * _variation + 1);
     }
     // With the time it started sending
-    void heardOther(uint32_t startedAt) { _next = startedAt + INTERVAL_MS / 2; }
+    void heardOther(uint32_t startedAt) { _next = startedAt + _interval / 2; }
 
   private:
-    uint32_t _next = 0;
+    uint32_t _next = 0, _interval = 1000, _variation = 0;
 };
 
 #endif
