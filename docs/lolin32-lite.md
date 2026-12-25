@@ -10,6 +10,10 @@ The pages, settings and sleep are the same. **This has been compiled, but not ru
 
 ## Wiring
 
+![Wiring diagram](lolin32-lite.svg)
+
+The board has one 3V pin and one G pin, so all the 3V wires join there, and all the grounds.
+
 | Part | Board pins |
 |---|---|
 | MSP2008 screen | SCL 18, SDA 23, CS 14, DC 27, RES 33, BLK 32, VCC 3V, GND |
