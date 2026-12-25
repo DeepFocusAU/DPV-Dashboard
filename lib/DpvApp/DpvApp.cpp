@@ -83,7 +83,7 @@ void DpvApp::simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettin
   float before = _battery.wattHours;
   _battery.step(elapsed);
   _battery.wattHours = fminf(before + (_battery.wattHours - before) * FULL_BATTERY_SPEED, DpvBatterySim::CAPACITY_WH);
-  float volts = settings.cells ? settings.cells / 12.0f : 1;  // The simulated battery has 12 cells
+  float volts = settings.cells ? settings.fullVolts() / (12 * 4.2f) : 1;  // The simulated battery has 12 lithium cells
   float watts = settings.maxWatts ? settings.maxWatts / SIM_MAX_WATTS : 1;
   float capacity = settings.capacityWh ? settings.capacityWh / DpvBatterySim::CAPACITY_WH : 1;
   in.telemetry = DpvTelemetry();

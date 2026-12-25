@@ -23,17 +23,22 @@ enum DiveMode : uint8_t {
 
 // Describes one DPV. Saved separately for each one, by its sender's id, and
 // swapped when a different sender is paired.
+static const uint8_t FEWEST_CELLS = 6, MOST_CELLS = 24;  // Lithium
+static const uint8_t NIMH_34S = 34;                      // Any other number of cells is lithium
+
 struct DpvProfile {
   uint16_t capacityWh = 0;         // 0 = not set, so no percentage or range is shown
-  uint8_t cells = 0;               // Lithium cells in series, 0 = not set
+  uint8_t cells = 0;               // In series: lithium, or NIMH_34S. 0 = not set
   uint16_t maxWatts = 0;           // Motor at full power, 0 = FULL_POWER_AMPS at the pack's present voltage
   uint8_t whPer100mSingle = 0;     // 0 = not set
   uint8_t whPer100mDoubles = 0;    // 0 = not set
+
+  bool nimh() const { return cells == NIMH_34S; }
+  float emptyVolts() const { return cells * (nimh() ? 1.0f : 3.0f); }
+  float fullVolts() const { return cells * (nimh() ? 1.5f : 4.2f); }  // NiMH while charging
 };
 
 static const uint8_t FULL_POWER_AMPS = 50;
-static const float CELL_EMPTY_VOLTS = 3.0f;
-static const float CELL_FULL_VOLTS = 4.2f;
 
 // Saved on the display. The simulator mode is saved separately, as a real dive
 // turns it off.

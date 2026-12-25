@@ -312,7 +312,7 @@ static void testFullSimulator() {
     const DpvModel &m = app.model();
     CHECK(m.simulator == SimulatorFull && !m.banner && !m.dpvMessage);
     CHECK(m.depthValid && m.headingValid && m.attitudeValid && m.chargeValid && m.rangeValid && m.motorValid);
-    CHECK(m.volts >= 14 * CELL_EMPTY_VOLTS && m.volts <= 14 * CELL_FULL_VOLTS + 0.05f);
+    CHECK(m.volts >= s.emptyVolts() && m.volts <= s.fullVolts() + 0.05f);
     depth.add(m.depth); pressure.add(m.pressure); temperature.add(m.waterTemperature); heading.add(m.heading);
     roll.add(m.roll); pitch.add(m.pitch); charge.add(m.chargePercent); motor.add(m.motorPercent);
     volts.add(m.volts); handset.add(m.handsetPercent);
@@ -940,10 +940,24 @@ static void testUi() {
       ui.handle(UiSelect, s, m, now);
       for (int i = 0; ui.editing() && i < 13; i++) ui.handle(UiNext, s, m, now);
     }
-    CHECK(s.cells <= 24 && s.maxWatts < 4000);
+    CHECK((s.cells <= MOST_CELLS || s.nimh()) && s.maxWatts < 4000);
     CHECK(s.capacityWh < 4000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
     CHECK(s.sleepAfter < SLEEP_COUNT);
+  }
+  {
+    // Battery cells: NiMH is the first choice, then lithium, then back to not set
+    DpvUi u;
+    DpvSettings d;
+    u.handle(UiSelect, d, m, now);
+    select(u, DpvUi::ItemCells, d, m, now);
+    u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.render(canvas, m, d); u.handle(UiSelect, d, m, now);
+    CHECK(!u.editing() && d.nimh() && d.emptyVolts() == 34 && d.fullVolts() == 51);
+    u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.handle(UiSelect, d, m, now);
+    CHECK(d.cells == 6 && !d.nimh() && d.emptyVolts() == 18);
+    d.cells = 24;
+    u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.handle(UiSelect, d, m, now);
+    CHECK(d.cells == 0);
   }
   // Back to the first menu, then out with a second press
   select(ui, DpvUi::ItemPair, s, m, now); select(ui, DpvUi::ItemBack, s, m, now);
@@ -1171,6 +1185,12 @@ static void screenshots() {
   {
     DpvUi u = ui;
     DpvSettings d = s;
+    {
+      DpvSettings nimh = d;
+      nimh.cells = NIMH_34S; nimh.maxWatts = 900;
+      DpvUi menu = u;
+      select(menu, DpvUi::ItemCells, nimh, m); shot("zs-nimh", menu, m, nimh);
+    }
     select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);
     select(u, DpvUi::ItemSingle, d, m); shot("ze-dpv-menu-end", u, m, d);
     select(u, DpvUi::ItemResetCharge, d, m);

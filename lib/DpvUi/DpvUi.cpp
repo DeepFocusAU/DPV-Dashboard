@@ -211,7 +211,11 @@ void DpvUi::step(const DpvSettings &settings) {
       if (settings.compassOnly() && _draftSimulator == SimulatorSender) _draftSimulator = SimulatorFull;  // No sender
       break;
     case ItemCapacity: _draft.capacityWh = stepDigit(_draft.capacityWh, digits, _digit); break;
-    case ItemCells: _draft.cells = _draft.cells == 0 ? 6 : (_draft.cells >= 24 ? 0 : _draft.cells + 1); break;
+    case ItemCells:  // NiMH comes first, as it is a long way past the lithium packs
+      if (_draft.cells == 0) _draft.cells = NIMH_34S;
+      else if (_draft.nimh()) _draft.cells = FEWEST_CELLS;
+      else _draft.cells = _draft.cells >= MOST_CELLS ? 0 : _draft.cells + 1;
+      break;
     case ItemMaxWatts: _draft.maxWatts = stepDigit(_draft.maxWatts, digits, _digit); break;
     case ItemSingle: _draft.whPer100mSingle = stepDigit(_draft.whPer100mSingle, digits, _digit); break;
     case ItemDoubles: _draft.whPer100mDoubles = stepDigit(_draft.whPer100mDoubles, digits, _digit); break;
@@ -259,7 +263,7 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       break;
     case ItemCells:
       if (s.cells) {
-        snprintf(out, size, "%uS  %.0f-%.0f V", s.cells, s.cells * CELL_EMPTY_VOLTS, s.cells * CELL_FULL_VOLTS);
+        snprintf(out, size, "%s%uS  %.0f-%.0f V", s.nimh() ? "NiMH " : "", s.cells, s.emptyVolts(), s.fullVolts());
         return;
       }
       text = "Not set";
@@ -589,7 +593,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
 
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.volts);
   bool outside = m.dpvValid && s.cells &&
-                 (m.volts < s.cells * CELL_EMPTY_VOLTS || m.volts > s.cells * (CELL_FULL_VOLTS + 0.05f));
+                 (m.volts < s.emptyVolts() || m.volts > s.fullVolts() * 1.012f);
   large(10, at.middle, "VOLTS", AlignLeft, outside ? INK_RED : INK_WHITE);
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.amps);
   large(160, at.middle, "AMPS", AlignCentre);
