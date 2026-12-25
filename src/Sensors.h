@@ -1,7 +1,7 @@
 /*
   Sensors.h - Depth sensor (Blue Robotics Bar30 or Bar02) and motion sensor
-  (Adafruit LSM9DS1). Both are on one I2C bus, so one background task reads
-  both, 50 times a second for motion and about 8 times a second for depth.
+  (Adafruit LSM9DS1). Each can have its own I2C bus, or they can share one, so
+  one background task reads both, 50 times a second for motion and about 8 times a second for depth.
 */
 #ifndef Sensors_h
 #define Sensors_h

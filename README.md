@@ -21,13 +21,25 @@ wiring and range test.
 |---|---|
 | Adafruit 2.0" screen | SCK 18, MOSI 23, LCD CS 14, D/C 27, RESET 33, VIN 3.3 V, GND. Optional: BACKLIGHT 32 |
 | or LOLIN 2.4" screen | TFT port cable, which uses the same pins |
-| NEXT button | GPIO 2 to 3.3 V |
-| SELECT button | GPIO 25 to 3.3 V |
-| Blue Robotics Bar30 | SDA 21, SCL 22, 3.3 V |
-| Adafruit LSM9DS1 | SDA 21, SCL 22, 3.3 V |
+| or MSP2008 2.0" screen | TFT port cable, see the diagram |
+| NEXT button | GPIO 2 to GPIO 15 |
+| SELECT button | GPIO 25 to GPIO 13 |
+| Blue Robotics Bar30 | SDA (white) 19, SCL (green) 4, 3.3 V, GND. With the LOLIN 2.4" screen: SDA 21, SCL 22 |
+| Adafruit LSM9DS1 | SDA 21, SCL 22, 3.3 V, GND |
+| Ra-02 LoRa module, if used | See [docs/lora.md](docs/lora.md) |
+
+![Wiring diagram](docs/handset-d32pro.svg)
+
+Every wire runs from a pin to a pin. The Bar30 has no pull-ups of its own, so it uses the two on GPIO 19 and 4 that
+the D32 Pro has for its microSD slot. **Leave the slot empty.** The firmware holds GPIO 13 and 15 high for the
+buttons, also in deep sleep, and a button wired to 3.3 V instead still works. This wiring has not been tried on
+hardware yet.
 
 Without the BACKLIGHT wire the Adafruit screen works, but at full brightness only, and turning the screen
 off blanks the picture and leaves the backlight on.
+
+A smaller LOLIN32 Lite type board with an MSP2008 2.0" screen can take the place of the D32 Pro: see
+[docs/lolin32-lite.md](docs/lolin32-lite.md). It has not been tried on hardware yet.
 
 A Bar02 needs `DEPTH_MODEL` changed in `src/Sensors.cpp`. A Bar100 is not supported. How the LSM9DS1
 is mounted is set in the same file.
@@ -36,12 +48,14 @@ is mounted is set in the same file.
 
     pio run -t upload                (handset with Adafruit 2.0" screen)
     pio run -e lolin_24 -t upload    (handset with LOLIN 2.4" screen)
+    pio run -e lite_20 -t upload     (smaller handset: LOLIN32 Lite with MSP2008 screen)
     pio run -d sender -t upload      (sender, T-Display)
     pio run -d sender -e c3_oled -t upload    (test sender, ESP32-C3 with OLED)
 
 For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering either one.**
 
     pio run -e adafruit_20_lora -t upload     (handset)
+    pio run -e lite_20_lora -t upload         (smaller handset)
     pio run -d sender -e heltec_v2 -t upload  (sender, Heltec V1 or V2 and clones)
     pio run -d sender -e heltec_v3 -t upload  (sender, Heltec V3 and clones)
 

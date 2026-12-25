@@ -38,16 +38,16 @@ NO VOLTS if it reads under 10 V, or NO RADIO if the LoRa chip is not working.
 An Ai-Thinker Ra-02 (SX1278, 433 MHz, 3.3 V) on a blue "LoRa-02" breakout. It works with either sender. RST and
 all the DIO pins stay unconnected, as the handset asks it over SPI whether anything has arrived.
 
-| Marked on the breakout | D32 Pro pin | |
-|---|---|---|
-| 3.3V | 3V | Not 5 V |
-| GND | GND | Any one of them |
-| SCK | 18 | Shared with the screen |
-| MOSI | 23 | Shared with the screen |
-| MISO | 19 | |
-| NSS | 26 | |
+| Marked on the breakout | D32 Pro pin | Wire | |
+|---|---|---|---|
+| 3.3V | 3V | Orange | Not 5 V |
+| GND | GND | Grey | Any one of them |
+| SCK | 18 | Yellow | Shared with the screen |
+| MISO | 34 | Green | Was 19, which the depth sensor now uses. On a LOLIN32 Lite it is still 19 |
+| MOSI | 23 | Blue | Shared with the screen |
+| NSS | 26 | Purple | |
 
-Leave the D32 Pro's microSD slot empty, as it uses the same wires.
+Leave the D32 Pro's microSD slot empty, as it uses the same wires as the screen, LoRa module and depth sensor.
 
 The LoRa firmware has one more page, after the DPV power page. Settings and pairing work as with
 Bluetooth.

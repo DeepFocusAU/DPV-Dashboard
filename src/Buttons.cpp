@@ -42,6 +42,10 @@ static void pollAll(void *) {
 }
 
 void buttonsBegin() {
+  for (int pin : {PIN_NEXT_SUPPLY, PIN_SELECT_SUPPLY}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, HIGH);
+  }
   pinMode(PIN_BUTTON_NEXT, INPUT_PULLDOWN);
   pinMode(PIN_BUTTON_SELECT, INPUT_PULLDOWN);
   queue = xQueueCreate(8, sizeof(UiEvent));

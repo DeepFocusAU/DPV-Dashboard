@@ -253,6 +253,7 @@ void setup() {
   pinMode(PIN_LORA_CS, OUTPUT);
   digitalWrite(PIN_LORA_CS, HIGH);
   sleepReleasePins();
+  SPI.begin(SCK, PIN_LORA_MISO, MOSI);  // First, as the screen and LoRa libraries would use the default pins
   settings = settingsLoad();
   ledcSetup(BACKLIGHT_CHANNEL, 5000, 8);
   ledcAttachPin(TFT_LED, BACKLIGHT_CHANNEL);

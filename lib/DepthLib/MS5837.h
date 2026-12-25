@@ -38,6 +38,7 @@ THE SOFTWARE.
 #define MS5837_H_BLUEROBOTICS
 
 #include "Arduino.h"
+#include <Wire.h>
 
 class MS5837 {
 public:
@@ -48,7 +49,8 @@ public:
 	static const uint8_t MS5837_30BA;
 	static const uint8_t MS5837_02BA;
 
-	MS5837();
+	/** The bus must already be started. */
+	explicit MS5837(TwoWire &wire = Wire);
 
 	bool init();
 
@@ -92,6 +94,7 @@ public:
 	float altitude();
 
 private:
+	TwoWire &_wire;
 	/** 0 if it failed, which is also what the sensor sends if no conversion was done */
 	uint32_t readAdc();
 	uint16_t C[8];

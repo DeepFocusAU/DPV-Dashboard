@@ -32,7 +32,9 @@ static_assert(PIN_BUTTON_NEXT == 2 && PIN_BUTTON_SELECT == 25, "Change BOTH_BUTT
 static const uint32_t BOTH_BUTTONS = BIT(RTCIO_GPIO2_CHANNEL) | BIT(RTCIO_GPIO25_CHANNEL);
 
 static const gpio_num_t HELD_PINS[] = {(gpio_num_t)TFT_LED, (gpio_num_t)TFT_CS, (gpio_num_t)TFT_RST,
-                                       (gpio_num_t)PIN_LORA_CS};
+                                       (gpio_num_t)PIN_LORA_CS,
+                                       // Still needed while asleep, for the buttons to wake it
+                                       (gpio_num_t)PIN_NEXT_SUPPLY, (gpio_num_t)PIN_SELECT_SUPPLY};
 
 // Only registers, ROM functions and RTC memory can be used here
 static void RTC_IRAM_ATTR wakeStub() {
