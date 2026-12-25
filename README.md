@@ -29,6 +29,9 @@ wiring and range test.
 Without the BACKLIGHT wire the Adafruit screen works, but at full brightness only, and turning the screen
 off blanks the picture and leaves the backlight on.
 
+A smaller LOLIN32 Lite type board with an MSP2008 2.0" screen can take the place of the D32 Pro: see
+[docs/lolin32-lite.md](docs/lolin32-lite.md). It has not been tried on hardware yet.
+
 A Bar02 needs `DEPTH_MODEL` changed in `src/Sensors.cpp`. A Bar100 is not supported. How the LSM9DS1
 is mounted is set in the same file.
 
@@ -36,12 +39,14 @@ is mounted is set in the same file.
 
     pio run -t upload                (handset with Adafruit 2.0" screen)
     pio run -e lolin_24 -t upload    (handset with LOLIN 2.4" screen)
+    pio run -e lite_20 -t upload     (smaller handset: LOLIN32 Lite with MSP2008 screen)
     pio run -d sender -t upload      (sender, T-Display)
     pio run -d sender -e c3_oled -t upload    (test sender, ESP32-C3 with OLED)
 
 For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering either one.**
 
     pio run -e adafruit_20_lora -t upload     (handset)
+    pio run -e lite_20_lora -t upload         (smaller handset)
     pio run -d sender -e heltec_v2 -t upload  (sender, Heltec V1 or V2 and clones)
     pio run -d sender -e heltec_v3 -t upload  (sender, Heltec V3 and clones)
 
