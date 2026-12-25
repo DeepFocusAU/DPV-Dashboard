@@ -48,7 +48,7 @@ For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering e
 
 `heltec_v2_sensor` reads an ACS758-050B current sensor board in the pack positive and a 100k and 3.9k divider
 for the volts, on any pack from 24 V lead acid to 14S lithium. Wiring is in `docs/sender-sensing/README.md`. Calibrate it over USB before first use:
-`zero` with the motor off, then `volts 25.2` with what a multimeter shows. `flip` swaps the direction if amps show
+`zero` with the motor off, then `volts 25.2` with what a multimeter shows. `amps 8.4` does the same with an ammeter. `flip` swaps the direction if amps show
 negative with the motor running. The energy count is saved, charging takes energy off it, and it is not counted
 while the simulator is on. Less than 1 A counts as none. Pins, resistors and limits are build flags in
 `sender/src/BatterySource.h`. Test the code on a PC with `tools/battery-meter-test/run.sh`.

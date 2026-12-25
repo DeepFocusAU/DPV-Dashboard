@@ -59,7 +59,8 @@ Over USB, with the motor off. Type `sim off` first if the simulator is on.
 1. `zero`, then wait 10 seconds. Expect about 1650 mV. About 400 mV means the sensor is the one-way U version, which this
    build does not support.
 2. `volts 25.2`, with what a multimeter shows on the pack.
-3. `cal` shows what is saved, and `cal clear` goes back to the defaults.
+3. `amps 8.4`, with what an ammeter in series shows at a steady load of at least 3 A. The more current, the better.
+4. `cal` shows what is saved, and `cal clear` goes back to the defaults.
 
 ## Limits
 

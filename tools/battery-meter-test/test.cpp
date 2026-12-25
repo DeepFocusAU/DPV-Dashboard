@@ -9,7 +9,7 @@ static int failures = 0;
 
 // The pretend hardware
 static const double SUPPLY = DPV_ZERO_MV * 2 / DPV_AMPS_SHARE;  // Of the sensor
-static double packVolts = 0, packAmps = 0, supply = SUPPLY, adcError = 1, offsetMv = 0, noise = 0, ripple = 0;
+static double packVolts = 0, packAmps = 0, sensorGain = 1, supply = SUPPLY, adcError = 1, offsetMv = 0, noise = 0, ripple = 0;
 static bool batteryOnMinus = true;
 static double bottomOhms = DPV_DIVIDER_BOTTOM;
 
@@ -19,7 +19,7 @@ static double pinMillivolts(bool ampsPin) {
   double wobble = ((n >> 8) % 2001 / 1000.0 - 1) * noise, mv;
   if (ampsPin) {
     double amps = packAmps + ((n >> 20) & 1 ? ripple : -ripple);  // Motor controller pulses
-    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * 0.04 * supply / 5 + offsetMv * SUPPLY / 3300;
+    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * sensorGain * 0.04 * supply / 5 + offsetMv * SUPPLY / 3300;
     mv = fmin(fmax(mv, 100), supply - 100);  // The sensor can't reach its supply or ground
     mv *= DPV_AMPS_SHARE;
   } else {
@@ -117,7 +117,18 @@ int main() {
     pack(58.8, 0); second(s, 0); check(near(t.centivolts, 5880, 20), "and at another voltage");
     float good2 = savedValues["volts"];
     s.calibrateVolts(12); check(savedValues["volts"] == good2, "a mistyped voltage is refused");
-    supply = SUPPLY; adcError = 1; s.clearCalibration(); 
+    supply = SUPPLY; adcError = 1; s.clearCalibration();
+    sensorGain = 0.9;
+    pack(40, 2); second(s, 0); s.calibrateAmps(2); check(!savedValues.count("amps") || savedValues["amps"] == 1, "amps not calibrated on a small current");
+    pack(40, 10); second(s, 0); check(near(t.deciamps, 90, 2), "a sensor 10% low");
+    s.calibrateAmps(-10); check(savedValues["amps"] == 1, "wrong direction is refused");
+    s.calibrateAmps(20); check(savedValues["amps"] == 1, "a mistyped current is refused");
+    s.calibrateAmps(10); second(s, 0); check(near(t.deciamps, 100, 2), "amps right after calibrating");
+    pack(40, 40); second(s, 0); check(near(t.deciamps, 400, 6), "and at another current");
+    BatterySource again;
+    again.start(); second(again, 0); check(near(t.deciamps, 400, 6), "and after a restart");
+    pack(40, 0); second(s, 0); check(t.deciamps == 0, "and zero stays zero");
+    sensorGain = 1; s.clearCalibration();
   }
   {
     BatterySource s;

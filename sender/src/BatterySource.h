@@ -55,6 +55,7 @@ class BatterySource : public ReadingSource {
 
     void startZeroCalibration();         // Averages the next 10 readings. No current may flow.
     void calibrateVolts(float actual);   // Pack volts measured with a multimeter
+    void calibrateAmps(float actual);    // Load current measured with an ammeter
     void flipDirection();                // If amps show negative with the motor running
     void clearCalibration();
     void printCalibration();

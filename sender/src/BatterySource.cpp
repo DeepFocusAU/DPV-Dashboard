@@ -30,6 +30,7 @@ void BatterySource::start() {
     _meter.setWattHours(store.getFloat("wh", 0));
     _meter.setZero(store.getFloat("zero", _meter.expectedZero()));
     _meter.setVoltsScale(store.getFloat("volts", 1));
+    _meter.setAmpsScale(store.getFloat("amps", 1));
     _meter.setReversed(store.getFloat("reversed", _meter.reversed()) != 0);
 #ifdef DPV_ADS1115
     _ampsInput = store.getFloat("amps in", _ampsInput);
@@ -150,6 +151,19 @@ void BatterySource::calibrateVolts(float actual) {
   }
 }
 
+void BatterySource::calibrateAmps(float actual) {
+  float before = _meter.amps();
+  if (_meter.calibrateAmps(actual)) {
+    save("amps", _meter.ampsScale());
+    Serial.printf("Amps saved: %.1f now reads as %.1f\n", before, actual);
+  } else if (before * actual < 0) {
+    Serial.println("Amps NOT saved: the direction is wrong. Type flip first");
+  } else {
+    Serial.printf("Amps NOT saved: read %.1f A, needs at least %.0f A and to be near %.1f\n", before,
+                  BatteryMeter::LEAST_CALIBRATION_AMPS, actual);
+  }
+}
+
 void BatterySource::flipDirection() {
   _meter.setReversed(!_meter.reversed());
   save("reversed", _meter.reversed());
@@ -160,16 +174,18 @@ void BatterySource::clearCalibration() {
   _calibrationLeft = 0;
   _meter.setZero(_meter.expectedZero());
   _meter.setVoltsScale(1);
+  _meter.setAmpsScale(1);
   _meter.setReversed(BatteryMeterConfig().reversed);
   save("zero", _meter.zero());
   save("volts", 1);
+  save("amps", 1);
   save("reversed", _meter.reversed());
   printCalibration();
 }
 
 void BatterySource::printCalibration() {
-  Serial.printf("Battery sensor: zero %.0f mV, volts x %.3f, battery on %s\n", _meter.zero(), _meter.voltsScale(),
-                _meter.reversed() ? "IP-" : "IP+");
+  Serial.printf("Battery sensor: zero %.0f mV, volts x %.3f, amps x %.3f, battery on %s\n", _meter.zero(),
+                _meter.voltsScale(), _meter.ampsScale(), _meter.reversed() ? "IP-" : "IP+");
 }
 
 #ifdef DPV_ADS1115

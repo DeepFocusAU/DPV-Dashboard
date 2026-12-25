@@ -8,8 +8,8 @@
   turns it on again, or changes its page. Readings are sent all the time.
 
   With DPV_BATTERY_SENSOR, an ACS758 and two resistors measure the battery. Over USB, "zero"
-  calibrates zero amps, "volts 25.2" sets the volts to what a multimeter shows, "flip" swaps the
-  current's direction, "cal" shows the calibration and "cal clear" removes it.
+  calibrates zero amps, "volts 25.2" sets the volts to what a multimeter shows, "amps 8.4" does the
+  same with an ammeter, "flip" swaps the current's direction, "cal" shows the calibration and "cal clear" removes it.
   With DPV_ADS1115 as well, "ads" shows the converter's four inputs, "inputs 0 1" sets which ones
   have the amps and the volts.
 */
@@ -50,7 +50,7 @@ static DpvBleSender radio;
 #endif
 #ifdef DPV_BATTERY_SENSOR
 static BatterySource battery;
-static const char *COMMANDS = "Commands: sim on | sim off | zero | volts 25.2 | flip | cal | cal clear"
+static const char *COMMANDS = "Commands: sim on | sim off | zero | volts 25.2 | amps 8.4 | flip | cal | cal clear"
 #ifdef DPV_ADS1115
                               " | ads | inputs 0 1"
 #endif
@@ -141,10 +141,11 @@ static void readSerial() {
     if (line == "sim on") setSimulator(true);
     else if (line == "sim off") setSimulator(false);
 #ifdef DPV_BATTERY_SENSOR
-    else if (line == "zero" || line.startsWith("volts ")) {
+    else if (line == "zero" || line.startsWith("volts ") || line.startsWith("amps ")) {
       if (source != &battery) Serial.println("Type sim off first, and wait a few seconds");
       else if (line == "zero") battery.startZeroCalibration();
-      else battery.calibrateVolts(line.substring(6).toFloat());
+      else if (line[0] == 'v') battery.calibrateVolts(line.substring(6).toFloat());
+      else battery.calibrateAmps(line.substring(5).toFloat());
     }
     else if (line == "flip") battery.flipDirection();
     else if (line == "cal") battery.printCalibration();

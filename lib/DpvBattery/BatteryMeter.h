@@ -23,6 +23,7 @@ class BatteryMeter {
   public:
     static constexpr float LOWEST_MV = 160, HIGHEST_MV = 3050;  // The ESP32 can't read outside these
     static constexpr float LEAST_VOLTS = 10;           // Below this there is no pack
+    static constexpr float LEAST_CALIBRATION_AMPS = 3;
     static constexpr float MAX_WATT_HOURS = 6553.5f;   // Most the radio format can hold
 
     explicit BatteryMeter(const BatteryMeterConfig &config) : _config(config), _zero(config.zeroMv), _tracked(config.zeroMv) {}
@@ -48,6 +49,18 @@ class BatteryMeter {
       return _volts >= LEAST_VOLTS && setVoltsScale(_voltsScale * actual / _volts);
     }
 
+    // Corrects for the sensor's own error
+    bool setAmpsScale(float scale) {
+      if (!(scale > 0.8f && scale < 1.25f)) return false;
+      _ampsScale = scale;
+      return true;
+    }
+    float ampsScale() const { return _ampsScale; }
+    // Too little current gives a poor result, because the zero is only good to a fraction of an amp
+    bool calibrateAmps(float actual) {
+      return fabsf(_amps) >= LEAST_CALIBRATION_AMPS && setAmpsScale(_ampsScale * actual / _amps);
+    }
+
     void setReversed(bool reversed) { _config.reversed = reversed; }
     bool reversed() const { return _config.reversed; }
 
@@ -65,7 +78,7 @@ class BatteryMeter {
 
       // The sensor's zero and its millivolts per amp both follow the supply, so dividing by
       // the zero cancels the supply and the ESP32's own error
-      _amps = (currentMv - _tracked) / _tracked * _config.ampsPerZero;
+      _amps = (currentMv - _tracked) / _tracked * _config.ampsPerZero * _ampsScale;
       if (_config.reversed) _amps = -_amps;
       if (!packPresent()) {
         _amps = 0;
@@ -107,7 +120,7 @@ class BatteryMeter {
     static constexpr float MAX_TRACK = 0.036f;  // Share of the zero. A bit over 2 A
 
     BatteryMeterConfig _config;
-    float _zero, _tracked, _voltsScale = 1;
+    float _zero, _tracked, _voltsScale = 1, _ampsScale = 1;
     float _volts = 0, _amps = 0, _currentMv = 0;
     double _wattHours = 0;  // A float would lose small steps
     bool _clipped = false;

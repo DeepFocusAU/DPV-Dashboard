@@ -41,6 +41,8 @@ Before it goes in the DPV, put a 1 A fuse for at least 60 V DC where the thin ba
 2. If they are the other way round from the labels it prints, type `inputs 1 0`.
 3. Motor off: type `zero`, and wait 10 seconds.
 4. Connect the pack, with the motor still off. Type `volts` and what a multimeter shows, such as `volts 45.2`.
-5. Run the motor. If amps show negative, type `flip`.
+5. Run the motor or another load. If amps show negative, type `flip`.
+6. With an ammeter in series and a steady load of at least 3 A, type `amps` and what it shows, such as `amps 8.4`. A larger
+   current gives a better result.
 
 On the handset, pair the sender and set Battery cells to 12.
