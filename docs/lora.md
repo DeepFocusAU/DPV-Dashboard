@@ -30,7 +30,8 @@ turns the screen on again, and another changes the page. The other button is RST
 | Readings | Volts and amps, energy and temperature, number of the last reading |
 | Radio | Readings sent and failed, minutes since starting, strength of the last command from the handset |
 
-The top line of both has the sender id and SIM, NO SENSR, LIVE, or NO RADIO if the LoRa chip is not working.
+The top line of both has the sender id and SIM, LIVE, NO SENSR if the sensor module does not answer,
+NO VOLTS if it reads under 10 V, or NO RADIO if the LoRa chip is not working.
 
 ## Handset
 

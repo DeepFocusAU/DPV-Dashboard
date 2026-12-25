@@ -233,7 +233,7 @@ void loop() {
     Serial.printf("seq %u  %.2f V  %.1f A  %.1f Wh%s%s%s\n", reading.sequence,
                   reading.centivolts / 100.0f, reading.deciamps / 10.0f, reading.deciWattHours / 10.0f,
                   (reading.flags & DPV_FLAG_SIMULATED) ? "  SIMULATED" : "",
-                  (reading.flags & DPV_FLAG_NO_SENSOR) ? "  NO SENSOR" : "",
+                  (reading.flags & DPV_FLAG_NO_SENSOR) ? "  NO SENSOR" : dpvNoVoltage(reading) ? "  NO VOLTAGE" : "",
                   ok ? "" : "  ERROR: not sent");
 #ifdef DPV_HAS_SCREEN
     status.reading = reading;

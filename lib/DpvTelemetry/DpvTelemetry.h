@@ -50,6 +50,14 @@ struct DpvTelemetry {
   uint8_t flags;
 };
 
+// Below this the pack is not connected, or its volts wire is loose
+static const uint16_t DPV_LEAST_CENTIVOLTS = 1000;
+
+// The sensor works, but there is no pack on it
+DPV_FN bool dpvNoVoltage(const DpvTelemetry &t) {
+  return !(t.flags & DPV_FLAG_NO_SENSOR) && t.centivolts < DPV_LEAST_CENTIVOLTS;
+}
+
 struct DpvFrame {
   uint8_t bytes[DPV_FRAME_SIZE];
 };

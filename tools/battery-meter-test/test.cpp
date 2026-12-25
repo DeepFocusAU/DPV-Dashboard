@@ -96,12 +96,12 @@ int main() {
     pack(25, 75); second(s, 0);
     check((t.flags & DPV_FLAG_FAULT) && t.deciamps > 550, "fault when current is past what can be read");
     pack(62, 0); second(s, 0); check(t.flags & DPV_FLAG_FAULT, "fault above 60 V");
-    pack(0, 0); second(s, 0); check(t.flags & DPV_FLAG_NO_SENSOR, "no pack is reported as no sensor");
+    pack(0, 0); second(s, 0); check(t.flags == 0 && t.centivolts == 0 && dpvNoVoltage(t), "no pack is 0 V from a working sensor");
     {
       BatteryMeter meter{BatteryMeterConfig()};
       DpvTelemetry low;
       meter.update(1650, -0.2f, false, 1000); meter.fill(low);
-      check(low.centivolts == 0 && low.flags == DPV_FLAG_NO_SENSOR, "slightly below ground reads as 0 V");
+      check(low.centivolts == 0 && low.flags == 0, "slightly below ground reads as 0 V");
     }
     pack(25, 0.8); second(s, 0); check(t.deciamps == 0 && !(t.flags & DPV_FLAG_MOTOR_ON), "under 1 A counts as none");
     pack(25, 5); second(s, 0); check(t.flags == DPV_FLAG_MOTOR_ON, "motor on, no fault");
@@ -182,7 +182,7 @@ int main() {
     pack(50.4, 20); second(s, 0);
     check(near(t.centivolts, 5040, 20) && near(t.deciamps, 200, 3), "12S full through the ADS1115");
     Wire.connected = false; second(s);
-    check(t.flags == DPV_FLAG_NO_SENSOR && t.deciamps == 0, "a loose wire shows as no sensor, not old readings");
+    check(t.flags == DPV_FLAG_NO_SENSOR && t.deciamps == 0 && !dpvNoVoltage(t), "a loose wire shows as no sensor, not old readings");
     Wire.connected = true; second(s); second(s, 0);
     check(near(t.centivolts, 5040, 20) && !(t.flags & DPV_FLAG_NO_SENSOR), "and it comes back by itself");
     ampsInput = 1; s.setInputs(1, 0); second(s, 0);

@@ -30,9 +30,10 @@ static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
 
   bool simulated = r.flags & DPV_FLAG_SIMULATED;
   bool noSensor = r.flags & DPV_FLAG_NO_SENSOR;
-  if (!sent || simulated || noSensor) {
+  bool noVoltage = dpvNoVoltage(r);
+  if (!sent || simulated || noSensor || noVoltage) {
     c.fillRect(0, 0, WIDTH, 22, sent && simulated ? INK_AMBER : INK_RED);
-    c.text(WIDTH / 2, 6, !sent ? "NOT SENDING" : (simulated ? "SIMULATED DATA" : "NO SENSOR"), fontSmall, INK_BLACK,
+    c.text(WIDTH / 2, 6, !sent ? "NOT SENDING" : (simulated ? "SIMULATED DATA" : noSensor ? "NO SENSOR" : "NO VOLTAGE"), fontSmall, INK_BLACK,
            AlignCentre);
   }
 

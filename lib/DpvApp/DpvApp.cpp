@@ -152,6 +152,8 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   // While waiting for the sender to start simulating, don't mix in real data
   if (senderShouldSimulate() && !simulated) valid = false;
 
+  const bool noVoltage = valid && dpvNoVoltage(t);  // The volts still show, but say nothing about the charge
+
   _model.signalLost = !settings.compassOnly() && !in.linkFresh;
   _model.dpvValid = valid;
   _model.volts = t.centivolts / 100.0f;
@@ -167,7 +169,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
     if (per100m <= 0) per100m = settings.doubles() ? SIM_WH_PER_100M_DOUBLES : SIM_WH_PER_100M_SINGLE;
   }
   if (maxWatts <= 0) maxWatts = FULL_POWER_AMPS * _model.volts;  // Works for any battery type
-  if (valid && !simulated && settings.cells) {
+  if (valid && !noVoltage && !simulated && settings.cells) {
     // From the resting volts, which also works for a pack that was not full at the start
     _resting.update(in.now, _model.volts, _model.amps, _model.wattHoursUsed, settings, settings.pairedSender);
     _model.chargeValid = _resting.known();
@@ -177,7 +179,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
     _resting.lost();
     float left = capacity - _model.wattHoursUsed;
     _model.wattHoursLeft = left > 0 ? left : 0;
-    _model.chargeValid = valid && capacity > 0;
+    _model.chargeValid = valid && !noVoltage && capacity > 0;
     _model.chargePercent = capacity > 0 ? 100 * _model.wattHoursLeft / capacity : 0;
   }
   _model.leftValid = _model.chargeValid && capacity > 0;
@@ -185,11 +187,11 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _model.rangeMetres = per100m > 0 ? 100 * _model.wattHoursLeft / per100m : 0;
 
   float watts = _model.volts * _model.amps;
-  _model.motorValid = valid && maxWatts > 0;
+  _model.motorValid = valid && !noVoltage && maxWatts > 0;
   _model.motorPercent = maxWatts > 0 && watts > 0 ? 100 * watts / maxWatts : 0;
 
   const char *previousBanner = _model.banner, *previousMessage = _model.dpvMessage;
-  chooseMessages(simulated, settings.compassOnly(), in.severalDpvs);
+  chooseMessages(simulated, settings.compassOnly(), in.severalDpvs, noVoltage);
   if (lookingForDepth(real)) _model.banner = nullptr;
   if (lookingForDpv(in, settings)) {
     _model.dpvMessage = nullptr;
@@ -222,7 +224,7 @@ bool DpvApp::lookingForDpv(const DpvInputs &in, const DpvSettings &settings) {
   return !_dpvHeard && in.now - _lookingSince < FIND_DPV_MS;
 }
 
-void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs) {
+void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs, bool noVoltage) {
   _model.banner = _model.depthValid ? nullptr : "NO DEPTH SENSOR";
 
   _model.dpvAlarm = false;
@@ -239,6 +241,9 @@ void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpv
     _model.dpvMessage = "SIMULATED DPV DATA";
   } else if (!_model.dpvValid) {
     _model.dpvMessage = "DPV SENDER HAS NO SENSOR";
+    _model.dpvAlarm = true;
+  } else if (noVoltage) {
+    _model.dpvMessage = "NO VOLTAGE DETECTED";
     _model.dpvAlarm = true;
   } else {
     _model.dpvMessage = nullptr;

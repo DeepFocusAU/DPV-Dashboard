@@ -137,7 +137,7 @@ class DpvApp {
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
     void simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings);
-    void chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs);
+    void chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs, bool noVoltage);
     bool lookingForDepth(const DpvInputs &real);
     bool lookingForDpv(const DpvInputs &in, const DpvSettings &settings);
 

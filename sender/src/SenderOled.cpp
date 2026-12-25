@@ -86,7 +86,8 @@ void senderScreenShow(const SenderStatus &s) {
   oled.drawBox(0, 0, WIDTH, LINE);
   oled.setDrawColor(0);
   snprintf(text, sizeof(text), " %s %04X",
-           !s.sent ? "NO RADIO" : (flags & DPV_FLAG_SIMULATED) ? "SIM" : (flags & DPV_FLAG_NO_SENSOR) ? "NO SENSR" : "LIVE",
+           !s.sent ? "NO RADIO" : (flags & DPV_FLAG_SIMULATED) ? "SIM" : (flags & DPV_FLAG_NO_SENSOR) ? "NO SENSR"
+           : dpvNoVoltage(s.reading) ? "NO VOLTS" : "LIVE",
            s.reading.senderId);
   oled.drawStr(0, BASELINE, text + (WIDTH < 100));  // No room for the space on the small one
   oled.setDrawColor(1);

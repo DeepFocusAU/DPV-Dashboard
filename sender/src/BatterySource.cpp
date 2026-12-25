@@ -102,6 +102,7 @@ void BatterySource::read(DpvTelemetry &reading, uint32_t elapsedMs) {
     clearSamples();
     _meter.update(_meter.zero(), 0, false, 0);
     _meter.fill(reading);
+    reading.flags = DPV_FLAG_NO_SENSOR;
     _converting = false;
     _ads.find();
     return;

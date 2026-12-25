@@ -22,7 +22,7 @@ struct BatteryMeterConfig {
 class BatteryMeter {
   public:
     static constexpr float LOWEST_MV = 160, HIGHEST_MV = 3050;  // The ESP32 can't read outside these
-    static constexpr float LEAST_VOLTS = 10;           // Below this there is no pack
+    static constexpr float LEAST_VOLTS = DPV_LEAST_CENTIVOLTS / 100.0f;  // Below this there is no pack
     static constexpr float LEAST_CALIBRATION_AMPS = 3;
     static constexpr float MAX_WATT_HOURS = 6553.5f;   // Most the radio format can hold
 
@@ -74,7 +74,8 @@ class BatteryMeter {
       _currentMv = currentMv;
       _clipped = clipped;
       _volts = voltsMv / 1000 * (_config.topOhms + _config.bottomOhms) / _config.bottomOhms * _voltsScale;
-      if (_volts < 0) _volts = 0;  // An ADS1115 reads slightly below ground with no pack
+      // No pack. The ESP32's own pins still show about 140 mV, and an ADS1115 slightly below ground.
+      if (voltsMv < LOWEST_MV) _volts = 0;
 
       // The sensor's zero and its millivolts per amp both follow the supply, so dividing by
       // the zero cancels the supply and the ESP32's own error
@@ -113,7 +114,6 @@ class BatteryMeter {
       t.flags = 0;
       if (motorOn()) t.flags |= DPV_FLAG_MOTOR_ON;
       if (_clipped || _volts > _config.maxVolts) t.flags |= DPV_FLAG_FAULT;
-      if (!packPresent()) t.flags |= DPV_FLAG_NO_SENSOR;
     }
 
   private:

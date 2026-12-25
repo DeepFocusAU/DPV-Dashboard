@@ -396,6 +396,10 @@ static void testRestingCharge() {
   rest = pack(44.2f, 0, 0, 70);
   in.linkFresh = false; run(app, in, s, 100); CHECK(!app.model().chargeValid);
   in.linkFresh = true; CHECK(near(pack(41, 0, 0, 30), rest) && near(pack(41, 0, 0, 40), 15));
+  // A disconnected pack is not a flat one
+  rest = pack(44.2f, 0, 0, 70);
+  pack(0, 0, 0, 100); CHECK(!app.model().chargeValid && app.model().volts == 0);
+  CHECK(pack(44.0f, 0, 0, 1) == rest && app.model().chargeValid && !app.model().dpvMessage);
   // Another DPV starts again, and lithium has its own table
   s.pairedSender = 0x4C54; s.cells = 7; s.capacityWh = 0;
   CHECK(near(pack(26.74f, 0, 0, 1), 50) && near(pack(29.4f, 0, 0, 70), 100) && near(pack(25.76f, 0, 0, 70), 10));
@@ -486,6 +490,10 @@ static void testApp() {
   none.telemetry.flags = DPV_FLAG_NO_SENSOR;
   app.update(none, s);
   CHECK(!strcmp(app.model().dpvMessage, "DPV SENDER HAS NO SENSOR") && app.model().dpvAlarm);  // Alarms still work
+  none.telemetry.flags = 0; none.telemetry.centivolts = 0;  // A working sensor with no pack
+  app.update(none, s);
+  CHECK(!strcmp(app.model().dpvMessage, "NO VOLTAGE DETECTED") && app.model().dpvAlarm);
+  CHECK(app.model().dpvValid && app.model().volts == 0 && !app.model().chargeValid && !app.model().motorValid && !app.model().rangeValid);
 
   // A depth sensor that answers takes over for good, and restarts the time
   none.depthValid = true; none.depth = 0.2f; none.waterTemperature = 21;
@@ -540,6 +548,7 @@ static void testApp() {
     DpvSettings p = s;
     DpvInputs i;
     i.now = 0xFFFFFFFF - 2000;  // The clock wraps
+    i.telemetry.centivolts = 4000;
     auto alarm = [&] { looking.update(i, p); return looking.model().dpvMessage != nullptr; };
     CHECK(!alarm());
     i.now += 4900; CHECK(!alarm());
@@ -554,6 +563,7 @@ static void testApp() {
   {
     DpvApp surface;
     DpvInputs i;
+    i.telemetry.centivolts = 4000;
     surface.update(i, s);
     CHECK(!surface.model().diving && !surface.newAlarm());
     i.depthValid = true; i.pressure = 1009;
@@ -1160,12 +1170,18 @@ static void screenshots() {
   shot("4-attitude-extreme", ui, wide, s);
   ui = DpvUi();
   shot("5-main-extreme", ui, wide, s);
-  for (const char *message : {"SIM: WAITING FOR SENDER", "SIMULATED DPV DATA", "DPV SENDER HAS NO SENSOR"}) {
+  for (const char *message : {"SIM: WAITING FOR SENDER", "SIMULATED DPV DATA", "DPV SENDER HAS NO SENSOR", "NO VOLTAGE DETECTED"}) {
     CHECK(Canvas::textWidth(message, fontBody) <= Canvas::WIDTH - 20);
     DpvModel d = m;
-    d.dpvMessage = message; d.dpvAlarm = message[0] == 'D';
-    if (message[5] != 'A') d.dpvValid = d.chargeValid = d.leftValid = d.rangeValid = d.motorValid = false;
+    d.dpvMessage = message; d.dpvAlarm = message[0] != 'S';
+    if (message[0] == 'N') { d.dpvValid = true; d.volts = d.amps = 0; d.chargeValid = d.leftValid = d.rangeValid = d.motorValid = false; }
+    else if (message[5] != 'A') d.dpvValid = d.chargeValid = d.leftValid = d.rangeValid = d.motorValid = false;
     shot((std::string("zf-") + message[5]).c_str(), ui, d, s);
+    if (message[0] == 'N') {
+      DpvUi power;
+      for (int i = 0; i < 3; i++) power.handle(UiNext, s, d, 0);
+      shot("zf-power-no-voltage", power, d, s);
+    }
     d.banner = "NO DEPTH SENSOR"; d.depthValid = false;
     shot((std::string("zf-both-") + message[5]).c_str(), ui, d, s);
   }
