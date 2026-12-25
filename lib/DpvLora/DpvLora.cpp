@@ -19,12 +19,21 @@ bool DpvLoraRadio::begin() {
   if (!_chip) _chip = new Chip(new Module(pinOrNone(_cs), pinOrNone(_irq), pinOrNone(_reset), pinOrNone(_busy), SPI));
   _sending = false;
   Chip *chip = static_cast<Chip *>(_chip);
+#ifndef DPV_LORA_SX1262
+  // RadioLib looks for a missing chip for 0.16 s, which would hold up the screen at every retry
+  if (_missing) {
+    int version = chip->getChipVersion();
+    if (version != RADIOLIB_SX1278_CHIP_VERSION && version != RADIOLIB_SX1278_CHIP_VERSION_ALT &&
+        version != RADIOLIB_SX1278_CHIP_VERSION_RFM9X) return false;
+  }
+#endif
   int state = chip->begin(DPV_LORA_MHZ, DPV_LORA_BANDWIDTH_KHZ, DPV_LORA_SPREADING, DPV_LORA_CODING,
                           DPV_LORA_SYNC_WORD, DPV_LORA_POWER_DBM, 8
 #ifdef DPV_LORA_SX1262
                           , TCXO_VOLTS
 #endif
   );
+  _missing = state == RADIOLIB_ERR_CHIP_NOT_FOUND;
   if (state == RADIOLIB_ERR_NONE) state = _chip->startReceive();
   if (state != RADIOLIB_ERR_NONE) Serial.printf("ERROR: LoRa radio did not start, RadioLib code %d\n", state);
   return state == RADIOLIB_ERR_NONE;

@@ -49,6 +49,7 @@ class DpvLoraRadio : public DpvPacketRadio {
     const int _cs, _reset, _irq, _busy;
     PhysicalLayer *_chip = nullptr;
     bool _sending = false;
+    bool _missing = false;  // Did not answer at the last start
     uint32_t _sentAt = 0;
 };
 
