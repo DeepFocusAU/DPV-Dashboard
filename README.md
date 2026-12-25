@@ -45,6 +45,7 @@ For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering e
 
     pio run -d sender -e heltec_v2_sensor -t upload  (the same, reading the DPV battery)
     pio run -d sender -e cuda_12s -t upload          (the 12S rig with an ADS1115, for the DiveX Cuda)
+    pio run -d sender -e cuda_12s_ble -t upload      (the same rig over Bluetooth, for a handset without LoRa)
 
 `heltec_v2_sensor` reads an ACS758-050B current sensor board in the pack positive and a 100k and 3.9k divider
 for the volts, on any pack from 24 V lead acid to 14S lithium. Wiring is in `docs/sender-sensing/README.md`. Calibrate it over USB before first use:

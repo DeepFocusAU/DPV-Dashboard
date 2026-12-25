@@ -72,7 +72,8 @@ static void showLink(const SenderStatus &s) {
   line(1, text);
   snprintf(text, sizeof(text), "Fail %lu Up %lum", (unsigned long)s.failedCount, millis() / 60000);
   line(2, text);
-  if (s.commandHeard) snprintf(text, sizeof(text), "Heard %d dBm", s.commandRssi);
+  if (s.commandHeard && s.commandRssi) snprintf(text, sizeof(text), "Heard %d dBm", s.commandRssi);
+  else if (s.commandHeard) snprintf(text, sizeof(text), "Command heard");
   else snprintf(text, sizeof(text), "No command yet");
   line(3, text);
 }
