@@ -41,16 +41,26 @@ static SurfacePressure surface;
 
 // A restart in the middle of a reading leaves a sensor waiting to send the rest,
 // and it then answers nothing else. Clock pulses let it finish.
-static void startBus() {
-  pinMode(PIN_SDA, INPUT_PULLUP);
-  pinMode(PIN_SCL, OUTPUT_OPEN_DRAIN);
+static void startBus(TwoWire &wire, int sda, int scl) {
+  wire.end();
+  pinMode(sda, INPUT_PULLUP);
+  pinMode(scl, OUTPUT_OPEN_DRAIN);
   for (int i = 0; i < 18; i++) {
-    digitalWrite(PIN_SCL, LOW);
+    digitalWrite(scl, LOW);
     delayMicroseconds(10);
-    digitalWrite(PIN_SCL, HIGH);
+    digitalWrite(scl, HIGH);
     delayMicroseconds(10);
   }
-  Wire.begin(PIN_SDA, PIN_SCL);
+  wire.begin(sda, scl);
+}
+
+static const bool DEPTH_HAS_OWN_BUS = PIN_DEPTH_SDA != PIN_SDA;
+static TwoWire &depthWire = DEPTH_HAS_OWN_BUS ? Wire1 : Wire;
+
+static void startDepthBus() {
+  if (!DEPTH_HAS_OWN_BUS) return;  // Restarted for the motion sensor instead
+  startBus(depthWire, PIN_DEPTH_SDA, PIN_DEPTH_SCL);
+  depthWire.setTimeOut(10);  // A faulty wire must not hold up the motion sensor. The longest message takes 1 ms.
 }
 
 static Vec3 toHandset(Vec3 v) {
@@ -59,8 +69,8 @@ static Vec3 toHandset(Vec3 v) {
 }
 
 static bool depthAnswers() {
-  Wire.beginTransmission(DEPTH_ADDRESS);
-  return Wire.endTransmission() == 0;
+  depthWire.beginTransmission(DEPTH_ADDRESS);
+  return depthWire.endTransmission() == 0;
 }
 
 // One failed depth reading is usually over by the next try, so it isn't an alarm yet
@@ -69,7 +79,7 @@ static const int DEPTH_RETRIES = 3;
 
 // One short step at a time, as each conversion takes 20 ms
 static void stepDepth(SensorData &data, uint32_t now) {
-  static MS5837 sensor;
+  static MS5837 sensor(depthWire);
   static PressureCheck check;
   static enum { Missing, StartPressure, StartTemperature, Finish } state = Missing;
   static int failures = 0;  // In a row
@@ -117,6 +127,7 @@ static void stepDepth(SensorData &data, uint32_t now) {
     data.depthValid = false;
     check.lost();
     surface.lost();
+    startDepthBus();
     nextAt = now + RETRY_MS;
     return;
   }
@@ -144,8 +155,7 @@ static void stepMotion(SensorData &data, uint32_t now) {
   if (!found) {
     found = lsm9ds1Begin();
     if (!found) {
-      Wire.end();
-      startBus();
+      startBus(Wire, PIN_SDA, PIN_SCL);
       nextAt = now + RETRY_MS;
       return;
     }
@@ -214,7 +224,8 @@ void sensorsBegin(bool freshWater, const CompassCalibration &compass, float save
   sensorsSetWater(freshWater);
   calibration = compass;
   surface = SurfacePressure(savedSurface);
-  startBus();
+  startBus(Wire, PIN_SDA, PIN_SCL);
+  startDepthBus();
   xTaskCreatePinnedToCore(sensorTask, "sensors", 4096, nullptr, 2, nullptr, 0);
 }
 
