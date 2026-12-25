@@ -107,6 +107,16 @@ In Compass mode nothing is asked of the sender, but the mode chosen comes back w
 The last simulator mode chosen is saved, and used again after a restart or new firmware. A real dive
 turns it off for good. If Full stops for another reason, it starts again with the next restart.
 
+**Testing without a depth sensor:** choose Settings > Handset > Simulator > Handset only. Depth, dive time,
+water temperature and surface pressure are then made up, and everything else stays real. The made up dive
+repeats every 6 minutes: 10 s at the surface, 1 minute down to 18 m, 2.5 minutes there, 2 minutes up and 20 s
+at the surface. The handset still goes to sleep when left still, which starts the dive again, so set Sleep
+when still to Off for longer tests.
+
+The handset remembers that a depth sensor has answered. If it doesn't answer after a later restart, that
+shows as NO DEPTH SENSOR even if a simulator was on, and never as made up depth. After taking the sensor
+out of a handset for bench tests, choose the simulator again.
+
 If the depth sensor is lost during a dive, the dive time keeps counting. An alarm that starts during a
 dive turns the screen back on.
 

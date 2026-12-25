@@ -12,6 +12,8 @@ CompassCalibration compassLoad();
 bool compassSave(const CompassCalibration &c);
 SimulatorMode simulatorLoad();
 bool simulatorSave(SimulatorMode mode);
+bool depthFittedLoad();  // Whether this handset has a depth sensor
+bool depthFittedSave(bool fitted);
 float surfaceLoad();  // Millibar, 0 if never saved
 bool surfaceSave(float mbar);
 

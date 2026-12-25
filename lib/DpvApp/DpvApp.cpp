@@ -55,7 +55,8 @@ bool DpvAutoSleep::due(const DpvInputs &in, uint8_t minutes) {
 
 bool DpvApp::setSimulator(SimulatorMode mode) {
   if (mode != SimulatorOff && _reallyUnderWater) return false;
-  if (mode == _mode) return true;
+  // Choosing the same one again only matters if the depth sensor has been lost since
+  if (mode == _mode && !(simulatesDepth() && _depthAnswered)) return true;
   _mode = mode;
   _timer.reset();
   _depthAnswered = false;
@@ -106,8 +107,8 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _compassOnly = settings.compassOnly();
   if (_mode == SimulatorFull) {
     // Without the real depth, it could no longer tell when a real dive starts
-    bool depthLost = _realDepthSeen && !real.depthValid;
-    _realDepthSeen = real.depthValid;
+    if (real.depthValid) _realDepthSeen = true;
+    bool depthLost = _realDepthSeen && !real.depthValid && !lookingForDepth(real);
     if (depthLost || _fullMs >= FULL_LIMIT_MS) setSimulator(SimulatorOff);
   }
   DpvInputs in = real;

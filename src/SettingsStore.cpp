@@ -116,6 +116,22 @@ bool simulatorSave(SimulatorMode mode) {
   return ok;
 }
 
+bool depthFittedLoad() {
+  Preferences p;
+  if (!p.begin(SPACE, true)) return false;
+  bool fitted = p.getBool("depth", false);
+  p.end();
+  return fitted;
+}
+
+bool depthFittedSave(bool fitted) {
+  Preferences p;
+  if (!p.begin(SPACE, false)) return false;
+  bool ok = p.putBool("depth", fitted) > 0;
+  p.end();
+  return ok;
+}
+
 float surfaceLoad() {
   Preferences p;
   if (!p.begin(SPACE, true)) return 0;

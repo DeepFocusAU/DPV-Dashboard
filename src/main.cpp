@@ -41,6 +41,7 @@ static_assert(STRIP_ROWS <= DpvPanel::MOST_ROWS, "DpvPanel can't show this many 
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 static float savedSurface = 0;  // Millibar
 static SimulatorMode savedSimulator = SimulatorOff;  // The last one chosen, used again after a restart
+static bool depthFitted = false;  // Saved. The depth sensor has answered since depth was last chosen to be made up.
 
 static DpvSettings settings;
 static DpvApp app;
@@ -90,6 +91,12 @@ static void saveSimulator(SimulatorMode mode) {
   if (!simulatorSave(mode)) Serial.println("ERROR: simulator mode not saved");
 }
 
+static void saveDepthFitted(bool fitted) {
+  if (fitted == depthFitted) return;
+  depthFitted = fitted;
+  if (!depthFittedSave(fitted)) Serial.println("ERROR: depth sensor fitted not saved");
+}
+
 static void press(UiEvent event, uint32_t now) {
   lastPressAt = now;
   autoSleep.pressed(now);
@@ -100,7 +107,12 @@ static void press(UiEvent event, uint32_t now) {
   UiActions actions = ui.handle(event, settings, app.model(), now);
   if (actions.saveSettings) save();
   if (actions.setSimulator) {
-    if (app.setSimulator(actions.simulator)) saveSimulator(actions.simulator);
+    if (app.setSimulator(actions.simulator)) {
+      saveSimulator(actions.simulator);
+      // Making depth up was chosen with no sensor connected, so this is a bench handset
+      bool makesDepth = actions.simulator != SimulatorOff && actions.simulator != SimulatorSender;
+      if (makesDepth && !sensorsRead().depthValid) saveDepthFitted(false);
+    }
     // Even if already off here, as the sender may have been left on before a restart
     if (actions.simulator == SimulatorOff) radio.requestSimulator(false);
   }
@@ -170,6 +182,7 @@ static void updateApp(uint32_t now) {
   in.handsetPercent = handsetPercent();
   SensorData sensors = sensorsRead();
   in.depthValid = sensors.depthValid;
+  if (in.depthValid) saveDepthFitted(true);
   in.depth = sensors.depth;
   in.pressure = sensors.pressure;
   in.waterTemperature = sensors.waterTemperature;
@@ -259,6 +272,8 @@ void setup() {
   radio.setListening(!settings.compassOnly());
   savedSimulator = simulatorLoad();
   app.setSimulator(savedSimulator);
+  depthFitted = depthFittedLoad();
+  if (depthFitted) app.expectDepthSensor();
   if (!radio.begin()) Serial.println("ERROR: radio did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
 }

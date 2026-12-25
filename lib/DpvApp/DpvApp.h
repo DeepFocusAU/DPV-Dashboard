@@ -126,6 +126,9 @@ class DpvApp {
     // Refused, returning false, while the real depth sensor is under water
     bool setSimulator(SimulatorMode mode);
     SimulatorMode simulator() const { return _mode; }
+    // For a simulator that was on before a restart, in a handset that has a depth
+    // sensor: a sensor that then doesn't answer is a fault, not a reason to make depth up
+    void expectDepthSensor() { _depthAnswered = _realDepthSeen = true; }
     bool senderShouldSimulate() const { return !_compassOnly && (_mode == SimulatorSender || _mode == SimulatorBoth); }
 
     void update(const DpvInputs &real, const DpvSettings &settings);
@@ -145,7 +148,7 @@ class DpvApp {
 
     SimulatorMode _mode = SimulatorOff;
     bool _reallyUnderWater = false;
-    bool _depthAnswered = false;  // Since the simulator was started
+    bool _depthAnswered = false;  // Since the simulator was started, or expected to
     uint32_t _lastAt = 0;
     bool _newAlarm = false;
     bool _chargeLow = false;  // When last known, so a lost signal doesn't repeat the alarm
@@ -153,7 +156,7 @@ class DpvApp {
     DpvDiveSim _dive;
     DpvBatterySim _battery;
     uint32_t _fullMs = 0;           // Time in SimulatorFull
-    bool _realDepthSeen = false;    // During it
+    bool _realDepthSeen = false;    // During it, or expected to be
     bool _compassOnly = false;
     bool _started = false;
     uint32_t _startedAt = 0;

@@ -374,6 +374,43 @@ static void testFullSimulator() {
   CHECK(app.simulator() == SimulatorFull && !app.model().dpvValid && !app.model().dpvMessage && app.model().headingValid);
 }
 
+// A simulator saved from before a restart must not hide a depth sensor that has failed
+static void testExpectedDepthSensor() {
+  DpvSettings s;
+  for (SimulatorMode mode : {SimulatorHandset, SimulatorBoth, SimulatorFull}) {
+    DpvInputs in;
+    in.now = 0xFFFFFFFF - 700;  // The clock wraps
+    DpvApp app;
+    app.setSimulator(mode);
+    app.expectDepthSensor();
+    app.update(in, s);
+    CHECK(!app.model().banner);  // Still starting
+    run(app, in, s, 2);
+    CHECK(!app.model().depthValid && !strcmp(app.model().banner, "NO DEPTH SENSOR"));
+    run(app, in, s, 100);
+    CHECK(!app.model().depthValid && !app.model().diving);
+
+    // Choosing it again, now without a sensor, makes depth up
+    CHECK(app.setSimulator(mode));
+    run(app, in, s, 100);
+    CHECK(app.simulator() == mode && app.model().depth > 10 && app.model().diving && !app.model().banner);
+
+    // One that answers in time is used as before
+    DpvApp works;
+    in.now += 1000;
+    works.setSimulator(mode);
+    works.expectDepthSensor();
+    works.update(in, s);
+    in.now += 400; in.depthValid = true; in.pressure = 1009; in.waterTemperature = 40;
+    run(works, in, s, 60);
+    CHECK(works.simulator() == mode && !works.model().banner);
+    CHECK(mode == SimulatorFull ? works.model().depth > 10 : works.model().depth == 0 && works.model().pressure == 1009);
+    in.depth = 3;
+    works.update(in, s);
+    CHECK(works.simulator() == SimulatorOff && works.model().depth == 3);
+  }
+}
+
 // Every DPV in the list, and what choosing one does to the figures
 static void testDefaults() {
   auto near = [](float a, float b, float part) { return fabsf(a - b) <= b * part; };
@@ -1498,6 +1535,7 @@ int main(int argc, char **argv) {
   testAttitude();
   testCalibration();
   testFullSimulator();
+  testExpectedDepthSensor();
   testApp();
   testDefaults();
   testRestingCharge();
