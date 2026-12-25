@@ -20,8 +20,9 @@ bool DpvLoraRadio::begin() {
   _sending = false;
   Chip *chip = static_cast<Chip *>(_chip);
 #ifndef DPV_LORA_SX1262
-  // RadioLib looks for a missing chip for 0.16 s, which would hold up the screen at every retry
-  if (_missing) {
+  // RadioLib looks for a missing chip for 0.16 s, which would hold up the screen at every retry.
+  // Not with a reset pin, as only RadioLib's search resets a chip that has hung.
+  if (_missing && _reset < 0) {
     int version = chip->getChipVersion();
     if (version != RADIOLIB_SX1278_CHIP_VERSION && version != RADIOLIB_SX1278_CHIP_VERSION_ALT &&
         version != RADIOLIB_SX1278_CHIP_VERSION_RFM9X) return false;
