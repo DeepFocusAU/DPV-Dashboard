@@ -4,7 +4,7 @@
   simulator starts off, except on boards with DPV_START_SIMULATOR. It is switched
   from the display's settings menu, or by typing "sim on" / "sim off" over USB.
 
-  With DPV_BUTTON_PIN, the screen turns off a minute after the last press. A press
+  With DPV_BUTTON_PIN, the screen turns off 5 minutes after the last press. A press
   turns it on again, or changes its page. Readings are sent all the time.
 
   With DPV_BATTERY_SENSOR, an ACS758 and two resistors measure the battery. Over USB, "zero"
@@ -103,7 +103,7 @@ static void setSimulator(bool on) {
 }
 
 #ifdef DPV_BUTTON_PIN
-static const uint32_t SCREEN_ON_MS = 60000;
+static const uint32_t SCREEN_ON_MS = 5 * 60000;
 static bool screenOn = true;
 static uint32_t pressedAt = 0;
 

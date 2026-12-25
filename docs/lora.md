@@ -22,7 +22,7 @@ setting from elsewhere: it assumes 8 MB, and the board then restarts over and ov
 
 It needs no wiring. It starts with its simulator on, and transmits all the time.
 
-The screen turns off a minute after the last press of the PRG button, and the sender keeps transmitting. A press
+The screen turns off 5 minutes after the last press of the PRG button, and the sender keeps transmitting. A press
 turns the screen on again, and another changes the page. The other button is RST, which restarts the board.
 
 | Page | Shows |
