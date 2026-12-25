@@ -1,7 +1,7 @@
 # 12S sender for the DiveX Cuda
 
 The existing test rig: an early LoRa32 board, an ACS758 board, an ADS1115 converter module and two resistors, with the
-ESP32 on its own 18650. Build `cuda_12s`. On the bench with a 12S pack it showed 16.2 to 16.4 A
+ESP32 on its own 18650. Build `cuda_12s`. On the bench with a 40 cell NiMH pack it showed 16.2 to 16.4 A
 against 16.2 A on an ammeter. It has not run in the DPV yet.
 
 ## Wiring
