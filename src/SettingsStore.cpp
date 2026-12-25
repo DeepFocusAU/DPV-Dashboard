@@ -14,9 +14,16 @@ static bool loadProfile(Preferences &p, uint16_t sender, DpvProfile &d) {
   if (!p.isKey(ProfileKey("cap", sender))) return false;
   d.capacityWh = p.getUShort(ProfileKey("cap", sender), 0);
   d.cells = p.getUChar(ProfileKey("cells", sender), 0);
-  d.maxWatts = p.getUShort(ProfileKey("watts", sender), 0);
-  d.whPer100mSingle = p.getUChar(ProfileKey("single", sender), 0);
-  d.whPer100mDoubles = p.getUChar(ProfileKey("doubles", sender), 0);
+  // Older firmware had no battery type, and 34 cells meant NiMH
+  d.battery = (BatteryType)(p.getUChar(ProfileKey("type", sender), d.cells == 34 ? BatteryNimh : BatteryLithium) % BatteryTypeCount);
+  d.maxWatts[0] = p.getUShort(ProfileKey("watts", sender), 0);
+  d.maxWatts[1] = p.getUShort(ProfileKey("watts2", sender), 0);
+  d.cruiseWatts[0] = p.getUShort(ProfileKey("cruise", sender), 0);
+  d.cruiseWatts[1] = p.getUShort(ProfileKey("cruise2", sender), 0);
+  // It also saved these as whole Wh
+  d.use[0] = p.getUShort(ProfileKey("use", sender), p.getUChar(ProfileKey("single", sender), 0) * 10);
+  d.use[1] = p.getUShort(ProfileKey("use2", sender), p.getUChar(ProfileKey("doubles", sender), 0) * 10);
+  d.defaultId = p.getUChar(ProfileKey("default", sender), 0);
   return true;
 }
 
@@ -44,8 +51,8 @@ DpvSettings settingsLoad() {
   s.pairedSender = p.getUShort("sender", s.pairedSender);
   if (!loadProfile(p, s.pairedSender, s)) {  // Saved by firmware that had one set for all DPVs
     s.capacityWh = p.getUShort("capacity", 0);
-    s.whPer100mSingle = p.getUChar("single", 0);
-    s.whPer100mDoubles = p.getUChar("doubles", 0);
+    s.use[0] = p.getUChar("single", 0) * 10;
+    s.use[1] = p.getUChar("doubles", 0) * 10;
   }
   p.end();
   return s;
@@ -56,9 +63,14 @@ bool settingsSave(const DpvSettings &s) {
   if (!p.begin(SPACE, false)) return false;
   bool ok = p.putUShort(ProfileKey("cap", s.pairedSender), s.capacityWh) > 0;
   ok = p.putUChar(ProfileKey("cells", s.pairedSender), s.cells) > 0 && ok;
-  ok = p.putUShort(ProfileKey("watts", s.pairedSender), s.maxWatts) > 0 && ok;
-  ok = p.putUChar(ProfileKey("single", s.pairedSender), s.whPer100mSingle) > 0 && ok;
-  ok = p.putUChar(ProfileKey("doubles", s.pairedSender), s.whPer100mDoubles) > 0 && ok;
+  ok = p.putUChar(ProfileKey("type", s.pairedSender), s.battery) > 0 && ok;
+  ok = p.putUShort(ProfileKey("watts", s.pairedSender), s.maxWatts[0]) > 0 && ok;
+  ok = p.putUShort(ProfileKey("watts2", s.pairedSender), s.maxWatts[1]) > 0 && ok;
+  ok = p.putUShort(ProfileKey("cruise", s.pairedSender), s.cruiseWatts[0]) > 0 && ok;
+  ok = p.putUShort(ProfileKey("cruise2", s.pairedSender), s.cruiseWatts[1]) > 0 && ok;
+  ok = p.putUShort(ProfileKey("use", s.pairedSender), s.use[0]) > 0 && ok;
+  ok = p.putUShort(ProfileKey("use2", s.pairedSender), s.use[1]) > 0 && ok;
+  ok = p.putUChar(ProfileKey("default", s.pairedSender), s.defaultId) > 0 && ok;
   ok = p.putUChar("mode", s.diveMode) > 0 && ok;
   ok = p.putBool("fresh", s.freshWater) > 0 && ok;
   ok = p.putBool("imperial", s.imperial) > 0 && ok;

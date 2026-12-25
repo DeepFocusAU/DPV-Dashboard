@@ -24,18 +24,25 @@ enum DiveMode : uint8_t {
 // Describes one DPV. Saved separately for each one, by its sender's id, and
 // swapped when a different sender is paired.
 static const uint8_t FEWEST_CELLS = 6, MOST_CELLS = 24;  // Lithium
-static const uint8_t NIMH_34S = 34;                      // Any other number of cells is lithium
+
+// Saved as a number, so keep the order
+enum BatteryType : uint8_t { BatteryLithium, BatteryNimh, BatteryLeadAcid, BatteryTypeCount };
 
 struct DpvProfile {
-  uint16_t capacityWh = 0;         // 0 = not set, so no percentage or range is shown
-  uint8_t cells = 0;               // In series: lithium, or NIMH_34S. 0 = not set
-  uint16_t maxWatts = 0;           // Motor at full power, 0 = FULL_POWER_AMPS at the pack's present voltage
-  uint8_t whPer100mSingle = 0;     // 0 = not set
-  uint8_t whPer100mDoubles = 0;    // 0 = not set
+  uint8_t defaultId = 0;            // Last chosen from the list in DpvDefaults.h, 0 = none
+  uint16_t capacityWh = 0;          // 0 = not set, so no percentage or range is shown
+  BatteryType battery = BatteryLithium;
+  uint8_t cells = 0;                // In series, 0 = not set
+  // For single, then doubles. 0 = not set.
+  uint16_t use[2] = {0, 0};         // Tenths of a Wh per 100 m at cruise
+  uint16_t cruiseWatts[2] = {0, 0};
+  uint16_t maxWatts[2] = {0, 0};    // Without it, single is FULL_POWER_AMPS at the pack's present
+                                    // voltage, and doubles the same as single
 
-  bool nimh() const { return cells == NIMH_34S; }
-  float emptyVolts() const { return cells * (nimh() ? 1.0f : 3.0f); }
-  float fullVolts() const { return cells * (nimh() ? 1.5f : 4.2f); }  // NiMH while charging
+  uint16_t wattsAtMax(bool doubles) const { return doubles && maxWatts[1] ? maxWatts[1] : maxWatts[0]; }
+  // A cell that is empty under load, and full while charging. Lithium: at rest.
+  float emptyVolts() const { return cells * (battery == BatteryNimh ? 1.0f : battery == BatteryLeadAcid ? 1.5f : 3.0f); }
+  float fullVolts() const { return cells * (battery == BatteryNimh ? 1.5f : battery == BatteryLeadAcid ? 2.45f : 4.2f); }
 };
 
 static const uint8_t FULL_POWER_AMPS = 50;

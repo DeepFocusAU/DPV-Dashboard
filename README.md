@@ -12,6 +12,8 @@ wiring and range test.
 | `lib/` | Code shared by both, and the interface |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
 | `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
+| `tools/dpv-list/` | Makes the DPV default list from the Excel file, at each build |
+| `docs/DPV-Defaults-Master.xlsx` | The DPV default list. Add a DPV or change one here, then build |
 
 ## Handset wiring
 
@@ -61,9 +63,9 @@ amps, energy used and temperature, and the number of the last reading sent.
 ## Use
 
 NEXT changes page. SELECT opens settings; there NEXT moves down (hold to repeat) and SELECT edits,
-then saves. The DPV and Handset items open their own menus (Simulator
+then saves. The DPV and Handset items open their own menus, as do Single and Doubles inside DPV (Simulator
 is in Handset); in those, pressing SELECT twice on Back leaves
-settings. Battery capacity, motor power and consumption are set a digit at a time: NEXT changes the
+settings. Battery capacity, watts and Wh per 100 m are set a digit at a time: NEXT changes the
 marked digit and SELECT goes to the next one, then saves. Settings close by themselves after a minute,
 or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. The
 other pages with a compass strip mark it in yellow, with an arrow at the end of the strip when it is out of view. With no
@@ -125,10 +127,19 @@ still less than about 0.7 m down: depth then reads too shallow by that much, unt
 With Battery cells set, the battery percentage comes from the pack's volts after a minute with no current. While the
 motor runs it stays at the last value, less the watt hours used since if Battery capacity is set too. It is rough for
 NiMH, whose volts hardly change between about 30% and 80%, and wrong for LiFePO4. With only the capacity set, it counts
-watt hours down from a full pack. With neither it shows `--`. Range needs the capacity, and the Wh per 100 m for the
-dive mode. Battery cells is NiMH 34S, or the number of lithium cells in series. The
-volts on the power page turn red outside 3.0 to 4.25 V a lithium cell, or 1.0 to 1.52 V a NiMH cell. The motor bar is
-the measured watts as a percentage of Motor max power, which is best set to the watts the power page shows
+watt hours down from a full pack. With neither it shows `--`.
+
+Settings > DPV > Default fills in the figures of a known DPV: choose its maker, then the model. It sets the battery and
+the watts and Wh per 100 m in Single and Doubles. Only those settings are used afterwards, so change any of
+them to suit you, such as your own Wh per 100 m measured over a swim. Choosing the DPV again puts the list's figures back.
+
+Range is the Wh left over the Wh per 100 m for the dive mode, at cruise. AT MAX is the same at full speed, and needs the
+cruise and max watts too: it takes the DPV's listed use at full speed, scaled by how your figures differ from the
+list's, or without a listed DPV assumes that power rises with the cube of speed.
+
+Battery cells is the type and its number of cells. The
+volts on the power page turn red outside 3.0 to 4.25 V a lithium cell, 1.0 to 1.52 V a NiMH cell, or the lead acid limits. The motor bar is
+the measured watts as a percentage of the max watts for the dive mode, which is best set to the watts the power page shows
 at full speed. Until it is set, 100% is 50 A at the pack's present voltage. All of these are saved for each DPV, and change when you pair a different one. Units
 switches between Metric and Stupid (feet and miles). Heading shows `--` until the compass is
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,

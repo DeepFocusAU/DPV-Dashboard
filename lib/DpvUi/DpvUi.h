@@ -3,7 +3,8 @@
 
   NEXT    changes page; in settings moves down, or steps the value being edited
   SELECT  opens settings; in settings opens a menu, or starts editing, then saves. Long numbers
-          are set a digit at a time, and SELECT goes to the next digit first.
+          are set a digit at a time, and SELECT goes to the next digit first. A DPV is chosen by its
+          maker first.
           On the compass page, locks or clears a heading instead
 */
 #ifndef DpvUi_h
@@ -30,12 +31,13 @@ class DpvUi {
 
     enum Item {
       ItemDpvMenu, ItemHandsetMenu,
-      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemCells, ItemMaxWatts, ItemSingle, ItemDoubles,
+      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu,
+      ItemSingle, ItemCruiseSingle, ItemMaxSingle, ItemDoubles, ItemCruiseDoubles, ItemMaxDoubles,
       ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemBack, ItemCount
     };
 
     // The settings are split up so everything is a few presses away
-    enum Menu { MenuTop, MenuDpv, MenuHandset };
+    enum Menu { MenuTop, MenuDpv, MenuSingle, MenuDoubles, MenuHandset };
 
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
     // Before each render. Leaves the menu if it has been left alone.
@@ -71,6 +73,7 @@ class DpvUi {
     Menu _menu = MenuTop;
     Item _item = ItemDiveMode;
     DpvSettings _draft;  // Value being edited, applied on save
+    int _draftDefault = -1;  // Place in the DPV list, -1 = no change
     SimulatorMode _draftSimulator = SimulatorOff;
     uint32_t _lastEventAt = 0;
 };

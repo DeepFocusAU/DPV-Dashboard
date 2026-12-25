@@ -1,4 +1,5 @@
 #include "DpvApp.h"
+#include "DpvDefaults.h"
 #include <math.h>
 
 static const float DIVE_START_METRES = 0.5f;
@@ -84,7 +85,8 @@ void DpvApp::simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettin
   _battery.step(elapsed);
   _battery.wattHours = fminf(before + (_battery.wattHours - before) * FULL_BATTERY_SPEED, DpvBatterySim::CAPACITY_WH);
   float volts = settings.cells ? settings.fullVolts() / (12 * 4.2f) : 1;  // The simulated battery has 12 lithium cells
-  float watts = settings.maxWatts ? settings.maxWatts / SIM_MAX_WATTS : 1;
+  float maxWatts = settings.wattsAtMax(settings.doubles());
+  float watts = maxWatts ? maxWatts / SIM_MAX_WATTS : 1;
   float capacity = settings.capacityWh ? settings.capacityWh / DpvBatterySim::CAPACITY_WH : 1;
   in.telemetry = DpvTelemetry();
   in.telemetry.flags = DPV_FLAG_SIMULATED;
@@ -161,8 +163,8 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _model.wattHoursUsed = t.deciWattHours / 10.0f;
 
   float capacity = settings.capacityWh;
-  float per100m = settings.doubles() ? settings.whPer100mDoubles : settings.whPer100mSingle;
-  float maxWatts = settings.maxWatts;
+  float per100m = settings.use[settings.doubles()] / 10.0f;
+  float maxWatts = settings.wattsAtMax(settings.doubles());
   if (simulated) {
     if (maxWatts <= 0) maxWatts = SIM_MAX_WATTS;
     if (capacity <= 0) capacity = DpvBatterySim::CAPACITY_WH;
@@ -185,6 +187,9 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _model.leftValid = _model.chargeValid && capacity > 0;
   _model.rangeValid = _model.leftValid && per100m > 0;
   _model.rangeMetres = per100m > 0 ? 100 * _model.wattHoursLeft / per100m : 0;
+  float per100mAtMax = dpvUseAtMax(settings, settings.doubles());
+  _model.maxRangeValid = _model.leftValid && per100mAtMax > 0;
+  _model.maxRangeMetres = per100mAtMax > 0 ? 100 * _model.wattHoursLeft / per100mAtMax : 0;
 
   float watts = _model.volts * _model.amps;
   _model.motorValid = valid && !noVoltage && maxWatts > 0;

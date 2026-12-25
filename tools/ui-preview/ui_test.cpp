@@ -3,6 +3,7 @@
   a screenshot of each page to the folder given as the first argument.
 */
 #include <DpvApp.h>
+#include <DpvDefaults.h>
 #include <DpvAttitude.h>
 #include <DpvLoraDisplay.h>
 #include <DpvSendTimer.h>
@@ -12,6 +13,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <set>
 #include <string>
 
 static int failures = 0;
@@ -57,14 +59,23 @@ static int select(DpvUi &u, DpvUi::Item item, DpvSettings &s, const DpvModel &m,
   auto select = [&] { u.handle(UiSelect, s, m, now); presses++; };
   if (find(item)) return presses;
   if (!find(DpvUi::ItemHandsetMenu)) {  // Not in the first menu
-    find(DpvUi::ItemBack);
-    select();
+    while (!find(DpvUi::ItemHandsetMenu)) {
+      find(DpvUi::ItemBack);
+      select();
+    }
     if (find(item)) return presses;
   }
   for (DpvUi::Item menu : {DpvUi::ItemDpvMenu, DpvUi::ItemHandsetMenu}) {
     if (!find(menu)) continue;
     select();
     if (find(item)) return presses;
+    for (DpvUi::Item inner : {DpvUi::ItemSingleMenu, DpvUi::ItemDoublesMenu}) {
+      if (!find(inner)) continue;
+      select();
+      if (find(item)) return presses;
+      find(DpvUi::ItemBack);
+      select();
+    }
     find(DpvUi::ItemBack);
     select();
   }
@@ -294,7 +305,7 @@ static void run(DpvApp &app, DpvInputs &in, const DpvSettings &s, int seconds) {
 
 static void testFullSimulator() {
   DpvSettings s;
-  s.capacityWh = 500; s.maxWatts = 1600; s.cells = 14; s.whPer100mSingle = 20;
+  s.capacityWh = 500; s.maxWatts[0] = 1600; s.cells = 14; s.use[0] = 200;
   DpvInputs in;  // Real sensors, connected and lying still on a bench
   in.now = 1000;
   in.depthValid = in.attitudeValid = in.headingValid = true;
@@ -363,11 +374,72 @@ static void testFullSimulator() {
   CHECK(app.simulator() == SimulatorFull && !app.model().dpvValid && !app.model().dpvMessage && app.model().headingValid);
 }
 
+// Every DPV in the list, and what choosing one does to the figures
+static void testDefaults() {
+  auto near = [](float a, float b, float part) { return fabsf(a - b) <= b * part; };
+  DpvSettings s;
+  CHECK(dpvDefaultCount() >= 36 && dpvDefaultFind(0) == -1 && dpvDefaultFind(255) == -1);
+  for (int i = 0; i < dpvDefaultCount(); i++) {
+    const DpvDefault &d = dpvDefault(i);
+    CHECK(dpvDefaultFind(d.id) == i);
+    CHECK(Canvas::textWidth("Default", fontBody) + Canvas::textWidth(d.name, fontBody) < 280);  // Fits its row
+    dpvDefaultApply(s, d);
+    CHECK(s.defaultId == d.id && s.cells == d.cells && s.battery == d.battery && s.capacityWh == d.capacityWh);
+    for (int doubles = 0; doubles < 2; doubles++) {
+      CHECK(s.use[doubles] == d.use[doubles] && s.wattsAtMax(doubles) == d.maxWatts[doubles]);
+      CHECK(near(dpvUseAtMax(s, doubles), d.maxUse[doubles] / 10.0f, 0.001f));  // Unchanged, it is the list's
+      s.use[doubles] *= 2;
+      CHECK(near(dpvUseAtMax(s, doubles), d.maxUse[doubles] / 5.0f, 0.001f));   // Twice the drag at cruise
+    }
+  }
+  // By maker, then model: every one can be reached, and the makers end with no change
+  std::set<int> reached;
+  int makers = 0;
+  for (int maker = dpvDefaultNextMaker(-1); maker >= 0; maker = dpvDefaultNextMaker(maker), makers++) {
+    int i = maker;
+    do {
+      CHECK(reached.insert(i).second && !strcmp(dpvDefault(i).maker, dpvDefault(maker).maker));
+      CHECK(dpvDefaultNextMaker(i) == dpvDefaultNextMaker(maker));
+      i = dpvDefaultNextModel(i);
+    } while (i != maker);
+  }
+  CHECK((int)reached.size() == dpvDefaultCount() && makers == 10);
+
+  // The same as the Range Calculator sheet: Viper 30 at 80%, then the diver's own figures
+  dpvDefaultApply(s, dpvDefault(dpvDefaultFind(21)));
+  DpvApp app;
+  DpvInputs in;
+  in.now = 1000; in.linkFresh = true;
+  in.telemetry.centivolts = 2786;  // 3.98 V a cell, 80%
+  auto ranges = [&](DiveMode mode, float cruise, float max) {
+    s.diveMode = mode;
+    app.update(in, s);
+    const DpvModel &m = app.model();
+    CHECK(m.rangeValid && near(m.rangeMetres, cruise, 0.01f) && m.maxRangeValid && near(m.maxRangeMetres, max, 0.01f));
+  };
+  ranges(DiveSingle, 6010, 3827);
+  ranges(DiveDoubles, 4612, 3347);
+  s.use[0] = 140; s.use[1] = 200; s.cruiseWatts[0] = 384;
+  ranges(DiveSingle, 4491, 3473);
+  ranges(DiveDoubles, 3144, 2282);
+  s.maxWatts[1] = 0; CHECK(s.wattsAtMax(true) == 673);
+  // Without the cruise power, or a capacity, there is nothing to go by
+  s.cruiseWatts[1] = 0; app.update(in, s); CHECK(app.model().rangeValid && !app.model().maxRangeValid);
+  s.capacityWh = 0; app.update(in, s); CHECK(!app.model().rangeValid && !app.model().maxRangeValid);
+  DpvProfile own;  // Not from the list
+  own.use[0] = 100; own.cruiseWatts[0] = 200; own.maxWatts[0] = 1600;
+  CHECK(near(dpvUseAtMax(own, false), 40, 0.001f));  // Twice the speed
+
+  DpvProfile lead;
+  lead.battery = BatteryLeadAcid; lead.cells = 12;
+  CHECK(RestingCharge::percentAt(25.7f, lead) == 100 && near(RestingCharge::percentAt(24, lead), 35, 0.01f) && RestingCharge::percentAt(23, lead) == 0);
+}
+
 // Charge from the volts while no current flows
 static void testRestingCharge() {
   DpvApp app;
   DpvSettings s;
-  s.cells = NIMH_34S; s.pairedSender = 0x9054;
+  s.cells = 34; s.battery = BatteryNimh; s.pairedSender = 0x9054;
   DpvInputs in;
   in.now = 1000; in.linkFresh = true;
   auto pack = [&](float volts, float amps, float used, int seconds) {
@@ -386,7 +458,7 @@ static void testRestingCharge() {
   CHECK(near(pack(39.9f, 0, 2, 15), 10));
   CHECK(near(pack(42.5f, 0, 2, 70), 29) && near(pack(44.2f, 0, 2, 70), 83) && pack(48, 0, 2, 70) == 100 && pack(33, 0, 2, 70) == 0);
   // With the capacity, the watt hours used since the last rest come off
-  s.capacityWh = 400; s.whPer100mSingle = 20;
+  s.capacityWh = 400; s.use[0] = 200;
   rest = pack(44.2f, 0, 10, 70);
   CHECK(near(pack(39, 16, 50, 60), rest - 10) && near(app.model().wattHoursLeft, (rest - 10) * 4) && app.model().rangeValid);
   // The sender's count is reset with the motor running
@@ -401,13 +473,13 @@ static void testRestingCharge() {
   pack(0, 0, 0, 100); CHECK(!app.model().chargeValid && app.model().volts == 0);
   CHECK(pack(44.0f, 0, 0, 1) == rest && app.model().chargeValid && !app.model().dpvMessage);
   // Another DPV starts again, and lithium has its own table
-  s.pairedSender = 0x4C54; s.cells = 7; s.capacityWh = 0;
+  s.pairedSender = 0x4C54; s.cells = 7; s.battery = BatteryLithium; s.capacityWh = 0;
   CHECK(near(pack(26.74f, 0, 0, 1), 50) && near(pack(29.4f, 0, 0, 70), 100) && near(pack(25.76f, 0, 0, 70), 10));
   // Without cells it still counts down from the capacity
   s.cells = 0; s.capacityWh = 100;
   CHECK(near(pack(26, 0, 20, 1), 80));
   float last = -1;
-  s.cells = NIMH_34S;
+  s.cells = 34; s.battery = BatteryNimh;
   for (float v = 30; v < 52; v += 0.01f) { float p = RestingCharge::percentAt(v, s); CHECK(p >= last && p <= 100); last = p; }
 }
 
@@ -427,7 +499,7 @@ static void testApp() {
   in.telemetry.centivolts = 4980; in.telemetry.deciamps = 105; in.telemetry.deciWattHours = 1000;
   app.update(in, s);
   CHECK(app.model().dpvValid && !app.model().chargeValid && !app.model().rangeValid && !app.model().banner && !app.model().dpvMessage);
-  s.capacityWh = 500; s.whPer100mSingle = 20; s.whPer100mDoubles = 40;
+  s.capacityWh = 500; s.use[0] = 200; s.use[1] = 400;
   app.update(in, s);
   CHECK(app.model().chargePercent == 80 && app.model().rangeMetres == 2000);
   s.diveMode = DiveDoubles;
@@ -442,7 +514,7 @@ static void testApp() {
   app.update(in, s);
   CHECK(app.model().motorValid && app.model().motorPercent == 0);
   in.telemetry.deciamps = 105;
-  s.maxWatts = 1000;
+  s.maxWatts[0] = 1000;
   app.update(in, s);
   CHECK(app.model().motorValid && fabsf(app.model().motorPercent - 52.29f) < 0.1f);
 
@@ -930,7 +1002,7 @@ static void testUi() {
   ui.handle(UiNext, s, m, now); a = ui.handle(UiSelect, s, m, now); CHECK(!a.resetCharge);
   a = ui.handle(UiSelect, s, m, now); CHECK(a.resetCharge);
   ui.handle(UiSelect, s, m, now); ui.handle(UiNext, s, m, now);  // Moving away cancels
-  CHECK(ui.item() == DpvUi::ItemCapacity);
+  CHECK(ui.item() == DpvUi::ItemDefault);
   {
     DpvUi u;
     DpvModel lost; lost.signalLost = true;
@@ -960,12 +1032,14 @@ static void testUi() {
     };
     u.handle(UiSelect, d, m, now);
     set(DpvUi::ItemCapacity, {0, 9, 2}); CHECK(d.capacityWh == 950 && presses == 15);
-    set(DpvUi::ItemMaxWatts, {1, 2, 1}); CHECK(d.maxWatts == 1250);
-    set(DpvUi::ItemSingle, {1, 8}); CHECK(d.whPer100mSingle == 18);
-    set(DpvUi::ItemSingle, {9, 3}); CHECK(d.whPer100mSingle == 1);  // Each digit goes round by itself
+    set(DpvUi::ItemMaxSingle, {1, 2, 1}); CHECK(d.maxWatts[0] == 1250);
+    set(DpvUi::ItemSingle, {1, 8, 5}); CHECK(d.use[0] == 185 && d.use[1] == 0);
+    set(DpvUi::ItemSingle, {9, 3, 5}); CHECK(d.use[0] == 10);  // Each digit goes round by itself
     set(DpvUi::ItemCapacity, {4, 1, 3}); CHECK(d.capacityWh == 25);
-    d.whPer100mDoubles = 100;  // The old limit
-    set(DpvUi::ItemDoubles, {2, 5}); CHECK(d.whPer100mDoubles == 25);
+    d.use[1] = 1000;  // The old limit
+    set(DpvUi::ItemDoubles, {2, 5, 0}); CHECK(d.use[1] == 250);
+    set(DpvUi::ItemCruiseDoubles, {0, 3, 7}); CHECK(d.cruiseWatts[1] == 370 && d.cruiseWatts[0] == 0);
+    set(DpvUi::ItemMaxDoubles, {0, 6, 1}); CHECK(d.maxWatts[1] == 650 && d.maxWatts[0] == 1250);
   }
 
   DpvModel compass; compass.compass = CompassNotCalibrated;
@@ -982,7 +1056,8 @@ static void testUi() {
   m.simulatorAllowed = true;
   for (int i = 0; i < DpvUi::ItemBack; i++) {
     DpvUi::Item item = (DpvUi::Item)i;
-    if (item == DpvUi::ItemDpvMenu || item == DpvUi::ItemHandsetMenu || item == DpvUi::ItemDiveMode) continue;
+    if (item == DpvUi::ItemDpvMenu || item == DpvUi::ItemHandsetMenu || item == DpvUi::ItemDiveMode ||
+        item == DpvUi::ItemSingleMenu || item == DpvUi::ItemDoublesMenu) continue;
     select(ui, item, s, m, now);
     ui.handle(UiSelect, s, m, now);
     if (!ui.editing()) { CHECK(item == DpvUi::ItemCompass || item == DpvUi::ItemPair || item == DpvUi::ItemResetCharge); continue; }
@@ -994,24 +1069,60 @@ static void testUi() {
       ui.handle(UiSelect, s, m, now);
       for (int i = 0; ui.editing() && i < 13; i++) ui.handle(UiNext, s, m, now);
     }
-    CHECK((s.cells <= MOST_CELLS || s.nimh()) && s.maxWatts < 4000);
-    CHECK(s.capacityWh < 4000 && s.whPer100mSingle <= 100 && s.whPer100mDoubles <= 100);
+    CHECK((s.cells <= MOST_CELLS || s.battery == BatteryNimh) && s.battery < BatteryTypeCount);
+    for (int i = 0; i < 2; i++) CHECK(s.maxWatts[i] < 4000 && s.cruiseWatts[i] < 4000 && s.use[i] < 1000);
+    CHECK(s.capacityWh < 4000);
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
     CHECK(s.sleepAfter < SLEEP_COUNT);
   }
   {
-    // Battery cells: NiMH is the first choice, then lithium, then back to not set
+    // Battery cells: NiMH first, then lead acid, then lithium, then back to not set
     DpvUi u;
     DpvSettings d;
     u.handle(UiSelect, d, m, now);
     select(u, DpvUi::ItemCells, d, m, now);
     u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.render(canvas, m, d); u.handle(UiSelect, d, m, now);
-    CHECK(!u.editing() && d.nimh() && d.emptyVolts() == 34 && d.fullVolts() == 51);
-    u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.handle(UiSelect, d, m, now);
-    CHECK(d.cells == 6 && !d.nimh() && d.emptyVolts() == 18);
+    CHECK(!u.editing() && d.battery == BatteryNimh && d.emptyVolts() == 34 && d.fullVolts() == 51);
+    struct { BatteryType type; int cells; float empty; } next[] = {
+        {BatteryNimh, 22, 22}, {BatteryNimh, 20, 20}, {BatteryLeadAcid, 12, 18}, {BatteryLeadAcid, 6, 9}, {BatteryLithium, 6, 18}};
+    for (auto &n : next) {
+      u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.render(canvas, m, d); u.handle(UiSelect, d, m, now);
+      CHECK(d.battery == n.type && d.cells == n.cells && d.emptyVolts() == n.empty);
+    }
     d.cells = 24;
     u.handle(UiSelect, d, m, now); u.handle(UiNext, d, m, now); u.handle(UiSelect, d, m, now);
     CHECK(d.cells == 0);
+  }
+  {
+    // Choosing a DPV: its maker, then the model. Nothing changes until the model is chosen.
+    DpvUi u;
+    DpvSettings d;
+    d.capacityWh = 500; d.pairedSender = 0x9054; d.imperial = true;
+    u.handle(UiSelect, d, m, now);
+    select(u, DpvUi::ItemDefault, d, m, now);
+    auto press = [&](UiEvent e, int times = 1) { UiActions a; while (times--) a = u.handle(e, d, m, now); u.render(canvas, m, d); return a; };
+    press(UiSelect); press(UiNext, 8);  // Submerge
+    CHECK(!press(UiSelect).saveSettings && u.editing() && d.capacityWh == 500);
+    press(UiNext, 5);
+    CHECK(press(UiSelect).saveSettings && !u.editing() && d.defaultId == 21 && d.capacityWh == 786 && d.cells == 7);
+    CHECK(d.pairedSender == 0x9054 && d.imperial);
+    // Starts at the present one. The last maker is followed by no change.
+    d.use[0] = 140;
+    press(UiSelect); press(UiNext, 2);
+    CHECK(!press(UiSelect).saveSettings && !u.editing() && d.defaultId == 21 && d.use[0] == 140);
+    press(UiSelect); press(UiSelect); CHECK(press(UiSelect).saveSettings && d.use[0] == 105);  // Chosen again
+    // Left alone half way
+    press(UiSelect); press(UiSelect); press(UiNext);
+    u.tick(now + 61000, m); CHECK(!u.inMenu() && d.defaultId == 21);
+    // Another DPV is paired half way: the choice was for the old one
+    u.handle(UiSelect, d, m, now); select(u, DpvUi::ItemDefault, d, m, now);
+    press(UiSelect); press(UiNext); press(UiSelect);
+    d = DpvSettings(); d.pairedSender = 0xB007; d.capacityWh = 700;
+    press(UiSelect); CHECK(!u.editing() && d.capacityWh == 700 && d.defaultId == 0);
+    // Back goes up one menu at a time
+    select(u, DpvUi::ItemCruiseDoubles, d, m, now); select(u, DpvUi::ItemMaxDoubles, d, m, now);
+    press(UiNext); CHECK(u.item() == DpvUi::ItemBack);
+    press(UiSelect); press(UiNext); CHECK(u.item() == DpvUi::ItemPair);
   }
   // Back to the first menu, then out with a second press
   select(ui, DpvUi::ItemPair, s, m, now); select(ui, DpvUi::ItemBack, s, m, now);
@@ -1048,9 +1159,9 @@ static void testUi() {
     select(u, DpvUi::ItemCapacity, p, m, now);
     u.handle(UiSelect, p, m, now);
     u.handle(UiNext, p, m, now);
-    p.pairedSender = 0xB007; p.capacityWh = 700; p.cells = 14; p.maxWatts = 1200;
+    p.pairedSender = 0xB007; p.capacityWh = 700; p.cells = 14; p.maxWatts[0] = 1200;
     while (u.editing()) u.handle(UiSelect, p, m, now);
-    CHECK(p.capacityWh == 700 && p.cells == 14 && p.maxWatts == 1200 && p.pairedSender == 0xB007);
+    CHECK(p.capacityWh == 700 && p.cells == 14 && p.maxWatts[0] == 1200 && p.pairedSender == 0xB007);
   }
 
   {
@@ -1104,6 +1215,7 @@ static void screenshots() {
   m.diving = true;
   m.waterTemperature = 19.4f; m.depth = 18.4f; m.diveSeconds = 2537; m.volts = 48.6f; m.amps = 12.3f;
   m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
+  m.maxRangeValid = true; m.maxRangeMetres = 2130;
   m.motorValid = true; m.motorPercent = 60;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
   shot("1-main", ui, m, s);
@@ -1166,7 +1278,7 @@ static void screenshots() {
 
   DpvModel wide = m;
   wide.depth = 123.4f; wide.diveSeconds = 7384; wide.chargePercent = 100; wide.wattHoursLeft = 3000;
-  wide.rangeMetres = 60000; wide.volts = 50.4f; wide.amps = 105.6f; wide.roll = -48; wide.pitch = -22; wide.motorPercent = 112;
+  wide.rangeMetres = wide.maxRangeMetres = 60000; wide.volts = 50.4f; wide.amps = 105.6f; wide.roll = -48; wide.pitch = -22; wide.motorPercent = 112;
   shot("4-attitude-extreme", ui, wide, s);
   ui = DpvUi();
   shot("5-main-extreme", ui, wide, s);
@@ -1174,8 +1286,8 @@ static void screenshots() {
     CHECK(Canvas::textWidth(message, fontBody) <= Canvas::WIDTH - 20);
     DpvModel d = m;
     d.dpvMessage = message; d.dpvAlarm = message[0] != 'S';
-    if (message[0] == 'N') { d.dpvValid = true; d.volts = d.amps = 0; d.chargeValid = d.leftValid = d.rangeValid = d.motorValid = false; }
-    else if (message[5] != 'A') d.dpvValid = d.chargeValid = d.leftValid = d.rangeValid = d.motorValid = false;
+    if (message[0] == 'N') { d.dpvValid = true; d.volts = d.amps = 0; d.chargeValid = d.leftValid = d.rangeValid = d.maxRangeValid = d.motorValid = false; }
+    else if (message[5] != 'A') d.dpvValid = d.chargeValid = d.leftValid = d.rangeValid = d.maxRangeValid = d.motorValid = false;
     shot((std::string("zf-") + message[5]).c_str(), ui, d, s);
     if (message[0] == 'N') {
       DpvUi power;
@@ -1188,7 +1300,7 @@ static void screenshots() {
   DpvModel low = m; low.chargePercent = 8; low.wattHoursLeft = 80; low.rangeMetres = 400;
   low.depth = 102.8f; low.diveSeconds = 5999;
   shot("6-main-low-battery", ui, low, s);
-  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.leftValid = lost.rangeValid = lost.motorValid = false; lost.handsetPercent = 15;
+  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.leftValid = lost.rangeValid = lost.maxRangeValid = lost.motorValid = false; lost.handsetPercent = 15;
   lost.signalLost = lost.dpvAlarm = true; lost.dpvMessage = "NO DPV SIGNAL";
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
@@ -1205,7 +1317,7 @@ static void screenshots() {
 
   {
     DpvModel unknown = m;
-    unknown.chargeValid = unknown.leftValid = unknown.rangeValid = false;
+    unknown.chargeValid = unknown.leftValid = unknown.rangeValid = unknown.maxRangeValid = false;
     shot("z-charge-unknown", ui, unknown, s);
   }
   app.setSimulator(SimulatorHandset);
@@ -1220,7 +1332,7 @@ static void screenshots() {
     DpvApp full;
     DpvInputs none;
     DpvSettings d;
-    d.capacityWh = 950; d.maxWatts = 1000; d.whPer100mSingle = 18;
+    d.capacityWh = 950; d.maxWatts[0] = 1000; d.use[0] = 180;
     full.setSimulator(SimulatorFull);
     int at = 0;
     for (int seconds : {5, 50, 150, 280, 345, 580}) {
@@ -1232,14 +1344,14 @@ static void screenshots() {
     select(u, DpvUi::ItemSimulator, (u.handle(UiSelect, d, full.model(), 0), d), full.model());
     shot("zg-full-setting", u, full.model(), d);
   }
-  s.capacityWh = 950; s.whPer100mSingle = 18; s.pairedSender = 0xA41C;
+  s.capacityWh = 950; s.use[0] = 180; s.pairedSender = 0xA41C;
   ui.handle(UiSelect, s, m, 0);
   shot("8-settings", ui, m, s);
   {
     DpvUi u = ui;
     DpvSettings d = s;
-    d.cells = 13; d.maxWatts = 1000;
-    select(u, DpvUi::ItemMaxWatts, d, m, 0);
+    d.cells = 13; d.maxWatts[0] = 1000;
+    select(u, DpvUi::ItemMaxSingle, d, m, 0);
     shot("y-settings-dpv", u, m, d);
   }
   {
@@ -1247,9 +1359,25 @@ static void screenshots() {
     DpvSettings d = s;
     {
       DpvSettings nimh = d;
-      nimh.cells = NIMH_34S; nimh.maxWatts = 900;
+      nimh.cells = 34; nimh.battery = BatteryNimh; nimh.maxWatts[0] = 900;
       DpvUi menu = u;
       select(menu, DpvUi::ItemCells, nimh, m); shot("zs-nimh", menu, m, nimh);
+    }
+    {
+      DpvSettings chosen = d;
+      DpvUi menu = u;
+      auto next = [&](int times) { while (times--) menu.handle(UiNext, chosen, m, 0); };
+      select(menu, DpvUi::ItemDefault, chosen, m); shot("zt-default-0", menu, m, chosen);
+      menu.handle(UiSelect, chosen, m, 0); next(8); shot("zt-default-1", menu, m, chosen);
+      menu.handle(UiSelect, chosen, m, 0); next(5); shot("zt-default-2", menu, m, chosen);
+      menu.handle(UiSelect, chosen, m, 0); shot("zt-default-3", menu, m, chosen);
+      select(menu, DpvUi::ItemCruiseSingle, chosen, m); shot("zt-default-4", menu, m, chosen);
+      select(menu, DpvUi::ItemSingle, chosen, m); menu.handle(UiSelect, chosen, m, 0);
+      menu.handle(UiSelect, chosen, m, 0); menu.handle(UiSelect, chosen, m, 0); shot("zt-default-5", menu, m, chosen);
+      dpvDefaultApply(chosen, dpvDefault(dpvDefaultFind(31)));  // The longest name
+      menu = u; select(menu, DpvUi::ItemDefault, chosen, m); shot("zt-default-6", menu, m, chosen);
+      dpvDefaultApply(chosen, dpvDefault(dpvDefaultFind(19)));
+      menu = u; select(menu, DpvUi::ItemCells, chosen, m); shot("zt-default-7", menu, m, chosen);
     }
     select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);
     select(u, DpvUi::ItemSingle, d, m); shot("ze-dpv-menu-end", u, m, d);
@@ -1279,7 +1407,7 @@ static void screenshots() {
     DpvUi u;
     DpvSettings d;
     d.imperial = imperial;
-    d.capacityWh = 950; d.whPer100mDoubles = 25; d.maxWatts = 1250;
+    d.capacityWh = 950; d.use[1] = 250; d.maxWatts[0] = 1250;
     u.handle(UiSelect, d, m, 0);
     for (auto item : {DpvUi::ItemCapacity, DpvUi::ItemDoubles}) {
       select(u, item, d, m, 0);
@@ -1293,7 +1421,7 @@ static void screenshots() {
   {
     DpvModel l = m;
     l.depthValid = false; l.banner = "NO DEPTH SENSOR"; l.signalLost = l.dpvAlarm = true; l.dpvMessage = "NO DPV SIGNAL";
-    l.dpvValid = l.chargeValid = l.leftValid = l.motorValid = l.rangeValid = false;
+    l.dpvValid = l.chargeValid = l.leftValid = l.motorValid = l.rangeValid = l.maxRangeValid = false;
     shot("zd-lost-in-dive", DpvUi(), l, s);
   }
   m.banner = "NO DEPTH SENSOR"; m.handsetPercent = 100;
@@ -1371,6 +1499,7 @@ int main(int argc, char **argv) {
   testCalibration();
   testFullSimulator();
   testApp();
+  testDefaults();
   testRestingCharge();
   testMovement();
   testAutoSleep();

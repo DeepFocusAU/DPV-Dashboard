@@ -1,4 +1,5 @@
 #include "DpvUi.h"
+#include <DpvDefaults.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +10,8 @@ static const uint32_t MENU_IDLE_DIVING_MS = 15000;  // Settings hide depth and t
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "DPV", "Handset",
-    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Battery capacity", "Battery cells", "Motor max power", "Use, single", "Use, doubles",
+    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles",
+    "Single, use", "Single, cruise", "Single, max", "Doubles, use", "Doubles, cruise", "Doubles, max",
     "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
@@ -36,9 +38,15 @@ static DpvUi::Menu menuOf(DpvUi::Item item) {
     case DpvUi::ItemResetCharge:
     case DpvUi::ItemCapacity:
     case DpvUi::ItemCells:
-    case DpvUi::ItemMaxWatts:
+    case DpvUi::ItemDefault:
+    case DpvUi::ItemSingleMenu:
+    case DpvUi::ItemDoublesMenu: return DpvUi::MenuDpv;
     case DpvUi::ItemSingle:
-    case DpvUi::ItemDoubles: return DpvUi::MenuDpv;
+    case DpvUi::ItemCruiseSingle:
+    case DpvUi::ItemMaxSingle: return DpvUi::MenuSingle;
+    case DpvUi::ItemDoubles:
+    case DpvUi::ItemCruiseDoubles:
+    case DpvUi::ItemMaxDoubles: return DpvUi::MenuDoubles;
     default: return DpvUi::MenuHandset;
   }
 }
@@ -71,9 +79,12 @@ struct Digits {
 static Digits digitsOf(DpvUi::Item item) {
   switch (item) {
     case DpvUi::ItemCapacity: return {3, 4000, {1000, 100, 25}};
-    case DpvUi::ItemMaxWatts: return {3, 4000, {1000, 100, 50}};
+    case DpvUi::ItemMaxSingle:
+    case DpvUi::ItemMaxDoubles: return {3, 4000, {1000, 100, 50}};
+    case DpvUi::ItemCruiseSingle:
+    case DpvUi::ItemCruiseDoubles: return {3, 4000, {1000, 100, 10}};
     case DpvUi::ItemSingle:
-    case DpvUi::ItemDoubles: return {2, 100, {10, 1}};
+    case DpvUi::ItemDoubles: return {3, 1000, {100, 10, 1}};  // In tenths
     default: return {0, 0, {}};
   }
 }
@@ -83,6 +94,29 @@ static int stepDigit(int value, const Digits &d, int digit) {
   if (digit == 0) return (value + d.steps[0]) % d.limit;
   int range = d.steps[digit - 1];
   return value / range * range + (value % range + d.steps[digit]) % range;
+}
+
+static bool isUse(DpvUi::Item item) { return item == DpvUi::ItemSingle || item == DpvUi::ItemDoubles; }
+// Which of a pair of settings an item is
+static bool isDoubles(DpvUi::Item item) { return menuOf(item) == DpvUi::MenuDoubles; }
+
+// The batteries to choose from, after not set. Then come the lithium packs.
+struct BatteryChoice { BatteryType type; uint8_t cells; };
+static const BatteryChoice BATTERIES[] = {{BatteryNimh, 34}, {BatteryNimh, 22}, {BatteryNimh, 20},
+                                          {BatteryLeadAcid, 12}, {BatteryLeadAcid, 6}};
+static const int BATTERY_COUNT = sizeof(BATTERIES) / sizeof(BATTERIES[0]);
+
+static void stepBattery(DpvProfile &p) {
+  int next = 0;
+  if (p.cells && p.battery == BatteryLithium) {
+    p.cells = p.cells >= MOST_CELLS ? 0 : p.cells + 1;
+    return;
+  }
+  for (int i = 0; p.cells && i < BATTERY_COUNT; i++) {
+    if (BATTERIES[i].type == p.battery && BATTERIES[i].cells == p.cells) next = i + 1;
+  }
+  p.battery = next < BATTERY_COUNT ? BATTERIES[next].type : BatteryLithium;
+  p.cells = next < BATTERY_COUNT ? BATTERIES[next].cells : FEWEST_CELLS;
 }
 
 static int wholeHeading(const DpvModel &m) { return (int)(m.heading + 0.5f) % 360; }
@@ -136,8 +170,16 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
     _digit++;
     return actions;
   }
+  if (_editing && _item == ItemDefault && _digit == 0 && _draftDefault >= 0) {  // The maker, then its model
+    _digit = 1;
+    return actions;
+  }
   if (_editing) {
     _editing = false;
+    if (_item == ItemDefault) {
+      if (_draftDefault < 0) return actions;
+      dpvDefaultApply(_draft, dpvDefault(_draftDefault));
+    }
     if (_item == ItemSimulator) {
       actions.setSimulator = true;
       actions.simulator = _draftSimulator;
@@ -155,12 +197,14 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
   switch (_item) {
     case ItemDpvMenu:
     case ItemHandsetMenu:
-      _menu = _item == ItemDpvMenu ? MenuDpv : MenuHandset;
+    case ItemSingleMenu:
+    case ItemDoublesMenu:
+      _menu = _item == ItemDpvMenu ? MenuDpv : _item == ItemSingleMenu ? MenuSingle : _item == ItemDoublesMenu ? MenuDoubles : MenuHandset;
       _item = itemsOf(_menu, settings).items[0];
       break;
     case ItemBack:
       if (_menu != MenuTop) {  // Stays on Back, so a second press leaves settings
-        _menu = MenuTop;
+        _menu = _menu == MenuSingle || _menu == MenuDoubles ? MenuDpv : MenuTop;
         break;
       }
       _inMenu = false;
@@ -184,6 +228,8 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       break;
     default:
       _draft = settings;
+      _draftDefault = dpvDefaultFind(settings.defaultId);
+      if (_draftDefault < 0) _draftDefault = 0;
       _editing = true;
       _digit = 0;
       break;
@@ -211,14 +257,21 @@ void DpvUi::step(const DpvSettings &settings) {
       if (settings.compassOnly() && _draftSimulator == SimulatorSender) _draftSimulator = SimulatorFull;  // No sender
       break;
     case ItemCapacity: _draft.capacityWh = stepDigit(_draft.capacityWh, digits, _digit); break;
-    case ItemCells:  // NiMH comes first, as it is a long way past the lithium packs
-      if (_draft.cells == 0) _draft.cells = NIMH_34S;
-      else if (_draft.nimh()) _draft.cells = FEWEST_CELLS;
-      else _draft.cells = _draft.cells >= MOST_CELLS ? 0 : _draft.cells + 1;
+    case ItemDefault:
+      _draftDefault = _digit ? dpvDefaultNextModel(_draftDefault) : dpvDefaultNextMaker(_draftDefault);
       break;
-    case ItemMaxWatts: _draft.maxWatts = stepDigit(_draft.maxWatts, digits, _digit); break;
-    case ItemSingle: _draft.whPer100mSingle = stepDigit(_draft.whPer100mSingle, digits, _digit); break;
-    case ItemDoubles: _draft.whPer100mDoubles = stepDigit(_draft.whPer100mDoubles, digits, _digit); break;
+    case ItemCells: stepBattery(_draft); break;
+    case ItemSingle:
+    case ItemDoubles:
+    case ItemCruiseSingle:
+    case ItemCruiseDoubles:
+    case ItemMaxSingle:
+    case ItemMaxDoubles: {
+      uint16_t *pair = isUse(_item) ? _draft.use : _item == ItemCruiseSingle || _item == ItemCruiseDoubles ? _draft.cruiseWatts : _draft.maxWatts;
+      uint16_t &value = pair[isDoubles(_item)];
+      value = stepDigit(value, digits, _digit);
+      break;
+    }
     case ItemWater: _draft.freshWater = !_draft.freshWater; break;
     case ItemUnits: _draft.imperial = !_draft.imperial; break;
     case ItemBrightness: _draft.brightness = _draft.brightness % 4 + 1; break;
@@ -263,20 +316,42 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       break;
     case ItemCells:
       if (s.cells) {
-        snprintf(out, size, "%s%uS  %.0f-%.0f V", s.nimh() ? "NiMH " : "", s.cells, s.emptyVolts(), s.fullVolts());
+        if (s.battery == BatteryLeadAcid) snprintf(out, size, "Lead acid %u V", s.cells * 2);
+        else snprintf(out, size, "%s%uS  %.0f-%.0f V", s.battery == BatteryNimh ? "NiMH " : "", s.cells, s.emptyVolts(), s.fullVolts());
         return;
       }
       text = "Not set";
       break;
-    case ItemMaxWatts:
-      if (edited || s.maxWatts) { snprintf(out, size, edited ? "%04u W" : "%u W", s.maxWatts); return; }
-      snprintf(out, size, "%u A", FULL_POWER_AMPS);
+    case ItemDefault:
+      if (edited) {
+        text = _draftDefault < 0 ? "No change" : _digit ? dpvDefault(_draftDefault).name : dpvDefault(_draftDefault).maker;
+      } else {
+        int listed = dpvDefaultFind(s.defaultId);
+        text = listed < 0 ? "Choose" : dpvDefault(listed).name;
+      }
+      break;
+    case ItemSingleMenu:
+    case ItemDoublesMenu: text = ">"; break;
+    case ItemMaxSingle:
+    case ItemMaxDoubles: {
+      unsigned v = s.maxWatts[isDoubles(item)];
+      if (edited || v) snprintf(out, size, edited ? "%04u W" : "%u W", v);
+      else if (isDoubles(item)) snprintf(out, size, "As single");
+      else snprintf(out, size, "%u A", FULL_POWER_AMPS);
       return;
+    }
+    case ItemCruiseSingle:
+    case ItemCruiseDoubles: {
+      unsigned v = s.cruiseWatts[isDoubles(item)];
+      if (edited || v) { snprintf(out, size, edited ? "%04u W" : "%u W", v); return; }
+      text = "Not set";
+      break;
+    }
     case ItemSingle:
     case ItemDoubles: {
-      uint8_t v = item == ItemSingle ? s.whPer100mSingle : s.whPer100mDoubles;
-      if ((edited || v) && s.imperial) { snprintf(out, size, "%ld Wh/mi", lroundf(v * METRES_PER_MILE / 100)); return; }
-      if (edited || v) { snprintf(out, size, edited ? "%02u Wh/100m" : "%u Wh/100m", v); return; }
+      unsigned v = s.use[isDoubles(item)];
+      if ((edited || v) && s.imperial) { snprintf(out, size, "%ld Wh/mi", lroundf(v * METRES_PER_MILE / 1000)); return; }
+      if (edited || v) { snprintf(out, size, edited ? "%02u.%u Wh/100m" : "%u.%u Wh/100m", v / 10, v % 10); return; }
       text = "Not set";
       break;
     }
@@ -417,9 +492,9 @@ static void formatDepth(const DpvModel &m, const DpvSettings &s, char *out, size
 }
 
 // Rounded down, with a second decimal below 1
-static void formatRange(const DpvModel &m, const DpvSettings &s, char *out, size_t size) {
-  float range = m.rangeMetres / (s.imperial ? METRES_PER_MILE : 1000);
-  if (!m.rangeValid) snprintf(out, size, "--");
+static void formatRange(bool valid, float metres, const DpvSettings &s, char *out, size_t size) {
+  float range = metres / (s.imperial ? METRES_PER_MILE : 1000);
+  if (!valid) snprintf(out, size, "--");
   else if (range < 1) snprintf(out, size, "%.2f", floorf(range * 100 + 0.01f) / 100);
   else snprintf(out, size, "%.1f", floorf(range * 10 + 0.01f) / 10);
 }
@@ -586,7 +661,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
 
   topRow(c, at.top, m, s);
   c.text(10, at.top, s.imperial ? "RANGE mi" : "RANGE km", fontSmall, INK_LABEL);
-  formatRange(m, s, text, sizeof(text));
+  formatRange(m.rangeValid, m.rangeMetres, s, text, sizeof(text));
   c.text(8, at.hero, text, fontHero, INK_WHITE);
   c.text(310, at.top, "DPV MODE", fontSmall, INK_LABEL, AlignRight);
   c.text(310, at.hero + 10, s.doubles() ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
@@ -604,10 +679,8 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   large(10, at.bottom, "LEFT Wh", AlignLeft);
   snprintf(text, sizeof(text), m.dpvValid ? "%d" : "--", (int)m.wattHoursUsed);
   large(160, at.bottom, "USED Wh", AlignCentre);
-  // The figure from settings that range is worked out from
-  int use = s.doubles() ? s.whPer100mDoubles : s.whPer100mSingle;
-  snprintf(text, sizeof(text), use ? "%ld" : "--", s.imperial ? lroundf(use * METRES_PER_MILE / 100) : (long)use);
-  large(310, at.bottom, s.imperial ? "SET Wh/mi" : "SET Wh/100m", AlignRight);
+  formatRange(m.maxRangeValid, m.maxRangeMetres, s, text, sizeof(text));
+  large(310, at.bottom, s.imperial ? "AT MAX mi" : "AT MAX km", AlignRight);
 }
 
 // How well the DPV is heard. Large, to be read through a housing during a range test.
@@ -804,12 +877,14 @@ void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) c
     int nameWidth = c.text(12, y + 7, ITEM_NAMES[item], fontBody, selected && !editingThis ? INK_BLACK : INK_WHITE);
     const Digits digits = digitsOf(item);
     if (editingThis && digits.count) {
-      if (s.imperial && digits.count == 2) {  // Set in metric steps, which don't match the digits shown
-        c.text(12 + nameWidth, y + 7, _digit ? ", small" : ", big", fontBody, INK_AMBER);
-      } else {  // The last part of 1000, 100, 25 is two digits
+      if (s.imperial && isUse(item)) {  // Set in metric steps, which don't match the digits shown
+        static const char *const STEPS[] = {", big", ", small", ", fine"};
+        c.text(12 + nameWidth, y + 7, STEPS[_digit], fontBody, INK_AMBER);
+      } else {  // The last part of 1000, 100, 25 is two digits, and a use has a point before its last
         int digitWidth = Canvas::textWidth("0", fontBody);
-        int width = _digit == 2 ? 2 * digitWidth : digitWidth;
-        c.roundRect(302 - valueWidth + _digit * digitWidth - 1, y + 3, width + 2, rowHeight - 8, 3, INK_AMBER);
+        int width = _digit == 2 && !isUse(item) ? 2 * digitWidth : digitWidth;
+        int point = _digit == 2 && isUse(item) ? Canvas::textWidth(".", fontBody) : 0;
+        c.roundRect(302 - valueWidth + _digit * digitWidth + point - 1, y + 3, width + 2, rowHeight - 8, 3, INK_AMBER);
       }
     }
     c.text(302, y + 7, value, fontBody, selected ? INK_BLACK : INK_LABEL, AlignRight);

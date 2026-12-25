@@ -30,7 +30,9 @@ struct DpvModel {
   bool leftValid = false;    // Battery capacity is known
   float wattHoursLeft = 0;
   bool rangeValid = false;   // Consumption is known too
-  float rangeMetres = 0;
+  float rangeMetres = 0;     // At cruise
+  bool maxRangeValid = false;  // Cruise and max power are known too
+  float maxRangeMetres = 0;  // At full power
   bool motorValid = false;   // Motor power is known
   float motorPercent = 0;    // Of the maximum, so it can pass 100
 

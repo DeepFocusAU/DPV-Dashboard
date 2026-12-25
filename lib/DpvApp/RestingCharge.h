@@ -27,6 +27,7 @@ class RestingCharge {
     uint32_t _restingSince = 0;
     float _percentAtRest = 0, _usedAtRest = 0, _percent = 0;
     uint8_t _cells = 0;
+    BatteryType _battery = BatteryLithium;
     uint16_t _sender = 0;
 };
 
