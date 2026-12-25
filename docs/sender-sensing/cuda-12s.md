@@ -2,7 +2,7 @@
 
 The existing test rig: an early LoRa32 board, an ACS758 board, an ADS1115 converter module and two resistors, with the
 ESP32 on its own 18650. Build `cuda_12s` for LoRa, or `cuda_12s_ble`
-for Bluetooth. Both use the same saved calibration. On the bench with a 40 cell NiMH pack it showed 16.2 to 16.4 A
+for Bluetooth. Both use the same saved calibration. On the bench with a 34 cell NiMH pack it showed 16.2 to 16.4 A
 against 16.2 A on an ammeter. It has not run in the DPV yet.
 
 ## Wiring
