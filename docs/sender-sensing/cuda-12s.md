@@ -1,15 +1,17 @@
 # 12S sender for the DiveX Cuda
 
-The existing test rig: an early LoRa32 board, an ACS758 board, an ADS1115 converter module and two resistors, with its
-own 5 V supply. Build `cuda_12s`. The converter and sensor have been checked on the bench, but not with a battery
-pack or a motor.
+The existing test rig: an early LoRa32 board, an ACS758 board, an ADS1115 converter module and two resistors, with the
+ESP32 on its own 18650. Build `cuda_12s`. On the bench with a 12S pack it showed 16.2 to 16.4 A
+against 16.2 A on an ammeter. It has not run in the DPV yet.
 
 ## Wiring
 
 | From | To |
 |---|---|
 | ADS1115 V | ESP32 **3.3**, not 5V |
-| Sensor VCC | ESP32 **5V** |
+| Sensor VCC | 5 V boost module OUT+, not the ESP32's 5V pin |
+| Boost module IN+ | 18650 positive |
+| Boost module IN− and OUT− | ESP32 GND |
 | ADS1115 G and sensor GND | ESP32 GND |
 | ADS1115 SCL (blue) | ESP32 15, shared with the screen |
 | ADS1115 SDA (yellow) | ESP32 4, shared with the screen |
@@ -19,16 +21,16 @@ pack or a motor.
 | 100 kΩ | Battery positive to the middle |
 | 5.5 kΩ | The middle to GND |
 | Battery negative | GND |
-| 5 V supply | The board's USB socket |
+| 18650 | The board's battery socket |
 
 This sensor board does not work at 3.3 V: OU1 gave 0.5 V instead of 1.65 V. At 5 V it gives the correct 2.5 V. The two
 10 kΩ resistors halve that, because the converter runs on 3.3 V. Keep the converter on 3.3 V, as it would otherwise put 5 V
 on the ESP32's 3.3 V pins.
 
-The 18650 cannot run this sensor by itself. The 5V pin gave 3.4 V with a flat cell, and a full cell is only 4.2 V. The
-sender could then show about 50 A with the motor off. Power the board through its USB socket, such as from a USB power
-bank, and leave the 18650 out. For good, a 5 V boost module can run from the 18650 and feed the sensor's VCC only. Take that
-wire off the 5V pin first, because that pin also feeds the board's 18650 charger.
+The 18650 cannot run this sensor directly: the 5V pin gave 3.4 V with a flat cell, and a full cell is only 4.2 V. The sender
+could then show about 50 A with the motor off. The boost module gives the sensor a steady 5 V. Keep its output off the 5V
+pin, which also feeds the board's 18650 charger. On a module with links A and B, both must be open for 5 V. Measure its
+output before connecting the sensor. It draws from the 18650 all the time, so take the cell out after use or fit a switch.
 
 A full 12S pack (50.4 V) puts 2.6 V on the converter, inside its 3.3 V supply. This rig is not for 14S.
 
