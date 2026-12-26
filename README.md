@@ -1,15 +1,15 @@
 # DPV Dashboard
 
-**A digital compass, and live battery and power readings from your DPV, on one screen in front of you.**
+## [Start here: the info page, with a summary, photos and features](docs/info.md)
 
-[![The handset showing the horizon, heading and DPV battery](docs/info/photo-attitude.jpg)](docs/info.md)
+**Your DPV's battery, power and range, with a compass, depth and dive time, on one screen in front of you.**
+
+<a href="docs/info.md"><img src="docs/info/photo-attitude.jpg" width="420" alt="The handset showing the horizon, heading and DPV battery"></a>
 
 - **Compass** with heading lock, plus roll and pitch
 - **DPV battery**: charge, volts, amps, watts and estimated range
 - **Dive**: depth, time and water temperature
 - **Alarms** for low battery, lost signal and failed sensors
-
-### [See photos, screens and features on the info page](docs/info.md)
 
 **This is a prototype. Don't rely on it for depth, time or range: dive with your own computer and plan.**
 

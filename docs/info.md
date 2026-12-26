@@ -1,17 +1,27 @@
 # DPV Dashboard
 
-**A digital compass, and live battery and power readings from your DPV, on one screen in front of you.**
+**Your DPV's battery, power and range, with a compass, depth and dive time, on one screen in front of you.**
 
-![The handset showing the horizon, heading and DPV battery](info/photo-attitude.jpg)
+## Summary
 
-A small **sender** inside the DPV (underwater scooter) measures its battery. It radios the readings to a **handset** mounted on the
-DPV, which adds its own compass, depth and dive time.
+- **What it is:** a small sender inside the DPV (underwater scooter) measures its battery and radios the readings to a handset
+  mounted on the DPV. The handset adds its own compass, depth and dive time.
+- **What it shows:** charge, estimated range, motor power, heading, roll and pitch, depth, time and temperature.
+- **Where it's up to:** a working prototype, tested on the bench and once in the water.
+- **Main limit:** the radio only crosses a short gap in sea water, so the signal can drop out. A longer reaching radio is planned.
 
-> **This is a prototype.** Don't rely on it for depth, time or range. Dive with your own computer and plan.
+> **Don't rely on it for depth, time or range.** Dive with your own computer and plan.
+
+<img src="info/photo-attitude.jpg" width="420" alt="The handset showing the horizon, heading and DPV battery"> <img src="info/handset-moving.gif" width="332" alt="The handset being tilted, with its heading and level bar following">
+
+*The prototype. Right: the heading and level bar follow the handset as it turns and tilts.*
+
+**Jump to:** [What it tells you](#what-it-tells-you) · [The four pages](#the-four-pages) · [How it works](#how-it-works) ·
+[Good to know](#good-to-know) · [Photos](#more-photos) · [Guides](#guides)
 
 ## What it tells you
 
-| | |
+| Question | On the screen |
 |---|---|
 | **Which way am I going?** | Digital compass, corrected for tilt. Lock a heading and an arrow shows the way back to it |
 | **How much battery is left?** | DPV charge as a bar and a percentage |
@@ -20,28 +30,6 @@ DPV, which adds its own compass, depth and dive time.
 | **Am I level?** | Roll and pitch, with an aircraft style horizon |
 | **How deep, and how long?** | Depth, dive time and water temperature |
 | **Is something wrong?** | Clear messages for low battery, lost signal or a failed sensor |
-
-## See it move
-
-The compass and the level bar follow the handset as it turns and tilts. The bar is white when level, red rolled left and
-green rolled right.
-
-![The handset being tilted, with its heading and level bar following](info/handset-moving.gif)
-
-## Photos
-
-**Beside a Shearwater dive computer**
-
-![The handset's main page next to a Shearwater dive computer](info/photo-beside-computer.jpg)
-
-At the surface the handset shows air pressure in millibars, here 1012, and changes to depth when a dive starts. This photo
-was taken on earlier firmware, which labelled it PRESS instead of SURFACE.
-
-**Loading new firmware**
-
-![The handset showing firmware loading at 91%](info/photo-firmware.jpg)
-
-After the first load by USB, updates go over [Wi-Fi](wifi.md), so the handset's housing stays closed.
 
 ## The four pages
 
@@ -147,9 +135,20 @@ The dashboard is separate from the DPV's trigger and motor control, and can't af
 
 </details>
 
-## More
+## More photos
 
-| | |
+<img src="info/photo-beside-computer.jpg" width="640" alt="The handset's main page next to a Shearwater dive computer">
+
+*Beside a Shearwater dive computer. At the surface the handset shows air pressure in millibars, here 1012, and changes to depth
+when a dive starts. Taken on earlier firmware, which labelled it PRESS instead of SURFACE.*
+
+<img src="info/photo-firmware.jpg" width="400" alt="The handset showing firmware loading at 91%">
+
+*Loading new firmware. After the first load by USB, updates go over [Wi-Fi](wifi.md), so the housing stays closed.*
+
+## Guides
+
+| Guide | What is in it |
 |---|---|
 | [Build and setup guide](../README.md) | Wiring, loading firmware, and how every setting works |
 | [Technical notes](technical.md) | Architecture, radio, range figures, test status and backlog |
