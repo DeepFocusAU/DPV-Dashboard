@@ -485,8 +485,11 @@ void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   if (_page == PageSettings) renderSettings(c, m, s);
 }
 
-static long temperatureShown(const DpvModel &m, const DpvSettings &s) {
-  return lroundf(s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature);
+static void formatTemperature(const DpvModel &m, const DpvSettings &s, char *out, size_t size) {
+  float shown = roundf((s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature) * 10) / 10;
+  if (shown == 0) shown = 0;  // Not -0.0
+  if (m.depthValid) snprintf(out, size, "%.1f", shown);
+  else snprintf(out, size, "--");
 }
 
 static const int BATTERY_WIDTH = 57, ICON_HEIGHT = 20;  // The width includes the tip
@@ -596,21 +599,27 @@ static void drawFigure(Canvas &c, int x, int y, const char *text, const Font &fo
 
 // A dial that text beside it has to stay clear of
 struct Round { float x, y, r; };
-static const Font *const FIGURES[] = {&fontHero, &fontBig, &fontMiddle, &fontCardinal, &fontTitle, &fontBody};
+static const Font *const FIGURES[] = {&fontHero, &fontBig, &fontMiddle, &fontCardinal, &fontTitle, &fontRose, &fontBody};
 
 // The largest figures, up to a height, that fit between the left or right edge of the
 // screen and a dial. They stand on y, or hang from it. Returns their height.
 static int besideDial(Canvas &c, const Round &dial, int y, bool hang, const char *text, int highest, Ink ink, Align align) {
   static const int EDGE = 4;
   const Font *font = nullptr;
+  bool fits = false;
   for (const Font *f : FIGURES) {
-    if (f->capHeight > highest) continue;
+    if (f->capHeight > highest || (f == &fontRose && !strpbrk(text, "0123456789"))) continue;  // It has no letters
     font = f;
     const float width = figureWidth(text, *f) + EDGE;
     const float top = hang ? y : y - f->capHeight, bottom = top + f->capHeight;
     const float dx = align == AlignLeft ? dial.x - width : Canvas::WIDTH - width - dial.x;
     const float dy = dial.y < top ? top - dial.y : dial.y > bottom ? dial.y - bottom : 0;
-    if (dx > 0 && dx * dx + dy * dy >= dial.r * dial.r) break;
+    fits = dx > 0 && dx * dx + dy * dy >= dial.r * dial.r;
+    if (fits) break;
+  }
+  if (!fits) {  // The smallest covers the ends of a few marks instead
+    const int width = figureWidth(text, *font) + EDGE + 3;
+    c.fillRect(align == AlignLeft ? 0 : Canvas::WIDTH - width, (hang ? y : y - font->capHeight) - 3, width, font->capHeight + 6, INK_BLACK);
   }
   drawFigure(c, align == AlignLeft ? EDGE : Canvas::WIDTH - EDGE, hang ? y : y - font->capHeight, text, *font, ink, align);
   return font->capHeight;
@@ -737,11 +746,10 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   const int x = noDpv ? 10 : 33;
   if (noDpv) {
     c.text(x, row, s.imperial ? "TEMP \x7f" "F" : "TEMP \x7f" "C", fontBody, INK_LABEL);
-    if (m.depthValid) snprintf(text, sizeof(text), "%ld", temperatureShown(m, s));
-    else snprintf(text, sizeof(text), "--");
+    formatTemperature(m, s, text, sizeof(text));
   } else {
     // Power being used now, out of the motor's maximum
-    c.text(x, row, "MOTOR", fontBody, INK_LABEL);
+    c.text(x, row, "MOTOR %", fontBody, INK_LABEL);
     const int height = figures - row;
     c.roundRect(8, row, 18, height, 5, INK_DIM);
     if (m.motorValid && m.motorPercent >= 1) {
@@ -752,12 +760,14 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
     if (m.motorValid) snprintf(text, sizeof(text), "%d", (int)lroundf(fminf(m.motorPercent, 999)));
     else snprintf(text, sizeof(text), "--");
   }
-  c.text(x, figures - fontBig.capHeight, text, fontBig, INK_WHITE);
+  // Clear of the horizon bar. Only a temperature can need a smaller size, as motor power stops at 999.
+  const Font &font = x + Canvas::textWidth(text, fontBig) <= 127 ? fontBig : fontMiddle;
+  c.text(x, figures - font.capHeight, text, font, INK_WHITE);
 
   horizonBar(c, 167, row + 42, m, _lean);
 
   if (_lockedHeading < 0) {
-    c.text(312, row, "HEADING", fontBody, INK_LABEL, AlignRight);
+    c.text(312, row, "HEADING \x7f", fontBody, INK_LABEL, AlignRight);
   } else {
     snprintf(text, sizeof(text), "LOCK %03d", _lockedHeading);
     c.text(312, row, text, fontBody, INK_YELLOW, AlignRight);
@@ -812,8 +822,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   char a[16], b[16], d[16];
   topRow(c, m.banner ? 27 : 5, s.imperial ? "RANGE mi" : "RANGE km", s.imperial ? "TEMP \x7f" "F" : "TEMP \x7f" "C", m);
   formatRange(m.rangeValid, m.rangeMetres, s, a, sizeof(a));
-  if (m.depthValid) snprintf(b, sizeof(b), "%ld", temperatureShown(m, s));
-  else snprintf(b, sizeof(b), "--");
+  formatTemperature(m, s, b, sizeof(b));
   topFigures(c, m.banner ? 27 : 5, m.banner ? 90 : 83, a, b, INK_WHITE);
 
   const bool outside = m.dpvValid && s.cells && (m.volts < s.emptyVolts() || m.volts > s.fullVolts() * 1.012f);
@@ -934,14 +943,17 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
     height = besideDial(c, dial, bottom, false, text, fontCardinal.capHeight, INK_YELLOW, AlignLeft);
     besideDial(c, dial, bottom - height - 6, false, "LOCK", fontBody.capHeight, INK_YELLOW, AlignLeft);
   }
-  if (m.depthValid) snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
-  else snprintf(text, sizeof(text), "--");
-  height = besideDial(c, dial, bottom, false, text, fontCardinal.capHeight, INK_WHITE, AlignRight);
+  // The handset's battery in the corner, with the temperature and its unit above
+  int above = bottom + 2;
   if (m.handsetPercent >= 0) {
-    const int x = Canvas::WIDTH - 3 - BATTERY_WIDTH, y = bottom - height - 6 - ICON_HEIGHT;
+    const int x = Canvas::WIDTH - 3 - BATTERY_WIDTH, y = above - ICON_HEIGHT;
     c.roundRect(x - 3, y - 3, BATTERY_WIDTH + 3, ICON_HEIGHT + 6, 7, INK_BLACK);  // Over the end of a mark
     handsetBattery(c, x, y, m.handsetPercent);
+    above = y - 5;
   }
+  formatTemperature(m, s, text, sizeof(text));
+  height = besideDial(c, dial, above, false, text, fontCardinal.capHeight, INK_WHITE, AlignRight);
+  besideDial(c, dial, above - height - 5, false, s.imperial ? "\x7f" "F" : "\x7f" "C", fontBody.capHeight, INK_LABEL, AlignRight);
 }
 
 void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
@@ -1002,7 +1014,7 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   formatTime(m, text, sizeof(text));
   figure(timeLabel(m), timeInk(m));
   formatHeading(m, text, sizeof(text));
-  figure("HEADING", INK_WHITE);
+  figure("HEADING \x7f", INK_WHITE);
 
   compassTape(c, tape, m, _lockedHeading, _turnRight);
 }

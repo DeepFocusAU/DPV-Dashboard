@@ -2017,6 +2017,21 @@ static void screenshots() {
     shot("zu-compass-fine", u, after, p);
     after.dpvMessage = "NO DPV SIGNAL"; after.dpvAlarm = true; after.chargeValid = after.motorValid = false;
     shot("zu-compass-no-signal", u, after, p);
+    {
+      DpvModel hot = after;
+      DpvSettings f = p;
+      f.imperial = true;
+      hot.waterTemperature = 40;  // 104.0
+      shot("zx-hot-alarm", u, hot, f);
+      hot.dpvMessage = nullptr;
+      shot("zx-hot", u, hot, f);
+      hot.waterTemperature = -2.5f;
+      shot("zx-cold", u, hot, p);
+      f.diveMode = DiveCompass; hot.waterTemperature = 40; hot.signalBars = -1;
+      shot("zx-hot-main", DpvUi(), hot, f);
+      hot.waterTemperature = -0.04f; f.imperial = false;
+      shot("zx-zero-main", DpvUi(), hot, f);
+    }
     after.dpvMessage = "DPV SENDER HAS NO SENSOR"; after.dpvAlarm = false;
     shot("zu-compass-no-sensor", u, after, p);
   }
