@@ -274,13 +274,12 @@ void DpvWifi::saveNetwork() {
   ok = ok && p.putBool("home", useHome) > 0;
   // Another network never keeps the last one's password
   const bool other = name != _homeName || server.arg("open") == "1";
-  if (other) {
-    p.putString("ssid", name.c_str());
-    p.putString("pass", home.c_str());
-  } else if (!home.empty()) {
-    ok = p.putString("pass", home.c_str()) > 0 && ok;
-  }
-  ok = ok && p.getString("ssid", _homeName.c_str()) == name.c_str();
+  if (!other && home.empty()) home = _homePassword;
+  // Both, even if unchanged: they may be the built in ones, which other firmware doesn't have.
+  // Returns the length, so 0 for none.
+  p.putString("ssid", name.c_str());
+  p.putString("pass", home.c_str());
+  ok = ok && p.getString("ssid", "") == name.c_str() && p.getString("pass", "") == home.c_str();
   if (!page.empty()) ok = p.putString("page", page.c_str()) > 0 && ok;
   p.end();
   if (!ok) return reply(500, "Not saved");
