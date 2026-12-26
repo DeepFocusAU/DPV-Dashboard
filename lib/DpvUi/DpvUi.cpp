@@ -253,6 +253,9 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
 
 void DpvUi::tick(uint32_t now, const DpvModel &model) {
   steer(model);
+  const float roll = fabsf(model.roll);
+  if (!model.attitudeValid || roll < (_lean ? 4 : 5)) _lean = 0;  // The gap stops the colour flickering
+  else if (!_lean || roll < 170) _lean = model.roll > 0 ? 1 : -1;  // Upside down, left and right are as near
   if (model.compass == CompassCalibrating) _lastEventAt = now;  // Its countdown is in settings
   uint32_t idle = model.diving ? MENU_IDLE_DIVING_MS : MENU_IDLE_MS;
   if (_page == PageSettings && now - _lastEventAt > idle) {
@@ -691,22 +694,26 @@ static void compassTape(Canvas &c, int y, const DpvModel &m, int locked, bool tu
   c.line(cx, y, cx, y + 24, 3, INK_RED);
 }
 
-// Roll and pitch only, in a few thick lines: the white horizon moves behind the amber DPV
-static void levelDial(Canvas &c, float cx, float cy, float r, const DpvModel &m) {
-  c.ring(cx, cy, r - 1.5f, 3, INK_LABEL);
-  if (m.attitudeValid) {
-    float a = -m.roll * 0.01745329f;
-    float ux = cosf(a), uy = sinf(a);
-    float limit = r * 0.7f;  // Keeps the line in view when steep
-    float offset = fmaxf(-limit, fminf(limit, m.pitch * r / 40));
-    float mx = cx - uy * offset, my = cy + ux * offset;
-    float half = sqrtf(r * r - offset * offset) - 5;
-    c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, 5, INK_WHITE);
-    c.line(mx, my, mx + uy * r * 0.3f, my - ux * r * 0.3f, 5, INK_WHITE);  // Points up
+// Roll and pitch only: a thick bar for the horizon, that moves behind an amber dot for the
+// DPV. White near level, red rolled left and green rolled right. It stays within WIDE and
+// HIGH of the middle.
+static void horizonBar(Canvas &c, float cx, float cy, const DpvModel &m, int lean) {
+  static const float WIDE = 38, HIGH = 44, THICK = 10, MOST_PITCH = 30;  // A pixel a degree
+  if (!m.attitudeValid) {
+    c.text((int)cx, (int)cy - fontCardinal.capHeight / 2, "--", fontCardinal, INK_WHITE, AlignCentre);
+    return;
   }
-  c.line(cx - r * 0.55f, cy, cx - r * 0.3f, cy, 5, INK_AMBER);
-  c.line(cx + r * 0.3f, cy, cx + r * 0.55f, cy, 5, INK_AMBER);
-  c.line(cx, cy, cx, cy, 6, INK_AMBER);
+  const float a = -m.roll * 0.01745329f, ux = cosf(a), uy = sinf(a);
+  const float offset = fmaxf(-MOST_PITCH, fminf(MOST_PITCH, m.pitch));
+  // Shorter where its ends would go outside
+  const float across = fabsf(ux), up = fabsf(uy), away = fabsf(offset);
+  float half = WIDE;
+  if (across > 0.01f) half = fminf(half, (WIDE - THICK / 2 - up * away) / across);
+  if (up > 0.01f) half = fminf(half, (HIGH - THICK / 2 - across * away) / up);
+  const float mx = cx - uy * offset, my = cy + ux * offset;
+  c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, THICK, lean < 0 ? INK_RED : lean > 0 ? INK_GREEN : INK_WHITE);
+  c.line(cx, cy, cx, cy, 14, INK_BLACK);
+  c.line(cx, cy, cx, cy, 9, INK_AMBER);
 }
 
 void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
@@ -757,7 +764,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   }
   c.text(x, figures - fontBig.capHeight, text, fontBig, INK_WHITE);
 
-  levelDial(c, 165, row + 38, 36, m);
+  horizonBar(c, 167, row + 42, m, _lean);
 
   if (_lockedHeading < 0) {
     c.text(312, row, "HEADING", fontBody, INK_LABEL, AlignRight);

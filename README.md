@@ -185,6 +185,9 @@ switches between Metric and Stupid (feet and miles). Heading shows `--` until th
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
 mounted as it will be used.
 
+On the main page a thick bar shows the horizon. It tilts with roll and moves with pitch behind an amber dot, a pixel a
+degree up to 30. It is white within 5 degrees of level, red when rolled left and green when rolled right.
+
 Settings > Handset > Attitude zero makes the way the handset is held now read as level. Hold the DPV level and still for
 2 seconds. It fails if the handset moves more than 10 degrees. It corrects roll, pitch and the heading's tilt
 compensation, is saved in the handset, and stays right if Sensor Y arrow is changed. SELECT on it offers Zero now, Remove

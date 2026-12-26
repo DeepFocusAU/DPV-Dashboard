@@ -77,6 +77,7 @@ class DpvUi {
     int _lockedHeading = -1;
     bool _onCourse = false;
     bool _turnRight = false;
+    int _lean = 0;  // On the main page: -1 rolled left, 1 right, 0 near level
     Menu _menu = MenuTop;
     Item _item = ItemDiveMode;
     DpvSettings _draft;  // Value being edited, applied on save

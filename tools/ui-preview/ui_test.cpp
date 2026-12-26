@@ -37,7 +37,9 @@ static void writeShot(const char *name) {
   fclose(f);
 }
 
-static void shot(const char *name, const DpvUi &ui, const DpvModel &m, const DpvSettings &s) {
+static void shot(const char *name, const DpvUi &given, const DpvModel &m, const DpvSettings &s) {
+  DpvUi ui = given;
+  if (!ui.inMenu()) ui.tick(0, m);
   ui.render(canvas, m, s);
 
   // The handset draws in strips, which must give exactly the same picture
@@ -1696,6 +1698,33 @@ static void screenshots() {
   m.motorValid = true; m.motorPercent = 60;
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87; m.signalBars = 4;
   shot("1-main", ui, m, s);
+  {
+    // The horizon bar: its colour, and never outside its own area
+    DpvUi u;
+    DpvModel a = m;
+    Ink colour = INK_WHITE;
+    auto look = [&](float roll, float pitch) {
+      a.roll = roll; a.pitch = pitch;
+      u.tick(0, a); u.render(canvas, a, s);
+      int count[3] = {};
+      for (int y = 116; y < 213; y++) for (int x = 126; x < 208; x++) {
+        const Ink ink = pixels[y * Canvas::WIDTH + x];
+        count[0] += ink == INK_WHITE; count[1] += ink == INK_RED; count[2] += ink == INK_GREEN;
+        if (x < 128 || x > 206 || y < 117 || y > 208) CHECK(ink == INK_BLACK);
+      }
+      colour = count[1] ? INK_RED : count[2] ? INK_GREEN : INK_WHITE;
+      const int most = count[0] + count[1] + count[2];
+      CHECK(most > 150 && (count[0] == most || count[1] == most || count[2] == most));
+      return colour;
+    };
+    CHECK(look(4.9f, 0) == INK_WHITE && look(5.1f, 0) == INK_GREEN && look(4.1f, 0) == INK_GREEN && look(3.9f, 0) == INK_WHITE);
+    CHECK(look(-4.9f, 0) == INK_WHITE && look(-5.1f, 0) == INK_RED && look(-4.1f, 0) == INK_RED && look(-3.9f, 0) == INK_WHITE);
+    CHECK(look(-20, 0) == INK_RED && look(20, 0) == INK_GREEN && look(179, 0) == INK_GREEN && look(-179, 0) == INK_GREEN);
+    for (int roll = -180; roll <= 180; roll += 5) for (int pitch = -90; pitch <= 90; pitch += 10) look(roll, pitch);
+    const struct { const char *name; float roll, pitch; } LOOKS[] = {
+        {"zw-level", 1, 0}, {"zw-left", -20, 0}, {"zw-right", 20, 0}, {"zw-up", 2, 18}, {"zw-down", 0, -18}, {"zw-extreme", -65, 70}};
+    for (auto l : LOOKS) { a.roll = l.roll; a.pitch = l.pitch; shot(l.name, DpvUi(), a, s); }
+  }
   for (int bars = 0; bars < 4; bars++) {
     DpvModel weak = m;
     weak.signalBars = bars;
