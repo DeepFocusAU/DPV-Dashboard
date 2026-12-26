@@ -165,6 +165,7 @@ struct Sender : DpvWifiHost {
 int main(int argc, char **argv) {
   if (argc < 3) return 1;
   port = atoi(argv[1]);
+  srand(time(nullptr) ^ getpid());
   homeInRange = argc < 4 || strcmp(argv[3], "away");
   homeRefuses = argc > 3 && !strcmp(argv[3], "refused");
   Handset handset;
@@ -174,6 +175,7 @@ int main(int argc, char **argv) {
   wifi.start();
   while (wifi.active() && !restarting) {
     wifi.loop();
+    dpvFirmwareRunning(millis());
     if (wifi.status().phase == WifiJoining) delay(10);
     static bool told = false;
     if (!told && wifi.status().phase == WifiOn) {

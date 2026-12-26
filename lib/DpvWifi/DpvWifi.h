@@ -7,7 +7,8 @@
 
   New firmware goes to the half of the flash that is not running, and only takes over once all of
   it has arrived, is undamaged and is for this board. If it then doesn't run for 10 seconds, the
-  next start goes back to the old one.
+  next start goes back to the old one. After a load Wi-Fi comes back on once by itself, for 2
+  minutes if it isn't used, so that the page can say which firmware is running.
 */
 #ifndef DpvWifi_h
 #define DpvWifi_h
@@ -47,6 +48,7 @@ class DpvWifi {
 
   private:
     void load();
+    bool resumeWanted();
     void joinHome();
     void makeOwn(const char *why);
     void serve();
@@ -70,6 +72,7 @@ class DpvWifi {
     uint32_t _cpuMhz = 0;
     const char *_firmwareError = nullptr;
     bool _loading = false;
+    bool _resumeChecked = false, _resumed = false;
 };
 
 #endif

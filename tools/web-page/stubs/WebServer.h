@@ -4,8 +4,10 @@ enum { HTTP_GET, HTTP_POST };
 enum HTTPRawStatus { RAW_START, RAW_WRITE, RAW_END, RAW_ABORTED };
 struct HTTPRaw { HTTPRawStatus status; size_t totalSize, currentSize; uint8_t buf[1436]; };
 // Answers one request at a time, in the same order of calls as the real one
+struct FakeClient { void stop() {} };
 class WebServer {
   public:
+    FakeClient client() { return {}; }
     typedef std::function<void()> Handler;
     explicit WebServer(int) {}
     void begin();

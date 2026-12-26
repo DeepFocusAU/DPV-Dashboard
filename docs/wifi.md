@@ -48,6 +48,8 @@ Or from the PC, with `page_password` in `secrets.ini`:
 - The old firmware keeps running until all of the new one has arrived and been checked. If it is interrupted, nothing changes.
 - Firmware for another board is refused. A different build for the same board, such as Bluetooth in place of LoRa, or
   `cuda_12s` on the other DPV's sender, is allowed, but the page says so first.
+- After a load the board turns Wi-Fi on again by itself, for 2 minutes if it isn't used, and the page then says which firmware
+  runs. If the board doesn't answer within 90 seconds, the page says that it doesn't know.
 - Leave the board on for 10 seconds afterwards. If the new firmware crashes or restarts before then, the board goes back to
   the old one. The page shows which version is running.
 - The sender refuses while the motor is running, and the handset at 10% battery or less.

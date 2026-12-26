@@ -65,7 +65,8 @@ static bool attitudeZeroed = false;
 static bool attitudeForward = false;
 static bool zeroing = false;
 static bool zeroFailed = false;
-static uint32_t zeroEndedAt = 0;  // 0 when that has been shown for long enough
+static bool zeroResult = false;    // Being shown, since zeroEndedAt
+static uint32_t zeroEndedAt = 0;
 
 static void applyScreenSettings() {
   static int rotation = -1;
@@ -340,7 +341,8 @@ static void updateApp(uint32_t now) {
   if (sensorsTakeZero(zero)) {
     zeroing = false;
     zeroFailed = !zero.valid;
-    zeroEndedAt = now | 1;
+    zeroResult = true;
+    zeroEndedAt = now;
     if (zero.valid) setZero(zero);
     Serial.println(!zero.valid ? "Attitude not zeroed: hold the handset still"
                    : zero.knowsForward() ? "Attitude zeroed, with forward" : "Attitude zeroed. The nose wasn't lifted, so forward is from Sensor Y arrow");
@@ -352,13 +354,13 @@ static void updateApp(uint32_t now) {
   app.model().attitudeZeroed = attitudeZeroed;
   // On every page, as it can be started from the web page too
   if (zeroing) {
-    zeroEndedAt = 0;
+    zeroResult = false;
     app.model().bannerGuides = true;
     app.model().banner = app.model().zeroLift ? "LIFT NOSE AND HOLD" : "HOLD DPV LEVEL";
-  } else if (zeroEndedAt) {
+  } else if (zeroResult) {
     app.model().bannerGuides = !zeroFailed && attitudeForward;
     app.model().banner = zeroFailed ? "ZERO FAILED, IT MOVED" : attitudeForward ? "ATTITUDE ZERO DONE" : "ZERO: NOSE NOT LIFTED";
-    if (now - zeroEndedAt > ZERO_RESULT_MS) zeroEndedAt = 0;
+    if (now - zeroEndedAt > ZERO_RESULT_MS) zeroResult = false;
   }
 
   // Only worth a write to flash if it changed by more than 2 cm of water
