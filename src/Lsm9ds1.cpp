@@ -52,10 +52,11 @@ bool lsm9ds1Begin() {
   return ok;
 }
 
-void lsm9ds1Sleep() {
-  writeRegister(ADDRESS_AG, 0x20, 0x00);   // CTRL_REG6_XL: off
-  writeRegister(ADDRESS_AG, 0x10, 0x00);   // CTRL_REG1_G: off
-  writeRegister(ADDRESS_MAG, 0x22, 0x03);  // CTRL_REG3_M: off
+bool lsm9ds1Sleep() {
+  bool ok = writeRegister(ADDRESS_AG, 0x20, 0x00);    // CTRL_REG6_XL: off
+  ok = writeRegister(ADDRESS_AG, 0x10, 0x00) && ok;   // CTRL_REG1_G: off
+  ok = writeRegister(ADDRESS_MAG, 0x22, 0x03) && ok;  // CTRL_REG3_M: off
+  return ok;
 }
 
 bool lsm9ds1Read(Vec3 &accel, Vec3 &gyro, Vec3 &mag) {
