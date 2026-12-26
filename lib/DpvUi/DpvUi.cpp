@@ -685,19 +685,30 @@ static void compassTape(Canvas &c, int y, const DpvModel &m, int locked, bool tu
     if (fabsf(offset) > 90) continue;  // Off the screen
     float x = cx + offset * pixelsPerDegree;
     if (mark % 45) c.line(x, y + 7, x, y + 17, 3, INK_GREY);
-    else c.text((int)(x + 0.5f), y + 3, NAMES[mark / 45], fontHeading, mark % 90 ? INK_LABEL : INK_WHITE, AlignCentre);
+    else c.text((int)(x + 0.5f), y + 3, NAMES[mark / 45], fontHeading, !mark ? INK_RED : mark % 90 ? INK_LABEL : INK_WHITE, AlignCentre);
   }
+  // The N is red, as the centre line is. So a line that would cross it is only drawn above and below.
+  const float north = cx + (fmodf(540 - m.heading, 360) - 180) * pixelsPerDegree;
+  auto upright = [&](float x, float width, float inset, Ink ink) {
+    if (fabsf(x - north) > 13) {
+      c.line(x, y + inset, x, y + 24 - inset, width, ink);
+      return;
+    }
+    const int across = (int)width + 3, left = (int)(x + 0.5f) - across / 2;
+    c.fillRect(left, y - 3, across, 5, ink);
+    c.fillRect(left, y + 23, across, 5, ink);
+  };
   if (locked >= 0) {
     float offset = fmodf(locked - m.heading + 540, 360) - 180;
     float x = cx + offset * pixelsPerDegree;
     if (fabsf(offset) <= 78) {
-      c.line(x, y + 1, x, y + 23, 6, INK_YELLOW);
+      upright(x, 6, 1, INK_YELLOW);
     } else {
       c.fillRect(turnRight ? 296 : 0, y, 24, 25, INK_BLACK);
       turnArrow(c, turnRight ? 301 : 3, y + 12, 16, turnRight);
     }
   }
-  c.line(cx, y, cx, y + 24, 3, INK_RED);
+  upright(cx, 3, 0, INK_RED);
 }
 
 static const int LABEL_GAP = 7;  // Between a label and its figure, on the attitude and power pages

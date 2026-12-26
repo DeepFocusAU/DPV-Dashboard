@@ -1834,6 +1834,26 @@ static void screenshots() {
     while (dash.page() != DpvUi::PageAttitude) dash.handle(UiNext, s, m, 0);
     h.dpvMessage = nullptr;
     shot("zh-attitude-turn-left", dash, h, s);
+    {
+      DpvUi strip;  // N is red, and so is the centre line
+      DpvModel n = m;
+      const float HEADINGS[] = {0, 3, 356, 20, 315};
+      for (int i = 0; i < 5; i++) {
+        n.heading = HEADINGS[i];
+        char name[] = "zn-north-0";
+        name[9] += i;
+        shot(name, strip, n, s);
+      }
+      n.heading = 0;
+      while (strip.page() != DpvUi::PageCompass) strip.handle(UiNext, s, n, 0);
+      strip.handle(UiSelect, s, n, 0);
+      while (strip.page() != DpvUi::PageMain) strip.handle(UiNext, s, n, 0);
+      n.heading = 2;
+      strip.tick(0, n);
+      shot("zn-north-locked", strip, n, s);
+      while (strip.page() != DpvUi::PageAttitude) strip.handle(UiNext, s, n, 0);
+      shot("zn-north-attitude", strip, n, s);
+    }
     h.heading = 180; dash.tick(0, h);
     shot("zh-attitude-turn-right", dash, h, s);
     while (dash.page() != DpvUi::PageMain) dash.handle(UiNext, s, m, 0);
