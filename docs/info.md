@@ -162,10 +162,10 @@ As of 26 December 2026.
 
 | | |
 |---|---|
-| On real boards | All pages at about 19 frames a second, buttons, sleep and wake, depth and motion sensors, attitude zero, dive timing, LoRa and Bluetooth in air, handset firmware over Wi-Fi |
+| On real boards | All pages at about 19 frames a second, buttons, sleep and wake, depth and motion sensors, attitude zero, dive timing, LoRa and Bluetooth in air, and earlier firmware loaded over Wi-Fi. The newest firmware, 02c3b89, passed on the breadboard handset |
 | Sender | Volts and amps checked against a multimeter and an ammeter: 16.2 to 16.4 A against 16.2 A |
 | In water | One test, with LoRa on Normal range: drops, but some signal |
-| Still to do | Long range in water, range against a real swim, heading after an attitude zero, sender updates over Wi-Fi, the 7S sender, hull mount strength |
+| Still to do | Long range in water, range against a real swim, heading after an attitude zero, the web page's new messages after a firmware load, sender updates over Wi-Fi, the 7S sender, hull mount strength |
 
 ## Backlog
 
