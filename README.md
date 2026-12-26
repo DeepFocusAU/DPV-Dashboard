@@ -234,3 +234,8 @@ Wi-Fi does the same for the sender. Wi-Fi is off otherwise. See [docs/wifi.md](d
 - Firmware updates over Wi-Fi work on the prototype handset. They have not been tried on a sender.
 - Voltage and current sensing works on the 12S sender (`cuda_12s`). `heltec_v2_sensor` has only been tested against a pretend sensor on a PC.
 - The Bluetooth company id 0xFFFF is for testing only.
+
+## Licence
+
+Open source under the [MIT licence](LICENSE): use, change and share it, and keep the copyright notice. Parts and DPV figures from
+others are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
