@@ -2,9 +2,13 @@
 #include "DpvDefaults.h"
 #include <math.h>
 
-static const float DIVE_START_METRES = 0.5f;
-static const float DIVE_PAUSE_METRES = 0.3f;  // Lower than the start, so waves don't toggle it
-static const uint32_t NEW_DIVE_AFTER_MS = 10 * 60 * 1000;
+// The simulator and Wi-Fi stop here, before a dive starts
+static const float UNDER_WATER_METRES = 0.5f;
+
+// No deep sleep at this depth, or for this long after it. As long as the longest End Dive
+// Delay, as sleeping loses the times.
+static const float AWAKE_METRES = 0.3f;
+static const uint32_t AWAKE_AFTER_MS = 10 * 60 * 1000;
 
 static const float SIM_SURFACE_MBAR = 1013;
 static const float SIM_MBAR_PER_METRE = 101;
@@ -25,18 +29,20 @@ static const float SIM_MAX_WATTS = 800;
 static const float SIM_WH_PER_100M_SINGLE = 20;
 static const float SIM_WH_PER_100M_DOUBLES = 30;
 
-void DiveTimer::update(float depth, uint32_t now) {
-  if (_submerged) {
-    _totalMs += now - _lastAt;
-    if (depth < DIVE_PAUSE_METRES) {
-      _submerged = false;
-      _surfacedAt = now;
-    }
-  } else if (depth > DIVE_START_METRES) {
-    if (now - _surfacedAt > NEW_DIVE_AFTER_MS) _totalMs = 0;
-    _submerged = true;
-  }
+void DiveTimer::update(bool known, float depth, uint32_t now, uint32_t endDiveSeconds) {
+  const uint32_t elapsed = now - _lastAt;
   _lastAt = now;
+  if (_submerged) _bottomMs += elapsed;
+  else if (_surfaceMs < 0x80000000) _surfaceMs += elapsed;  // Stops after 24 days, rather than starting again
+  if (!known) return;
+
+  if (_submerged && depth < SURFACED_METRES) {
+    _submerged = false;
+    _surfaceMs = 0;
+  } else if (!_submerged && depth > START_METRES) {
+    if (_surfaceMs > endDiveSeconds * 1000) _bottomMs = 0;
+    _submerged = _dived = true;
+  }
 }
 
 int SignalBars::update(bool heard, float level) {
@@ -50,11 +56,11 @@ int SignalBars::update(bool heard, float level) {
 
 bool DpvAutoSleep::due(const DpvInputs &in, uint8_t minutes) {
   if (in.depthValid) _depthSeen = true;
-  if (in.depthValid && in.depth > DIVE_PAUSE_METRES) {
+  if (in.depthValid && in.depth > AWAKE_METRES) {
     _dived = true;
     _divedAt = in.now;
   }
-  if (_dived && in.now - _divedAt > NEW_DIVE_AFTER_MS) _dived = false;
+  if (_dived && in.now - _divedAt > AWAKE_AFTER_MS) _dived = false;
 
   bool cannotTell = !in.attitudeValid || (_depthSeen && !in.depthValid);
   if (cannotTell || in.movements != _movements) _activeAt = in.now;
@@ -111,7 +117,7 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _lastAt = real.now;
 
   // Never show made up data on a real dive
-  _reallyUnderWater = real.depthValid ? real.depth > DIVE_START_METRES
+  _reallyUnderWater = real.depthValid ? real.depth > UNDER_WATER_METRES
                                       : _mode == SimulatorOff && _timer.submerged();  // Sensor lost in a dive
   if (_reallyUnderWater && _mode != SimulatorOff) setSimulator(SimulatorOff);
   _compassOnly = settings.compassOnly();
@@ -154,10 +160,11 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   _model.roll = in.roll;
   _model.pitch = in.pitch;
   _model.handsetPercent = in.handsetPercent;
-  if (_model.depthValid) _timer.update(_model.depth, in.now);
-  else if (_timer.submerged()) _timer.update(DIVE_START_METRES, in.now);  // Sensor lost: assume still diving
+  _timer.update(_model.depthValid, _model.depth, in.now, END_DIVE_SECONDS[settings.endDiveAfter]);  // Sensor lost in a dive: assume still diving
   _model.diveSeconds = _timer.seconds();
   _model.diving = _timer.submerged();
+  _model.surfaced = _timer.surfaced();
+  _model.surfaceSeconds = _timer.surfaceSeconds();
 
   const DpvTelemetry &t = in.telemetry;
   bool valid = !settings.compassOnly() && in.linkFresh && !in.severalDpvs && !(t.flags & DPV_FLAG_NO_SENSOR);

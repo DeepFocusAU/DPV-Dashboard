@@ -74,6 +74,8 @@ static const Choice CHOICES[] = {
      [](const DpvSettings &s) { return (int)s.diveMode; }, [](DpvSettings &s, int v) { s.diveMode = (DiveMode)v; }},
     {HANDSET, "water", "Water", [] { return named({"Salt", "Fresh"}); },
      [](const DpvSettings &s) { return (int)s.freshWater; }, [](DpvSettings &s, int v) { s.freshWater = v; }},
+    {HANDSET, "endDive", "End dive delay, at the surface", [] { return named({"20 s", "1 min", "2 min", "3 min", "5 min", "10 min"}); },
+     [](const DpvSettings &s) { return (int)s.endDiveAfter; }, [](DpvSettings &s, int v) { s.endDiveAfter = v; }},
     {HANDSET, "units", "Units", [] { return named({"Metric", "Stupid"}); },
      [](const DpvSettings &s) { return (int)s.imperial; }, [](DpvSettings &s, int v) { s.imperial = v; }},
     {HANDSET, "bright", "Brightness", [] { return Options{{1, "25%"}, {2, "50%"}, {3, "75%"}, {4, "100%"}}; },
@@ -101,14 +103,29 @@ static const Number NUMBERS[] = {
     {DOUBLES, "max2", "Max power", "W", 3999, 0, [](DpvSettings &s) -> uint16_t & { return s.maxWatts[1]; }},
 };
 
+// The first is how it is now
+static Options zeroes(bool zeroed) {
+  Options o = {{ZeroNothing, zeroed ? "Set" : "Not set"}, {ZeroNow, "Zero now, hold it level and still"}};
+  if (zeroed) o.push_back({ZeroRemove, "Remove"});
+  return o;
+}
+
+static bool nameFits(const std::string &text) {
+  if (text.size() > (size_t)NAME_LENGTH || (!text.empty() && (text.front() == ' ' || text.back() == ' '))) return false;
+  for (char c : text) if (c < 32 || c > 126) return false;  // What the handset can show
+  return true;
+}
+
 static Options simulators() { return named({"Off", "Handset only", "Sender only", "Both", "Full"}); }
 
-std::string settingsForm(const DpvSettings &settings, SimulatorMode simulator, bool lora) {
+std::string settingsForm(const DpvSettings &settings, SimulatorMode simulator, bool lora, bool attitudeZeroed) {
   DpvForm form;
   DpvSettings s = settings;
+  form.text(DPV, "name", "Name, instead of its id", s.name, NAME_LENGTH);
   for (const Choice &c : CHOICES) form.choice(c.group, c.key, c.name, c.get(s), c.options());
   if (lora) form.choice(RANGE.group, RANGE.key, RANGE.name, RANGE.get(s), RANGE.options());
   for (const Number &n : NUMBERS) form.number(n.group, n.key, n.name, n.unit, n.at(s), n.most, n.decimals);
+  form.choice(HANDSET, "zero", "Attitude zero", ZeroNothing, zeroes(attitudeZeroed));
   form.choice(HANDSET, "simulator", "Simulator", simulator, simulators());  // Last, as it is only for testing
   return form.json();
 }
@@ -119,7 +136,8 @@ static bool possible(const Options &options, const std::string &text, int &value
   return false;
 }
 
-std::string settingsFormSave(const DpvFormValues &values, DpvSettings &settings, SimulatorMode &simulator) {
+std::string settingsFormSave(const DpvFormValues &values, DpvSettings &settings, SimulatorMode &simulator,
+                             ZeroAction &zero) {
   DpvSettings s = settings;
   SimulatorMode sim = simulator;
   size_t used = 0;
@@ -149,6 +167,17 @@ std::string settingsFormSave(const DpvFormValues &values, DpvSettings &settings,
       return true;
     });
   }
+  each("name", "Name", [&](const std::string &text) {
+    if (!nameFits(text)) return false;
+    snprintf(s.name, sizeof(s.name), "%s", text.c_str());
+    return true;
+  });
+  ZeroAction zeroWanted = ZeroNothing;
+  each("zero", "Attitude zero", [&](const std::string &text) {
+    if (!possible(zeroes(true), text, n)) return false;
+    zeroWanted = (ZeroAction)n;
+    return true;
+  });
   each("simulator", "Simulator", [&](const std::string &text) {
     if (!possible(simulators(), text, n)) return false;
     sim = (SimulatorMode)n;
@@ -158,5 +187,6 @@ std::string settingsFormSave(const DpvFormValues &values, DpvSettings &settings,
   if (!wrong.empty()) return wrong;
   settings = s;
   simulator = sim;
+  zero = zeroWanted;
   return "";
 }

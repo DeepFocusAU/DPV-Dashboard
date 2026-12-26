@@ -139,6 +139,8 @@ async function settings(){
       input=el('select');
       for(const[v,n]of f.options)input.append(el('option',{value:v,textContent:n}));
       input.value=f.value;label.append(input);
+    }else if(f.longest){
+      input=el('input',{maxLength:f.longest,value:f.text,autocomplete:'off',spellcheck:false});label.append(input);
     }else{
       const scale=10**f.decimals,unit=el('span',{className:'unit'});
       input=el('input',{type:'number',min:0,max:f.most/scale,step:1/scale,placeholder:'Not set',value:f.value?f.value/scale:''});

@@ -127,14 +127,18 @@ void WebServer::send(int code, const char *type, const char *text) {
 struct Handset : DpvWifiHost {
   DpvSettings s;
   SimulatorMode simulator = SimulatorOff;
-  std::string settings() override { return settingsForm(s, simulator, true); }
+  bool zeroed = false;
+  std::string settings() override { return settingsForm(s, simulator, true, zeroed); }
   std::string save(const DpvFormValues &values) override {
     if (values.size() == 1 && values[0].first == "sender") {
       if (values[0].second.size() != 4) return "The id is the 4 characters on the sender's screen";
       s.pairedSender = strtoul(values[0].second.c_str(), nullptr, 16);
       return "";
     }
-    return settingsFormSave(values, s, simulator);
+    ZeroAction zero = ZeroNothing;
+    std::string wrong = settingsFormSave(values, s, simulator, zero);
+    if (zero != ZeroNothing) zeroed = zero == ZeroNow;
+    return wrong;
   }
   std::string live() override {
     char id[8];

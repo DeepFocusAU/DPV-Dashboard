@@ -18,7 +18,9 @@ struct DpvModel {
   bool diving = false;  // Stays set if the depth sensor is lost during a dive
   float pressure = 0;   // Millibar, valid with depth. Shown in place of it when not diving.
   float waterTemperature = 0;  // From the depth sensor, so valid with it
-  uint32_t diveSeconds = 0;
+  uint32_t diveSeconds = 0;     // Bottom time
+  bool surfaced = false;        // After a dive, with the time since
+  uint32_t surfaceSeconds = 0;
 
   bool signalLost = false;  // Nothing heard from the DPV
   int signalBars = -1;      // 0 to 4, or -1 when there is no DPV to hear
@@ -44,6 +46,9 @@ struct DpvModel {
   float heading = 0;
   CompassState compass = CompassNoSensor;
   int calibrationSeconds = 0;
+  bool attitudeZeroed = false;
+  bool zeroing = false;     // Being measured
+  bool zeroFailed = false;  // It was moved, or there is no sensor
 
   int handsetPercent = -1;
   bool pairing = false;
@@ -97,20 +102,29 @@ struct DpvInputs {
 // The same for the DPV and the handset. Goes by the whole percent shown, so 10 is low.
 inline bool batteryLow(float percent) { return (int)percent <= 10; }
 
-// Counts from passing 0.5 m. Holds on the surface, and starts a new dive after
-// 10 minutes up there.
+// Dive times as Shearwater computers count them. A dive starts at 0.9 m, their 1100 mbar at
+// sea level, but measured from the surface so that it is the same at altitude. Shallower than
+// 0.5 m bottom time stops and a surface interval counts instead. Diving again within the End
+// Dive Delay carries on the same bottom time, and after that it starts again from zero.
+// The gap between the two depths keeps waves from switching it back and forth.
 class DiveTimer {
   public:
+    static constexpr float START_METRES = 0.9f, SURFACED_METRES = 0.5f;
+
     void reset() { *this = DiveTimer(); }
-    void update(float depth, uint32_t now);
-    uint32_t seconds() const { return _totalMs / 1000; }
+    // known: the depth sensor answers. Without it, nothing is taken to have changed.
+    void update(bool known, float depth, uint32_t now, uint32_t endDiveSeconds);
+    uint32_t seconds() const { return _bottomMs / 1000; }
     bool submerged() const { return _submerged; }
+    bool surfaced() const { return _dived && !_submerged; }  // After a dive
+    uint32_t surfaceSeconds() const { return _surfaceMs / 1000; }
 
   private:
     bool _submerged = false;
-    uint32_t _totalMs = 0;
+    bool _dived = false;
+    uint32_t _bottomMs = 0;
+    uint32_t _surfaceMs = 0;
     uint32_t _lastAt = 0;
-    uint32_t _surfacedAt = 0;
 };
 
 // The strength of the DPV's signal, as on a phone. 1 is close to being lost.

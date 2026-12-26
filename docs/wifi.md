@@ -55,7 +55,8 @@ Or from the PC, with `page_password` in `secrets.ini`:
 ## Settings
 
 The handset's page has everything in its settings menu, with the same limits. Only what you changed is sent. Choosing a DPV from
-the list fills in its figures when saved. The compass is still calibrated on the handset, as it has to be turned.
+the list fills in its figures when saved. The compass is still calibrated on the handset, as it has to be turned. Attitude
+zero can be set from the page while the DPV is held level. The DPV's name can only be set here.
 
 The sender's page shows live volts and amps, and has the calibration commands that otherwise need USB: zero, volts, amps, direction
 and inputs, as well as the charge count and simulator.

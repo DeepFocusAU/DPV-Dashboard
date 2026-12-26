@@ -29,6 +29,44 @@ enum SensorDirection : uint8_t { SensorYForward, SensorYRight, SensorYBack, Sens
 // From the frame of a sensor with Y forward to the handset's
 Vec3 turned(Vec3 v, SensorDirection y);
 
+// The handset's attitude when it was zeroed: which way was down, in the frame of a
+// sensor with Y forward. So it stays right when the setting for the arrow is changed.
+struct AttitudeZero {
+  bool valid = false;
+  Vec3 down = {0, 0, 1};
+};
+
+// Turns the sensor's frame into one that is level when the handset was zeroed. Used
+// on every reading, so the heading's tilt compensation is right too.
+class Levelling {
+  public:
+    Levelling() {}
+    Levelling(const AttitudeZero &zero, SensorDirection y);
+    Vec3 apply(Vec3 v) const { return {dot(v, _forward), dot(v, _right), dot(v, _down)}; }
+
+  private:
+    Vec3 _forward = {1, 0, 0}, _right = {0, 1, 0}, _down = {0, 0, 1};
+};
+
+// Averages which way is down over 2 seconds, for AttitudeZero
+class ZeroCapture {
+  public:
+    static const uint32_t DURATION_MS = 2000;
+    void start(uint32_t now);
+    bool running() const { return _running; }
+    void stop() { _running = false; }
+    void add(Vec3 accel);
+    // True once, when time is up. result.valid is false if it was moved too much.
+    bool finish(uint32_t now, AttitudeZero &result);
+
+  private:
+    bool _running = false;
+    bool _moved = false;
+    uint32_t _startedAt = 0;
+    int _count = 0;
+    Vec3 _first, _sum;
+};
+
 struct CompassCalibration {
   bool valid = false;
   Vec3 offset;            // Steady field of the handset itself, in milligauss

@@ -24,6 +24,7 @@ struct UiActions {
   bool pair = false;
   bool resetCharge = false;
   bool calibrateCompass = false;
+  ZeroAction zero = ZeroNothing;
   bool wifi = false;        // Turn the handset's on
   bool senderWifi = false;  // Change the sender's
 };
@@ -36,7 +37,7 @@ class DpvUi {
       ItemDpvMenu, ItemHandsetMenu,
       ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu, ItemRange, ItemSenderWifi,
       ItemSingle, ItemCruiseSingle, ItemMaxSingle, ItemDoubles, ItemCruiseDoubles, ItemMaxDoubles,
-      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemSensor, ItemWifi, ItemBack, ItemCount
+      ItemWater, ItemEndDive, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemSensor, ItemZero, ItemWifi, ItemBack, ItemCount
     };
 
     // The settings are split up so everything is a few presses away
@@ -81,6 +82,8 @@ class DpvUi {
     DpvSettings _draft;  // Value being edited, applied on save
     int _draftDefault = -1;  // Place in the DPV list, -1 = no change
     SimulatorMode _draftSimulator = SimulatorOff;
+    ZeroAction _draftZero = ZeroNothing;
+    bool _canRemoveZero = false;
     uint32_t _lastEventAt = 0;
 };
 

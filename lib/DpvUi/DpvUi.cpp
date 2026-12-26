@@ -12,7 +12,7 @@ static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "DPV", "Handset",
     "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles", "Radio range", "DPV sender Wi-Fi",
     "Single, use", "Single, cruise", "Single, max", "Doubles, use", "Doubles, cruise", "Doubles, max",
-    "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Sensor Y arrow", "Wi-Fi", "Back"};
+    "Water", "End dive delay", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Sensor Y arrow", "Attitude zero", "Wi-Fi", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
@@ -95,8 +95,9 @@ static Digits digitsOf(DpvUi::Item item) {
 // Steps one digit round, leaving the others alone
 static int stepDigit(int value, const Digits &d, int digit) {
   if (digit == 0) return (value + d.steps[0]) % d.limit;
-  int range = d.steps[digit - 1];
-  return value / range * range + (value % range + d.steps[digit]) % range;
+  int range = d.steps[digit - 1], below = value % range, step = d.steps[digit];
+  below += digit == d.count - 1 ? step - below % step : step;  // The last lands on whole steps, whatever it was before
+  return value / range * range + below % range;
 }
 
 static bool isUse(DpvUi::Item item) { return item == DpvUi::ItemSingle || item == DpvUi::ItemDoubles; }
@@ -177,6 +178,11 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       if (_draftDefault < 0) return actions;
       dpvDefaultApply(_draft, dpvDefault(_draftDefault));
     }
+    if (_item == ItemZero) {
+      actions.zero = _draftZero;
+      _showResult = _draftZero == ZeroNow;
+      return actions;
+    }
     if (_item == ItemSimulator) {
       actions.setSimulator = true;
       actions.simulator = _draftSimulator;
@@ -222,6 +228,12 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       break;
     case ItemCompass:
       if (model.compass != CompassNoSensor && model.compass != CompassCalibrating) actions.calibrateCompass = true;
+      break;
+    case ItemZero:
+      if (model.compass == CompassNoSensor || model.zeroing) break;
+      _draftZero = ZeroNow;
+      _canRemoveZero = model.attitudeZeroed;
+      _editing = true;
       break;
     case ItemSimulator:
       if (!model.simulatorAllowed) break;
@@ -279,9 +291,13 @@ void DpvUi::step(const DpvSettings &settings) {
     case ItemUnits: _draft.imperial = !_draft.imperial; break;
     case ItemBrightness: _draft.brightness = _draft.brightness % 4 + 1; break;
     case ItemTimeout: _draft.screenTimeout = (_draft.screenTimeout + 1) % SCREEN_TIMEOUT_COUNT; break;
+    case ItemEndDive: _draft.endDiveAfter = (_draft.endDiveAfter + 1) % END_DIVE_COUNT; break;
     case ItemSleep: _draft.sleepAfter = (_draft.sleepAfter + 1) % SLEEP_COUNT; break;
     case ItemFlip: _draft.flipScreen = !_draft.flipScreen; break;
     case ItemSensor: _draft.sensorDirection = (_draft.sensorDirection + 1) % SENSOR_DIRECTIONS; break;
+    case ItemZero:
+      _draftZero = _draftZero == ZeroNow ? (_canRemoveZero ? ZeroRemove : ZeroNothing) : _draftZero == ZeroRemove ? ZeroNothing : ZeroNow;
+      break;
     default: break;
   }
 }
@@ -296,7 +312,8 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
   switch (item) {
     case ItemDiveMode: text = MODE_NAMES[s.diveMode]; break;
     case ItemDpvMenu:
-      if (s.pairedSender) snprintf(out, size, "%04X  >", s.pairedSender);
+      if (s.name[0] && s.pairedSender) snprintf(out, size, "%s  >", s.name);
+      else if (s.pairedSender) snprintf(out, size, "%04X  >", s.pairedSender);
       else snprintf(out, size, "Not paired  >");
       return;
     case ItemHandsetMenu: text = ">"; break;
@@ -306,7 +323,11 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
     case ItemPair:
       if (m.pairing) text = "Searching...";
       else if (m.pairingFailed && _showResult && item == _item) text = "None found";
-      else if (s.pairedSender) { snprintf(out, size, "%04X", s.pairedSender); return; }
+      else if (s.pairedSender) {
+        snprintf(out, size, s.name[0] ? "%s  %04X" : "%s%04X", s.name, s.pairedSender);
+        if (Canvas::textWidth(out, fontBody) > 190) snprintf(out, size, "%s", s.name);  // No room for both
+        return;
+      }
       else text = "Not paired";
       break;
     case ItemResetCharge: 
@@ -387,11 +408,23 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       if (s.screenTimeout) { snprintf(out, size, "%u min", SCREEN_TIMEOUT_MINUTES[s.screenTimeout]); return; }
       text = "Never";
       break;
+    case ItemEndDive: {
+      const int seconds = END_DIVE_SECONDS[s.endDiveAfter];
+      snprintf(out, size, seconds < 60 ? "%d s" : "%d min", seconds < 60 ? seconds : seconds / 60);
+      return;
+    }
     case ItemSleep:
       if (s.sleepAfter) { snprintf(out, size, "%u min", SLEEP_MINUTES[s.sleepAfter]); return; }
       text = "Never";
       break;
     case ItemFlip: text = s.flipScreen ? "Yes" : "No"; break;
+    case ItemZero:
+      if (edited) text = _draftZero == ZeroNow ? "Zero now" : _draftZero == ZeroRemove ? "Remove" : "Cancel";
+      else if (m.zeroing) text = "Hold still...";
+      else if (_showResult && item == _item) text = m.zeroFailed ? "Failed, it moved" : "Done";
+      else if (m.compass == CompassNoSensor) text = "No sensor";
+      else text = m.attitudeZeroed ? "Set" : "Not set";
+      break;
     case ItemSensor: text = SENSOR_NAMES[s.sensorDirection % SENSOR_DIRECTIONS]; break;
     default: break;
   }
@@ -404,39 +437,43 @@ static Ink chargeInk(float percent) {
 }
 static Ink powerInk(float percent) { return chargeInk(100 - percent); }
 
-// The DPV's charge, or a message about it, along the bottom of every page
+// Where the DPV's line at the bottom starts. Pages without it can use the space.
+static const int DPV_TOP = 214;
+
+// The DPV's charge, or a message about it
 static void dpvBattery(Canvas &c, const DpvModel &m) {
   if (m.dpvMessage) {
-    c.fillRect(0, 219, Canvas::WIDTH, Canvas::HEIGHT - 219, m.dpvAlarm ? INK_RED : INK_AMBER);
-    c.text(Canvas::WIDTH / 2, 223, m.dpvMessage, fontBody, m.dpvAlarm ? INK_WHITE : INK_BLACK, AlignCentre);
+    c.fillRect(0, DPV_TOP, Canvas::WIDTH, Canvas::HEIGHT - DPV_TOP, m.dpvAlarm ? INK_RED : INK_AMBER);
+    const Font &font = Canvas::textWidth(m.dpvMessage, fontTitle) <= 304 ? fontTitle : fontBody;
+    c.text(Canvas::WIDTH / 2, 227 - font.capHeight / 2, m.dpvMessage, font, m.dpvAlarm ? INK_WHITE : INK_BLACK, AlignCentre);
     return;
   }
   // A battery that says whose charge this is, in the colour of the bar
   const Ink ink = m.chargeValid ? chargeInk(m.chargePercent) : INK_LABEL;
-  c.roundRect(10, 222, 38, 16, 5, ink);
-  c.roundRect(11, 223, 36, 14, 4, INK_BLACK);
-  c.roundRect(49, 227, 2, 6, 1, ink);
-  c.text(29, 225, "DPV", fontSmall, ink, AlignCentre);
+  c.roundRect(8, 217, 48, 21, 6, ink);
+  c.roundRect(10, 219, 44, 17, 4, INK_BLACK);
+  c.roundRect(57, 223, 3, 9, 1, ink);
+  c.text(32, 221, "DPV", fontBody, ink, AlignCentre);
 
-  const int x = 58, y = 223, width = 194, height = 12;
-  c.roundRect(x, y + 1, width, height, height / 2, INK_DIM);
+  const int x = 68, y = 220, width = 164, height = 16;
+  c.roundRect(x, y, width, height, height / 2, INK_DIM);
   if (m.chargeValid && m.chargePercent > 0) {
     int w = (int)(width * fminf(m.chargePercent, 100) / 100);
-    c.roundRect(x, y + 1, w < height ? height : w, height, height / 2, ink);
+    c.roundRect(x, y, w < height ? height : w, height, height / 2, ink);
   }
   char text[16];
   snprintf(text, sizeof(text), m.chargeValid ? "%d%%" : "--", (int)m.chargePercent);
   bool low = m.chargeValid && batteryLow(m.chargePercent);
-  c.text(310, y, text, fontBody, low ? INK_RED : INK_WHITE, AlignRight);
+  c.text(312, 218, text, fontTitle, low ? INK_RED : INK_WHITE, AlignRight);
 }
 
 void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   c.clear();
   if (m.banner) {
     c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, INK_RED);
-    c.text(Canvas::WIDTH / 2, 4, m.banner, fontBody, INK_WHITE, AlignCentre);
+    c.text(Canvas::WIDTH / 2, 2, m.banner, fontTitle, INK_WHITE, AlignCentre);
   }
-  if (!s.compassOnly()) dpvBattery(c, m);  // Without it, pages use the space
+  if (!s.compassOnly() && _page != PageCompass) dpvBattery(c, m);  // The compass page shows it only when something is wrong
   if (_page == PageMain) renderMain(c, m, s);
   if (_page == PageCompass) renderCompass(c, m, s);
   if (_page == PageAttitude) renderAttitude(c, m, s);
@@ -449,32 +486,32 @@ static long temperatureShown(const DpvModel &m, const DpvSettings &s) {
   return lroundf(s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature);
 }
 
-static const int BATTERY_WIDTH = 45, ICON_HEIGHT = 16;  // The width includes the tip
-static const int BAR_WIDTH = 4, BAR_PITCH = 6, SIGNAL_WIDTH = SignalBars::MOST * BAR_PITCH - (BAR_PITCH - BAR_WIDTH);
+static const int BATTERY_WIDTH = 57, ICON_HEIGHT = 20;  // The width includes the tip
+static const int BAR_WIDTH = 5, BAR_PITCH = 7, SIGNAL_WIDTH = SignalBars::MOST * BAR_PITCH - (BAR_PITCH - BAR_WIDTH);
 
 // The handset's own battery. x and y are its top left corner.
 static void handsetBattery(Canvas &c, int x, int y, int percent) {
   const int width = BATTERY_WIDTH - 3;
   char text[16];
   if (percent > 100) percent = 100;
-  c.roundRect(x + width + 1, y + 5, 2, 6, 1, INK_LABEL);
+  c.roundRect(x + width + 1, y + 6, 2, 8, 1, INK_LABEL);
   int w = width * percent / 100;
   if (w < 4) w = 4;
   snprintf(text, sizeof(text), "%d%%", percent);
   Ink ink = chargeInk(percent);
   if (batteryLow(percent)) {  // Red text, on black as it can't be read on a red fill
     c.roundRect(x, y, width, ICON_HEIGHT, 5, INK_RED);
-    c.roundRect(x + 1, y + 1, width - 2, ICON_HEIGHT - 2, 4, INK_BLACK);
-    c.text(x + width / 2, y + 3, text, fontSmall, INK_RED, AlignCentre);
+    c.roundRect(x + 2, y + 2, width - 4, ICON_HEIGHT - 4, 4, INK_BLACK);
+    c.text(x + width / 2, y + 3, text, fontBody, INK_RED, AlignCentre);
     return;
   }
   c.roundRect(x, y, width, ICON_HEIGHT, 5, INK_DIM);
   // Green and amber need black text, and red and the empty part white
   c.clipColumns(x, x + w);
   c.roundRect(x, y, width, ICON_HEIGHT, 5, ink);
-  c.text(x + width / 2, y + 3, text, fontSmall, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
+  c.text(x + width / 2, y + 3, text, fontBody, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
   c.clipColumns(x + w, x + width);
-  c.text(x + width / 2, y + 3, text, fontSmall, INK_WHITE, AlignCentre);
+  c.text(x + width / 2, y + 3, text, fontBody, INK_WHITE, AlignCentre);
   c.clipNone();
 }
 
@@ -486,11 +523,11 @@ static void signalBars(Canvas &c, int x, int y, int bars) {
   }
 }
 
-// The top of the main, compass and power pages: a label at each end and, with equal gaps
-// between them, water temperature, the DPV's signal and the handset's battery. y is the
-// top of the labels.
+// The top of the main and power pages: a label at each end and, with equal gaps between
+// them, water temperature, the DPV's signal and the handset's battery. y is the top of the
+// labels, which are smaller with a temperature to make room.
 static void topRow(Canvas &c, int y, const char *left, const char *right, const DpvModel &m, const DpvSettings &s,
-                   bool temperature = true) {
+                   bool temperature, Ink rightInk = INK_LABEL) {
   char text[16] = "";
   if (temperature && m.depthValid) {
     snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
@@ -499,9 +536,11 @@ static void topRow(Canvas &c, int y, const char *left, const char *right, const 
   }
   const bool signal = m.signalBars >= 0, battery = m.handsetPercent >= 0;  // No battery when running from USB
   const int textWidth = Canvas::textWidth(text, fontBody);
+  const Font &font = temperature ? fontSmall : fontBody;
+  const int icons = y + (font.capHeight - ICON_HEIGHT) / 2;
 
-  int x = 10 + c.text(10, y, left, fontSmall, INK_LABEL);
-  int space = 310 - c.text(310, y, right, fontSmall, INK_LABEL, AlignRight) - x;
+  int x = 10 + c.text(10, y, left, font, INK_LABEL);
+  int space = 310 - c.text(310, y, right, font, rightInk, AlignRight) - x;
   int gaps = 1;
   if (temperature) { space -= textWidth; gaps++; }
   if (signal) { space -= SIGNAL_WIDTH; gaps++; }
@@ -516,17 +555,79 @@ static void topRow(Canvas &c, int y, const char *left, const char *right, const 
   }
   if (signal) {
     x += gap();
-    signalBars(c, x, y - 3, m.signalBars);
+    signalBars(c, x, icons, m.signalBars);
     x += SIGNAL_WIDTH;
   }
-  if (battery) handsetBattery(c, x + gap(), y - 3, m.handsetPercent);
+  if (battery) handsetBattery(c, x + gap(), icons, m.handsetPercent);
 }
 
 static void formatTime(uint32_t seconds, char *out, size_t size) {
   snprintf(out, size, "%u:%02u", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
 }
 
-static bool timeKnown(const DpvModel &m) { return m.depthValid || m.diving; }
+static bool timeKnown(const DpvModel &m) { return m.depthValid || m.diving || m.surfaced; }
+
+// Bottom time or, after a dive, the time at the surface: green, so that they can't be mixed up
+static const char *timeLabel(const DpvModel &m) { return m.surfaced ? "SURFACE" : "TIME"; }
+static Ink timeInk(const DpvModel &m) { return m.surfaced ? INK_GREEN : INK_WHITE; }
+static void formatTime(const DpvModel &m, char *out, size_t size) {
+  if (timeKnown(m)) formatTime(m.surfaced ? m.surfaceSeconds : m.diveSeconds, out, size);
+  else snprintf(out, size, "--");
+}
+
+// Seconds are smaller than minutes
+static const Font &secondsFont(const Font &minutes) {
+  if (&minutes == &fontGiant) return fontBig;
+  if (&minutes == &fontHero) return fontMiddle;
+  if (&minutes == &fontBig) return fontCardinal;
+  if (&minutes == &fontMiddle) return fontTitle;
+  return fontRose;
+}
+
+// A figure, or a time as minutes:seconds, with y at its top
+static int figureWidth(const char *text, const Font &font) {
+  const char *seconds = strchr(text, ':');
+  if (!seconds) return Canvas::textWidth(text, font);
+  char minutes[16];
+  snprintf(minutes, sizeof(minutes), "%.*s", (int)(seconds - text), text);
+  return Canvas::textWidth(minutes, font) + Canvas::textWidth(seconds, secondsFont(font));
+}
+
+static void drawFigure(Canvas &c, int x, int y, const char *text, const Font &font, Ink ink, Align align) {
+  if (align == AlignRight) x -= figureWidth(text, font);
+  const char *seconds = strchr(text, ':');
+  if (!seconds) {
+    c.text(x, y, text, font, ink);
+    return;
+  }
+  char minutes[16];
+  snprintf(minutes, sizeof(minutes), "%.*s", (int)(seconds - text), text);
+  const Font &small = secondsFont(font);
+  x += c.text(x, y, minutes, font, ink);
+  c.text(x, y + font.capHeight - small.capHeight, seconds, small, ink);
+}
+
+// A dial that text beside it has to stay clear of
+struct Round { float x, y, r; };
+static const Font *const FIGURES[] = {&fontHero, &fontBig, &fontMiddle, &fontCardinal, &fontTitle, &fontBody};
+
+// The largest figures, up to a height, that fit between the left or right edge of the
+// screen and a dial. They stand on y, or hang from it. Returns their height.
+static int besideDial(Canvas &c, const Round &dial, int y, bool hang, const char *text, int highest, Ink ink, Align align) {
+  static const int EDGE = 4;
+  const Font *font = nullptr;
+  for (const Font *f : FIGURES) {
+    if (f->capHeight > highest) continue;
+    font = f;
+    const float width = figureWidth(text, *f) + EDGE;
+    const float top = hang ? y : y - f->capHeight, bottom = top + f->capHeight;
+    const float dx = align == AlignLeft ? dial.x - width : Canvas::WIDTH - width - dial.x;
+    const float dy = dial.y < top ? top - dial.y : dial.y > bottom ? dial.y - bottom : 0;
+    if (dx > 0 && dx * dx + dy * dy >= dial.r * dial.r) break;
+  }
+  drawFigure(c, align == AlignLeft ? EDGE : Canvas::WIDTH - EDGE, hang ? y : y - font->capHeight, text, *font, ink, align);
+  return font->capHeight;
+}
 
 static const char *depthLabel(const DpvModel &m, const DpvSettings &s) {
   if (m.depthValid && !m.diving) return "PRESS mbar";
@@ -548,13 +649,8 @@ static void formatRange(bool valid, float metres, const DpvSettings &s, char *ou
   else snprintf(out, size, "%.1f", floorf(range * 10 + 0.01f) / 10);
 }
 
-static void labelled(Canvas &c, int x, int y, const char *label, const char *value, Align align) {
-  c.text(x, y, label, fontSmall, INK_LABEL, align);
-  c.text(x, y + 17, value, fontBody, INK_WHITE, align);
-}
-
 static void formatHeading(const DpvModel &m, char *out, size_t size) {
-  if (m.headingValid) snprintf(out, size, "%03d\x7f", wholeHeading(m));
+  if (m.headingValid) snprintf(out, size, "%03d", wholeHeading(m));
   else snprintf(out, size, "--");
 }
 
@@ -595,103 +691,92 @@ static void compassTape(Canvas &c, int y, const DpvModel &m, int locked, bool tu
   c.line(cx, y, cx, y + 24, 3, INK_RED);
 }
 
-// Roll and pitch move the horizon line, whose short mark points up. Yaw moves N
-// around the edge, where the top is straight ahead.
-static void attitudeDial(Canvas &c, float cx, float cy, float r, const DpvModel &m) {
-  c.ring(cx, cy, r, 1.5f, INK_LABEL);
+// Roll and pitch only, in a few thick lines: the white horizon moves behind the amber DPV
+static void levelDial(Canvas &c, float cx, float cy, float r, const DpvModel &m) {
+  c.ring(cx, cy, r - 1.5f, 3, INK_LABEL);
   if (m.attitudeValid) {
     float a = -m.roll * 0.01745329f;
     float ux = cosf(a), uy = sinf(a);
-    float limit = r - 8;  // Keeps the line in view when steep
-    float offset = fmaxf(-limit, fminf(limit, m.pitch * r / 33));
+    float limit = r * 0.7f;  // Keeps the line in view when steep
+    float offset = fmaxf(-limit, fminf(limit, m.pitch * r / 40));
     float mx = cx - uy * offset, my = cy + ux * offset;
-    float half = sqrtf(r * r - offset * offset) - 3;
-    c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, 2, INK_WHITE);
-    c.line(mx, my, mx + uy * r / 4, my - ux * r / 4, 2, INK_WHITE);
+    float half = sqrtf(r * r - offset * offset) - 5;
+    c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, 5, INK_WHITE);
+    c.line(mx, my, mx + uy * r * 0.3f, my - ux * r * 0.3f, 5, INK_WHITE);  // Points up
   }
-  c.line(cx - r * 0.5f, cy, cx - r * 0.2f, cy, 3, INK_AMBER);
-  c.line(cx + r * 0.2f, cy, cx + r * 0.5f, cy, 3, INK_AMBER);
-  if (m.headingValid) {
-    float p = (-m.heading - 90) * 0.01745329f;
-    float nx = cx + cosf(p) * r, ny = cy + sinf(p) * r;
-    c.line(nx, ny, nx, ny, 15, INK_BLACK);
-    c.text((int)lroundf(nx), (int)lroundf(ny) - 5, "N", fontSmall, INK_RED, AlignCentre);
-  }
-}
-
-// Power being used now, out of the motor's maximum
-static void motorBar(Canvas &c, int cx, int top, int bottom, const DpvModel &m) {
-  const int width = 22, y = top + 15, height = bottom - 19 - y;
-  c.text(cx, top, "MOTOR", fontSmall, INK_LABEL, AlignCentre);
-  c.roundRect(cx - width / 2, y, width, height, 5, INK_DIM);
-  if (m.motorValid && m.motorPercent >= 1) {
-    int h = (int)(height * fminf(m.motorPercent, 100) / 100);
-    if (h < 6) h = 6;
-    c.roundRect(cx - width / 2, y + height - h, width, h, 5, powerInk(m.motorPercent));
-  }
-  char text[16];
-  if (m.motorValid) snprintf(text, sizeof(text), "%d%%", (int)lroundf(fminf(m.motorPercent, 999)));
-  else snprintf(text, sizeof(text), "--");
-  c.text(cx, bottom - 14, text, fontBody, INK_WHITE, AlignCentre);
+  c.line(cx - r * 0.55f, cy, cx - r * 0.3f, cy, 5, INK_AMBER);
+  c.line(cx + r * 0.3f, cy, cx + r * 0.55f, cy, 5, INK_AMBER);
+  c.line(cx, cy, cx, cy, 6, INK_AMBER);
 }
 
 void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
-  struct Layout { int top, hero, tape, middle, radius; };
-  static const Layout FULL = {8, 26, 77, 160, 46}, BELOW_BANNER = {29, 45, 93, 167, 40};
-  Layout at = m.banner ? BELOW_BANNER : FULL;
   const bool noDpv = s.compassOnly();
-  if (noDpv) {
-    at.middle += 10;
-    at.radius += 8;
-  }
+  // Depth and time stand on the same line, then the strip. The rest starts at row.
+  struct Layout { int top, figures, tape; };
+  static const Layout FULL = {5, 83, 88}, BELOW_BANNER = {27, 90, 92};
+  const Layout &at = m.banner ? BELOW_BANNER : FULL;
+  const int row = noDpv ? 134 : 120, figures = row + 66;
 
-  // Depth and time
-  topRow(c, at.top, depthLabel(m, s), "TIME", m, s, !noDpv);
-  formatDepth(m, s, text, sizeof(text));
-  int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
-  formatTime(m.diveSeconds, text, sizeof(text));
-  if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
-  // Use a smaller size when both would not fit side by side
-  if (depthWidth + Canvas::textWidth(text, fontHero) > 296) c.text(310, at.hero + 12, text, fontLarge, INK_WHITE, AlignRight);
-  else c.text(312, at.hero, text, fontHero, INK_WHITE, AlignRight);
+  topRow(c, at.top, depthLabel(m, s), timeLabel(m), m, s, false, m.surfaced ? INK_GREEN : INK_LABEL);
+  char depth[16];
+  formatDepth(m, s, depth, sizeof(depth));
+  formatTime(m, text, sizeof(text));
+  // The largest sizes that fit side by side
+  static const Font *const SIZES[][2] = {{&fontGiant, &fontHero}, {&fontGiant, &fontBig}, {&fontGiant, &fontMiddle},
+                                         {&fontHero, &fontHero}, {&fontHero, &fontBig}, {&fontHero, &fontMiddle}, {&fontBig, &fontMiddle}, {&fontBig, &fontCardinal}};
+  const Font *const *size = nullptr;
+  for (const auto &pair : SIZES) {
+    size = pair;
+    if (at.figures - pair[0]->capHeight < at.top + 17) continue;
+    if (Canvas::textWidth(depth, *pair[0]) + figureWidth(text, *pair[1]) <= 298) break;
+  }
+  c.text(7, at.figures - size[0]->capHeight, depth, *size[0], INK_WHITE);
+  drawFigure(c, 313, at.figures - size[1]->capHeight, text, *size[1], timeInk(m), AlignRight);
 
   compassTape(c, at.tape, m, _lockedHeading, _turnRight);
 
   // Motor (or temperature without a DPV), attitude and heading, side by side
+  const int x = noDpv ? 10 : 33;
   if (noDpv) {
-    c.text(38, at.middle - 32, s.imperial ? "TEMP \x7f" "F" : "TEMP \x7f" "C", fontSmall, INK_LABEL, AlignCentre);
+    c.text(x, row, s.imperial ? "TEMP \x7f" "F" : "TEMP \x7f" "C", fontBody, INK_LABEL);
     if (m.depthValid) snprintf(text, sizeof(text), "%ld", temperatureShown(m, s));
     else snprintf(text, sizeof(text), "--");
-    c.text(38, at.middle - 12, text, fontLarge, INK_WHITE, AlignCentre);
   } else {
-    motorBar(c, 35, at.middle - at.radius - 6, at.middle + at.radius + 6, m);
+    // Power being used now, out of the motor's maximum
+    c.text(x, row, "MOTOR", fontBody, INK_LABEL);
+    const int height = figures - row;
+    c.roundRect(8, row, 18, height, 5, INK_DIM);
+    if (m.motorValid && m.motorPercent >= 1) {
+      int h = (int)(height * fminf(m.motorPercent, 100) / 100);
+      if (h < 6) h = 6;
+      c.roundRect(8, figures - h, 18, h, 5, powerInk(m.motorPercent));
+    }
+    if (m.motorValid) snprintf(text, sizeof(text), "%d", (int)lroundf(fminf(m.motorPercent, 999)));
+    else snprintf(text, sizeof(text), "--");
   }
-  attitudeDial(c, 128, at.middle, at.radius, m);
+  c.text(x, figures - fontBig.capHeight, text, fontBig, INK_WHITE);
 
-  const int cx = 250, value = at.middle - 22;
+  levelDial(c, 165, row + 38, 36, m);
+
   if (_lockedHeading < 0) {
-    c.text(cx, value - 19, "HEADING", fontSmall, INK_LABEL, AlignCentre);
+    c.text(312, row, "HEADING", fontBody, INK_LABEL, AlignRight);
   } else {
-    snprintf(text, sizeof(text), "LOCK %03d\x7f", _lockedHeading);
-    c.text(cx, value - 19, text, fontSmall, INK_YELLOW, AlignCentre);
+    snprintf(text, sizeof(text), "LOCK %03d", _lockedHeading);
+    c.text(312, row, text, fontBody, INK_YELLOW, AlignRight);
   }
-  if (!m.headingValid) {
-    c.text(cx, value, "--", fontHero, INK_WHITE, AlignCentre);
-    return;
-  }
-  snprintf(text, sizeof(text), "%03d", wholeHeading(m));
-  int width = c.text(cx, value, text, fontHero, INK_WHITE, AlignCentre);
-  c.ring(cx + width / 2 + 3, value + 4, 3, 2, INK_WHITE);
-  if (_lockedHeading < 0) return;
+  formatHeading(m, text, sizeof(text));
+  c.text(313, figures - fontHero.capHeight, text, fontHero, INK_WHITE, AlignRight);
+  if (_lockedHeading < 0 || !m.headingValid) return;
 
   // The arrow is on the side to turn to
+  const int cx = 262, turnY = figures + 7;
   if (_onCourse) {
-    c.text(cx, value + 53, "ON COURSE", fontBody, INK_GREEN, AlignCentre);
+    c.text(312, turnY, "ON COURSE", fontBody, INK_GREEN, AlignRight);
   } else {
     snprintf(text, sizeof(text), "%d\x7f", abs(turnToLock(_lockedHeading, m)));
-    c.text(cx, value + 53, text, fontBody, INK_YELLOW, AlignCentre);
-    turnArrow(c, _turnRight ? cx + 32 : cx - 46, value + 60, 14, _turnRight);
+    c.text(cx, turnY, text, fontTitle, INK_YELLOW, AlignCentre);
+    turnArrow(c, _turnRight ? cx + 33 : cx - 49, turnY + 9, 16, _turnRight);
   }
 }
 
@@ -706,7 +791,7 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
     c.text(x, y + 17, text, fontLarge, ink, align);
   };
 
-  topRow(c, at.top, s.imperial ? "RANGE mi" : "RANGE km", "DPV MODE", m, s);
+  topRow(c, at.top, s.imperial ? "RANGE mi" : "RANGE km", "DPV MODE", m, s, true);
   formatRange(m.rangeValid, m.rangeMetres, s, text, sizeof(text));
   c.text(8, at.hero, text, fontHero, INK_WHITE);
   c.text(310, at.hero + 10, s.doubles() ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
@@ -759,96 +844,94 @@ void DpvUi::renderRadio(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   }
 }
 
-// A dial that turns under a fixed red line, with the locked heading marked on it
+// A dial that turns under a fixed red line, with the locked heading marked on it. It is as
+// large as the figures in the corners allow, and runs off the bottom of the screen a little.
 void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   static const char *const CARDINALS[] = {"N", "E", "S", "W"};
-  struct Layout { int top, value, cy, radius; };
-  static const Layout FULL = {8, 24, 132, 106}, BELOW_BANNER = {30, 45, 139, 91};
-  Layout at = m.banner ? BELOW_BANNER : FULL;
-  const int extra = s.compassOnly() ? 20 : 0;
-  if (extra) {
-    at.cy += 8;
-    at.radius += 8;
-  }
-  const int cx = 160, cy = at.cy, r = at.radius, bottom = 216 + extra;
+  const int cx = 160, cy = 138, r = 112;
+  const Round dial = {(float)cx, (float)cy, r + 2.0f};
   char text[24];
 
-  topRow(c, at.top, depthLabel(m, s), "TIME", m, s);
-  formatDepth(m, s, text, sizeof(text));
-  c.text(10, at.value, text, fontLarge, INK_WHITE);
-  formatTime(m.diveSeconds, text, sizeof(text));
-  if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
-  // Three digit minutes only clear the dial in the smaller size
-  c.text(310, at.value, text, m.diveSeconds >= 6000 ? fontBody : fontLarge, INK_WHITE, AlignRight);
+  // The DPV's line only comes up for a fault or a charge that is getting low. The corners
+  // move up for it and the dial goes on behind, so that a signal that comes and goes
+  // doesn't move the rest.
+  const bool showDpv = !s.compassOnly() && (m.dpvMessage || (m.chargeValid && batteryLow(m.chargePercent)));
 
-  // The dial runs off behind the battery line
   const float heading = m.headingValid ? m.heading : 0;
   for (int mark = 0; mark < 360; mark += 5) {
     float p = (mark - heading - 90) * 0.01745329f;
     float ux = cosf(p), uy = sinf(p);
-    if (cy + uy * r > bottom) continue;
-    int length = mark % 30 == 0 ? 11 : (mark % 10 == 0 ? 8 : 5);
-    c.line(cx + ux * (r - length), cy + uy * (r - length), cx + ux * r, cy + uy * r, mark % 30 == 0 ? 2.5f : 1.5f,
-           mark % 30 == 0 ? INK_WHITE : INK_LABEL);
-    if (mark % 30 || !m.headingValid) continue;
-    int x = cx + (int)lroundf(ux * (r - 23)), y = cy + (int)lroundf(uy * (r - 23));
+    const bool major = mark % 30 == 0;
+    int length = major ? 13 : (mark % 10 == 0 ? 10 : 6);
+    c.line(cx + ux * (r - length), cy + uy * (r - length), cx + ux * (r - 2), cy + uy * (r - 2),
+           major ? 4 : (mark % 10 == 0 ? 2.5f : 1.5f), major ? INK_WHITE : INK_LABEL);
+    if (!major || !m.headingValid) continue;
+    int x = cx + (int)lroundf(ux * (r - 30)), y = cy + (int)lroundf(uy * (r - 30));
+    if (showDpv && y + 12 > DPV_TOP - 2) continue;  // Better none than half of one
     if (mark % 90 == 0) {
-      c.text(x, y - 9, CARDINALS[mark / 90], fontHeading, mark == 0 ? INK_RED : INK_WHITE, AlignCentre);
+      c.text(x, y - 12, CARDINALS[mark / 90], fontCardinal, mark == 0 ? INK_RED : INK_WHITE, AlignCentre);
     } else {
       snprintf(text, sizeof(text), "%d", mark);
-      c.text(x, y - 5, text, fontSmall, INK_LABEL, AlignCentre);
+      c.text(x, y - 7, text, fontRose, INK_LABEL, AlignCentre);
     }
   }
 
+  formatHeading(m, text, sizeof(text));
+  c.text(cx, cy - 27, text, fontHero, INK_WHITE, AlignCentre);
   if (!m.headingValid) {
-    c.text(cx, cy - 12, "--", fontLarge, INK_WHITE, AlignCentre);
-    c.text(cx, cy + 30, m.compass == CompassNoSensor ? "NO SENSOR"
+    c.text(cx, cy + 32, m.compass == CompassNoSensor ? "NO SENSOR"
                         : m.compass == CompassCalibrating ? "CALIBRATING" : "NOT CALIBRATED",
-           fontSmall, INK_LABEL, AlignCentre);
-  } else {
-    snprintf(text, sizeof(text), "%03d", wholeHeading(m));
-    int width = c.text(cx, cy - 22, text, fontHero, INK_WHITE, AlignCentre);
-    c.ring(cx + width / 2 + 3, cy - 18, 3, 2, INK_WHITE);
-  }
-
-  c.text(10, 176 + extra, "LOCK", fontSmall, INK_LABEL);
-  if (_lockedHeading < 0) {
-    c.text(10, 193 + extra, "--", fontBody, INK_WHITE);
-  } else {
-    snprintf(text, sizeof(text), "%03d\x7f", _lockedHeading);
-    c.text(10, 193 + extra, text, fontBody, INK_YELLOW);
-  }
-
-  if (_lockedHeading >= 0 && m.headingValid) {
+           fontBody, INK_LABEL, AlignCentre);
+  } else if (_lockedHeading >= 0) {
     float p = (_lockedHeading - heading - 90) * 0.01745329f;
-    float x = cx + cosf(p) * (r - 4), y = cy + sinf(p) * (r - 4);
-    if (y < bottom - 4) c.line(x, y, x, y, 12, INK_YELLOW);
-
+    float x = cx + cosf(p) * (r - 7), y = cy + sinf(p) * (r - 7);
+    c.line(x, y, x, y, 15, INK_YELLOW);
     if (_onCourse) {
-      c.text(cx, cy + 32, "ON COURSE", fontSmall, INK_GREEN, AlignCentre);
+      c.text(cx, cy + 25, "ON COURSE", fontBody, INK_GREEN, AlignCentre);
     } else {
       snprintf(text, sizeof(text), "%d\x7f", abs(turnToLock(_lockedHeading, m)));
-      int half = c.text(cx, cy + 31, text, fontBody, INK_YELLOW, AlignCentre) / 2;
-      turnArrow(c, _turnRight ? cx + half + 8 : cx - half - 18, cy + 38, 10, _turnRight);
+      int half = c.text(cx, cy + 25, text, fontTitle, INK_YELLOW, AlignCentre) / 2;
+      turnArrow(c, _turnRight ? cx + half + 5 : cx - half - 19, cy + 34, 14, _turnRight);
     }
   }
+  c.line(cx, cy - r - 1, cx, cy - r + 15, 5, INK_RED);
 
-  c.line(cx, cy - r - 1, cx, cy - r + 13, 3, INK_RED);
+  // Depth and time, without labels to leave the space to the figures
+  const int top = m.banner ? BANNER_HEIGHT + 3 : 3;
+  formatDepth(m, s, text, sizeof(text));
+  besideDial(c, dial, top, true, text, fontMiddle.capHeight, INK_WHITE, AlignLeft);
+  formatTime(m, text, sizeof(text));
+  int height = besideDial(c, dial, top, true, text, fontMiddle.capHeight, timeInk(m), AlignRight);
+  if (m.surfaced) besideDial(c, dial, top + height + 5, true, "SURF", fontBody.capHeight, INK_GREEN, AlignRight);
+
+  if (showDpv) {
+    c.fillRect(0, DPV_TOP - 2, Canvas::WIDTH, Canvas::HEIGHT - DPV_TOP + 2, INK_BLACK);
+    dpvBattery(c, m);
+  }
+  const int bottom = showDpv ? DPV_TOP - 5 : 236;
+
+  if (_lockedHeading >= 0) {
+    snprintf(text, sizeof(text), "%03d", _lockedHeading);
+    height = besideDial(c, dial, bottom, false, text, fontCardinal.capHeight, INK_YELLOW, AlignLeft);
+    besideDial(c, dial, bottom - height - 6, false, "LOCK", fontBody.capHeight, INK_YELLOW, AlignLeft);
+  }
+  if (m.depthValid) snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
+  else snprintf(text, sizeof(text), "--");
+  height = besideDial(c, dial, bottom, false, text, fontCardinal.capHeight, INK_WHITE, AlignRight);
+  if (m.handsetPercent >= 0) {
+    const int x = Canvas::WIDTH - 3 - BATTERY_WIDTH, y = bottom - height - 6 - ICON_HEIGHT;
+    c.roundRect(x - 3, y - 3, BATTERY_WIDTH + 3, ICON_HEIGHT + 6, 7, INK_BLACK);  // Over the end of a mark
+    handsetBattery(c, x, y, m.handsetPercent);
+  }
 }
 
 void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
-  struct Layout { int radius, top, depth, time, heading, rollPitch; };
-  static const Layout FULL = {88, 8, 25, 58, 107, 158}, BELOW_BANNER = {78, 30, 45, 73, 116, 160};
-  Layout at = m.banner ? BELOW_BANNER : FULL;
-  const int extra = s.compassOnly() ? 20 : 0;
-  if (extra) {
-    at.radius += 6;
-    at.time += 5;
-    at.heading += 10;
-    at.rollPitch += 16;
-  }
-  const float r = at.radius, cx = 102, cy = 189 + extra - r, pixelsPerDegree = 2.4f;
+  const int top = m.banner ? BANNER_HEIGHT + 2 : 1;
+  const int tape = s.compassOnly() ? 214 : 188;  // Without a DPV there is more room
+  const int height = tape - 2 - top;
+  // Wider than this, bottom time has to be smaller
+  const float r = fminf(height / 2.0f, 97), cx = r + 1, cy = top + height / 2.0f, pixelsPerDegree = 2.4f;
 
   if (m.attitudeValid) {
     c.horizon(cx, cy, r, m.roll, m.pitch * pixelsPerDegree, INK_SKY, INK_GROUND);
@@ -857,51 +940,52 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
     for (int degrees = -60; degrees <= 60; degrees += 10) {
       if (degrees == 0) continue;
       float offset = (m.pitch - degrees) * pixelsPerDegree;
-      if (fabsf(offset) > r - 30) continue;
+      if (fabsf(offset) > r - 34) continue;
       float mx = cx - uy * offset, my = cy + ux * offset;
       float half = degrees % 20 == 0 ? 26 : 14;
-      c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, 1.5f, INK_WHITE);
+      c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, 2.5f, INK_WHITE);
       if (degrees % 20 == 0) {
         snprintf(text, sizeof(text), "%d", degrees < 0 ? -degrees : degrees);
-        c.text((int)(mx + ux * 38), (int)(my + uy * 38) - 5, text, fontSmall, INK_WHITE, AlignCentre);
+        c.text((int)(mx + ux * 41), (int)(my + uy * 41) - 7, text, fontRose, INK_WHITE, AlignCentre);
       }
     }
     // Roll pointer moves against the fixed scale
     float p = (m.roll - 90) * 0.01745329f;
-    c.line(cx + cosf(p) * (r - 14), cy + sinf(p) * (r - 14), cx + cosf(p) * (r - 3), cy + sinf(p) * (r - 3), 4,
+    c.line(cx + cosf(p) * (r - 26), cy + sinf(p) * (r - 26), cx + cosf(p) * (r - 15), cy + sinf(p) * (r - 15), 6,
            INK_AMBER);
   } else {
     c.text((int)cx, (int)cy + 39, "NO SENSOR", fontBody, INK_LABEL, AlignCentre);
   }
+  // Inside the dial, which can then be larger
   static const int MARKS[] = {-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60};
   for (int mark : MARKS) {
     float p = (mark - 90) * 0.01745329f;
-    float outer = mark % 30 == 0 ? r + 8 : r + 5;
-    c.line(cx + cosf(p) * r, cy + sinf(p) * r, cx + cosf(p) * outer, cy + sinf(p) * outer, 1.5f, INK_LABEL);
+    float inner = mark % 30 == 0 ? r - 13 : r - 9;
+    c.line(cx + cosf(p) * (r - 2), cy + sinf(p) * (r - 2), cx + cosf(p) * inner, cy + sinf(p) * inner, 2.5f, INK_WHITE);
   }
-  c.ring(cx, cy, r, 1.5f, INK_LABEL);
+  c.ring(cx, cy, r - 1, 2, INK_LABEL);
   // The DPV
-  c.line(cx - 46, cy, cx - 18, cy, 4, INK_AMBER);
-  c.line(cx + 18, cy, cx + 46, cy, 4, INK_AMBER);
-  c.ring(cx, cy, 3, 3, INK_AMBER);
+  c.line(cx - 50, cy, cx - 20, cy, 6, INK_AMBER);
+  c.line(cx + 20, cy, cx + 50, cy, 6, INK_AMBER);
+  c.line(cx, cy, cx, cy, 8, INK_AMBER);
 
+  // Three figures under their labels, each as large as fits beside the dial
+  const Round dial = {cx, cy, r + 4};
+  const int third = height / 3;
+  int y = top + 1;
+  auto figure = [&](const char *label, Ink ink) {
+    c.text(316, y, label, fontBody, ink == INK_WHITE ? INK_LABEL : ink, AlignRight);
+    besideDial(c, dial, y + 17, true, text, third - 20, ink, AlignRight);
+    y += third;
+  };
   formatDepth(m, s, text, sizeof(text));
-  c.text(310, at.top, depthLabel(m, s), fontSmall, INK_LABEL, AlignRight);
-  c.text(310, at.depth, text, fontLarge, INK_WHITE, AlignRight);
-  formatTime(m.diveSeconds, text, sizeof(text));
-  if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
-  c.text(310, at.time, "TIME", fontSmall, INK_LABEL, AlignRight);
-  c.text(310, at.time + 16, text, fontLarge, INK_WHITE, AlignRight);
+  figure(depthLabel(m, s), INK_WHITE);
+  formatTime(m, text, sizeof(text));
+  figure(timeLabel(m), timeInk(m));
   formatHeading(m, text, sizeof(text));
-  c.text(310, at.heading, "HEADING", fontSmall, INK_LABEL, AlignRight);
-  c.text(310, at.heading + 16, text, fontLarge, INK_WHITE, AlignRight);
+  figure("HEADING", INK_WHITE);
 
-  snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.roll));
-  labelled(c, 262, at.rollPitch, "ROLL", text, AlignRight);
-  snprintf(text, sizeof(text), m.attitudeValid ? "%+d\x7f" : "--", (int)lroundf(m.pitch));
-  labelled(c, 310, at.rollPitch, "PITCH", text, AlignRight);
-
-  compassTape(c, 193 + extra, m, _lockedHeading, _turnRight);
+  compassTape(c, tape, m, _lockedHeading, _turnRight);
 }
 
 void DpvUi::renderWifi(Canvas &c, const DpvWifiStatus &w, const char *version) {

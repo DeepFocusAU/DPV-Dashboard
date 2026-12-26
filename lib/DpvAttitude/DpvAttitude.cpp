@@ -21,6 +21,44 @@ Vec3 turned(Vec3 v, SensorDirection y) {
   }
 }
 
+Levelling::Levelling(const AttitudeZero &zero, SensorDirection y) {
+  const float size = length(zero.down);
+  if (!zero.valid || !(size > 0.9f && size < 1.1f)) return;  // Also refuses NAN
+  _down = turned(normalised(zero.down), y);
+  // Forward stays where the sensor's forward axis points over the ground, so zeroing
+  // doesn't turn the heading. Tilted more than 45 degrees that axis points mostly up or
+  // down, and the chip's top or bottom shows better where forward is.
+  Vec3 axis = {1, 0, 0};
+  if (fabsf(_down.x) > 0.7071f) axis = {0, 0, _down.x < 0 ? 1.0f : -1.0f};
+  _forward = normalised(axis - _down * dot(axis, _down));
+  _right = cross(_down, _forward);
+}
+
+void ZeroCapture::start(uint32_t now) {
+  *this = ZeroCapture();
+  _running = true;
+  _startedAt = now;
+}
+
+void ZeroCapture::add(Vec3 accel) {
+  if (!_running) return;
+  const float g = length(accel);
+  Vec3 down = normalised(accel * -1);
+  if (!_count++) _first = down;
+  _sum = _sum + down;
+  if (g < 0.8f || g > 1.2f || dot(down, _first) < 0.985f) _moved = true;  // 10 degrees, for a boat or a hand
+}
+
+bool ZeroCapture::finish(uint32_t now, AttitudeZero &result) {
+  if (!_running || now - _startedAt < DURATION_MS) return false;
+  _running = false;
+  result = AttitudeZero();
+  if (_moved || _count < 20) return true;
+  result.down = normalised(_sum);
+  result.valid = true;
+  return true;
+}
+
 Vec3 CompassCalibration::apply(Vec3 raw) const {
   Vec3 v = raw - offset;
   return {v.x * scale.x, v.y * scale.y, v.z * scale.z};

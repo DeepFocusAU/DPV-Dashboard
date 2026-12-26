@@ -13,6 +13,9 @@ enum SimulatorMode : uint8_t {
   SimulatorModeCount
 };
 
+// Asked for in the menu or on the web page
+enum ZeroAction : uint8_t { ZeroNothing, ZeroNow, ZeroRemove };
+
 // Saved as a number, so keep the order
 enum DiveMode : uint8_t {
   DiveSingle,
@@ -34,7 +37,10 @@ static const BatteryChoice BATTERIES[] = {{BatteryNimh, 34}, {BatteryNimh, 22}, 
                                           {BatteryLeadAcid, 12}, {BatteryLeadAcid, 6}};
 static const int BATTERY_COUNT = sizeof(BATTERIES) / sizeof(BATTERIES[0]);
 
+static const int NAME_LENGTH = 12;
+
 struct DpvProfile {
+  char name[NAME_LENGTH + 1] = "";  // Shown instead of its sender's id
   uint8_t defaultId = 0;            // Last chosen from the list in DpvDefaults.h, 0 = none
   uint16_t capacityWh = 0;          // 0 = not set, so no percentage or range is shown
   BatteryType battery = BatteryLithium;
@@ -61,6 +67,7 @@ struct DpvSettings : DpvProfile {
   bool imperial = false;           // Display only: everything is stored in metric
   uint8_t brightness = 4;          // 1-4 = 25-100%
   uint8_t screenTimeout = 0;       // Index into SCREEN_TIMEOUT_MINUTES
+  uint8_t endDiveAfter = 1;        // Index into END_DIVE_SECONDS
   uint8_t sleepAfter = 3;          // Index into SLEEP_MINUTES
   bool flipScreen = false;
   uint8_t sensorDirection = 0;     // A SensorDirection: which way the motion sensor's Y arrow points
@@ -76,6 +83,9 @@ static const uint8_t SCREEN_TIMEOUT_COUNT = 6;
 // Deep sleep after this long without movement or a button press. 0 = never.
 static const uint8_t SLEEP_MINUTES[] = {0, 1, 2, 5, 10, 30};
 static const uint8_t SLEEP_COUNT = 6;
+// How long at the surface ends a dive, in the range that Shearwater offers
+static const uint16_t END_DIVE_SECONDS[] = {20, 60, 120, 180, 300, 600};
+static const uint8_t END_DIVE_COUNT = 6;
 static const uint8_t SENSOR_DIRECTIONS = 4;
 
 #endif

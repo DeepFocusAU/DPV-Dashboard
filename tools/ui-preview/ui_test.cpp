@@ -188,33 +188,120 @@ static void testCalibration() {
   CHECK(c.finish(30000, result) && !result.valid);
 }
 
+static void testAttitudeZero() {
+  // The board in a sensor frame with its Y arrow any way, mounted at a tilt
+  auto down = [](float roll, float pitch) { return toBody({0, 0, 1}, 0, pitch, roll); };
+  auto near = [](float a, float b, float slack) { return fabsf(remainderf(a - b, 360)) < slack; };
+  // Turns the DPV's frame into the sensor's, for a mount at this roll and pitch
+  auto mounted = [](Vec3 v, float roll, float pitch) { return toBody(v, 0, pitch, roll); };
+  float worst = 0;
+  for (int y = 0; y < SENSOR_DIRECTIONS; y++) {
+    for (float mountRoll : {0.0f, -8.0f, 15.0f}) for (float mountPitch : {0.0f, -12.0f, 20.0f, 70.0f}) {
+      // Reading of a real vector by a sensor whose arrow is not forward: undone by turned()
+      auto sensed = [&](Vec3 v) {
+        v = mounted(v, mountRoll, mountPitch);
+        for (int i = 0; i < (4 - y) % 4; i++) v = turned(v, SensorYRight);
+        return v;
+      };
+      CHECK(near(turned(sensed({1, 0, 0}), (SensorDirection)y).x, mounted({1, 0, 0}, mountRoll, mountPitch).x, 0.001f));
+      ZeroCapture capture;
+      AttitudeZero zero;
+      capture.start(1000);
+      for (int i = 0; i < 100; i++) capture.add(sensed({0, 0, 1}) * -1);
+      CHECK(!capture.finish(2999, zero) && capture.finish(3000, zero) && zero.valid && !capture.running());
+      Levelling level(zero, (SensorDirection)y);
+      for (int heading = 0; heading < 360; heading += 45) for (float roll : {0.0f, 25.0f, -40.0f}) for (float pitch : {0.0f, 18.0f, -30.0f}) {
+        DpvAttitude a;
+        Vec3 g = level.apply(turned(sensed(toBody({0, 0, 1}, heading, pitch, roll) * -1), (SensorDirection)y));
+        Vec3 f = level.apply(turned(sensed(toBody(FIELD, heading, pitch, roll)), (SensorDirection)y));
+        for (int i = 0; i < 3; i++) a.update(g, Vec3(), f, 0.01f);
+        float off = fabsf(remainderf(a.heading() - heading, 360));
+        if (!roll && !pitch) CHECK(near(a.roll(), 0, 0.2f) && near(a.pitch(), 0, 0.2f));
+        // Steep and also leaning sideways turns it a little, which gravity can't show
+        if (mountPitch == 70 && mountRoll) {
+          if (off > worst) worst = off;
+          continue;
+        }
+        CHECK(off < 0.5f && near(a.roll(), roll, 0.5f) && near(a.pitch(), pitch, 0.5f));
+      }
+    }
+  }
+  printf("Attitude zero: heading within 0.5 degrees, or %.1f if mounted 70 degrees up and 15 sideways\n", worst);
+
+  // Held badly, or no zero
+  ZeroCapture c;
+  AttitudeZero zero;
+  c.start(0);
+  for (int i = 0; i < 100; i++) c.add(down(i * 0.3f, 0) * -1);
+  CHECK(c.finish(2000, zero) && !zero.valid);
+  c.start(0);
+  for (int i = 0; i < 100; i++) c.add(down(0, 0) * -1.5f);
+  CHECK(c.finish(2000, zero) && !zero.valid);
+  c.start(0);
+  CHECK(c.finish(2000, zero) && !zero.valid && !c.finish(4000, zero));
+  AttitudeZero damaged;
+  damaged.valid = true;
+  damaged.down = {NAN, 0, 1};
+  Vec3 same = Levelling(damaged, SensorYForward).apply({1, 2, 3});
+  CHECK(same.x == 1 && same.y == 2 && same.z == 3);
+}
+
 static void testDiveTimer() {
+  uint32_t now;
   DiveTimer t;
-  uint32_t now = 5000000;  // Long after start up, which must not count
-  t.update(0, now);
-  t.update(0.4f, now += 1000);
-  CHECK(t.seconds() == 0 && !t.submerged());
-  t.update(0.6f, now += 1000);
-  for (int i = 0; i < 60; i++) t.update(10, now += 1000);
-  CHECK(t.seconds() == 60);
-  t.update(0.4f, now += 1000);  // Between the two thresholds, still diving
-  CHECK(t.submerged());
-  t.update(0.1f, now += 1000);
-  CHECK(!t.submerged() && t.seconds() == 62);
-  for (int i = 0; i < 300; i++) t.update(0, now += 1000);
-  CHECK(t.seconds() == 62);  // Held on the surface
-  t.update(2, now += 1000);
-  t.update(2, now += 1000);
-  CHECK(t.seconds() == 63);  // Same dive continues
-  t.update(0, now += 1000);
-  for (int i = 0; i < 700; i++) t.update(0, now += 1000);
-  t.update(2, now += 1000);
-  CHECK(t.seconds() == 0);  // New dive
-  DiveTimer w;
-  now = 0xFFFFFFFF - 5000;  // millis() wraps after 49 days
-  w.update(5, now);
-  for (int i = 0; i < 10; i++) w.update(5, now += 1000);
-  CHECK(w.seconds() == 10);
+  auto stay = [&](float depth, int seconds, uint32_t delay = 300, bool known = true) {
+    for (int i = 0; i < seconds * 10; i++) t.update(known, depth, now += 100, delay);
+  };
+  auto start = [&](uint32_t at) { t.reset(); now = at; t.update(true, 0, now, 300); };
+
+  for (uint32_t at : {5000000u, 0xFFFFFFFFu - 90000}) {  // Long after start up, and millis() wrapping
+    start(at);
+    stay(0.89f, 60);  // Not a dive yet
+    CHECK(!t.submerged() && !t.surfaced() && t.seconds() == 0);
+    t.update(true, 0.91f, now, 300);
+    stay(10, 60);
+    CHECK(t.submerged() && t.seconds() == 60);
+    stay(0.51f, 5);  // Bottom time until 0.5 m
+    CHECK(t.submerged() && t.seconds() == 65);
+    t.update(true, 0.49f, now, 300);
+    CHECK(t.surfaced() && t.surfaceSeconds() == 0);
+    stay(0.3f, 100);
+    stay(0.89f, 100);  // Waves between the two change nothing
+    CHECK(t.surfaced() && t.surfaceSeconds() == 200 && t.seconds() == 65);
+    stay(0, 99);
+    t.update(true, 2, now += 900, 300);  // After 299.9 s: the same dive, without the time at the surface
+    CHECK(t.submerged() && !t.surfaced() && t.seconds() == 65);
+    stay(2, 10);
+    CHECK(t.seconds() == 75);
+    t.update(true, 0, now, 300);
+    stay(0, 300);
+    t.update(true, 2, now += 100, 300);  // After 300.1 s: a new one
+    CHECK(t.submerged() && t.seconds() == 0);
+  }
+  for (uint16_t delay : END_DIVE_SECONDS) {
+    for (int late : {0, 1}) {
+      start(1000);
+      stay(3, 20, delay);
+      const uint32_t before = t.seconds();
+      t.update(true, 0, now, delay);
+      stay(0, delay - 1 + late, delay);
+      t.update(true, 3, now += 500, delay);
+      CHECK(t.seconds() == (late ? 0 : before) && before >= 19);
+    }
+  }
+  // Several dips add up, each with an interval of its own
+  start(1000);
+  t.update(true, 3, now, 300);
+  for (int i = 0; i < 4; i++) { stay(3, 60); t.update(true, 0.2f, now, 300); stay(0.2f, 200); t.update(true, 3, now, 300); }
+  CHECK(t.seconds() == 240);
+  // Losing the sensor neither ends a dive nor starts one
+  stay(3, 30, 300, false);
+  CHECK(t.submerged() && t.seconds() == 270);
+  t.update(true, 0, now, 300);
+  stay(NAN, 100, 300, false);
+  CHECK(t.surfaced() && t.surfaceSeconds() == 100);
+  t.update(true, 3, now, 300);
+  CHECK(t.seconds() == 270);
 }
 
 static void testSignalBars() {
@@ -284,7 +371,7 @@ static void testSurfacePressure() {
   for (int i = 0; i <= 100; i++) feed(ledge, 1022 - i * 0.3f, 60);
   CHECK(near(ledge, 992));
 
-  // However slowly it goes down, a dive starts by 0.6 m
+  // However slowly it goes down, a dive starts by 1 m
   for (float cmPerMinute : {0.5f, 2.0f, 5.0f, 10.0f, 17.0f, 19.0f, 60.0f, 600.0f}) {
     SurfacePressure s;
     DiveTimer timer;
@@ -294,9 +381,9 @@ static void testSurfacePressure() {
       depth += cmPerMinute / 100 / 60 / 8;
       float mbar = 1013 + depth * 100;
       s.update(mbar, now += 125);
-      timer.update((mbar - s.mbar()) / 100, now);
+      timer.update(true, (mbar - s.mbar()) / 100, now, 300);
     }
-    CHECK(timer.submerged() && depth > 0.48f && depth < 0.62f);
+    CHECK(timer.submerged() && depth > 0.88f && depth < 1.02f);
     feed(s, 1013 + 300, 600);
     CHECK(s.mbar() < 1023.5f);
   }
@@ -309,7 +396,7 @@ static void testSurfacePressure() {
       for (int i = 0; i < 2 * 3600 * 8; i++) {
         float mbar = 1013 + 11 * sinf(i / (minutes * 60 * 8) * 6.2831853f + start * 0.785398f) + (i % 2 ? 0.4f : -0.4f);
         s.update(mbar, now += 125);
-        timer.update(s.decided() ? (mbar - s.mbar()) / 100 : 0, now);
+        timer.update(s.decided(), (mbar - s.mbar()) / 100, now, 300);
         CHECK(!timer.submerged());
       }
     }
@@ -387,9 +474,9 @@ static void testFullSimulator() {
   app.setSimulator(SimulatorFull);
   run(app, in, s, 100);
   CHECK(app.model().depth > 10);
-  in.depth = 0.6f;
+  in.depth = 1;
   app.update(in, s);
-  CHECK(app.simulator() == SimulatorOff && app.model().depth == 0.6f && app.model().diving && app.model().diveSeconds == 0);
+  CHECK(app.simulator() == SimulatorOff && app.model().depth == 1 && app.model().diving && app.model().diveSeconds == 0);
   CHECK(!app.setSimulator(SimulatorFull));
   in.depth = 0;
   app.update(in, s);
@@ -719,7 +806,7 @@ static void testApp() {
     CHECK(!surface.model().diving && !surface.newAlarm());
     i.depthValid = true; i.pressure = 1009;
     const struct { float depth; bool diving; } STEPS[] = {
-        {-0.04f, false}, {0.4f, false}, {0.6f, true}, {0.4f, true}, {5, true}, {0.35f, true}, {0.2f, false}, {0.4f, false}};
+        {-0.04f, false}, {0.85f, false}, {0.95f, true}, {0.85f, true}, {5, true}, {0.55f, true}, {0.45f, false}, {0.85f, false}};
     for (auto step : STEPS) {
       i.now += 1000; i.depth = step.depth;
       surface.update(i, s);
@@ -1161,7 +1248,8 @@ static void testFirmwareMark() {
 static void testSettingsForm() {
   DpvSettings s;
   SimulatorMode sim = SimulatorOff;
-  auto save = [&](DpvFormValues v) { return settingsFormSave(v, s, sim); };
+  ZeroAction zero = ZeroNothing;
+  auto save = [&](DpvFormValues v) { return settingsFormSave(v, s, sim, zero); };
   CHECK(save({{"capacity", "900"}, {"battery", "134"}, {"use", "225"}, {"max2", "1200"}, {"mode", "1"}, {"range", "1"}}).empty());
   CHECK(s.capacityWh == 900 && s.battery == BatteryNimh && s.cells == 34 && s.use[0] == 225 && s.maxWatts[1] == 1200 && s.doubles() && s.longRange);
   CHECK(save({{"battery", "12"}, {"simulator", "4"}}).empty() && s.battery == BatteryLithium && s.cells == 12 && sim == SimulatorFull);
@@ -1172,7 +1260,8 @@ static void testSettingsForm() {
            {{"water", "1"}, {"battery", "25"}}, {{"water", "1"}, {"battery", "135"}}, {{"water", "1"}, {"use", "1000"}},
            {{"water", "1"}, {"mode", "3"}}, {{"water", "1"}, {"capacity", "-1"}}, {{"water", "1"}, {"capacity", ""}},
            {{"water", "1"}, {"capacity", "99999999999"}}, {{"water", "1"}, {"default", "254"}}, {{"water", "1"}, {"sleep", "9"}},
-           {{"water", "1"}, {"nothing", "1"}}, {{"water", "1"}, {"simulator", "5"}}}) {
+           {{"water", "1"}, {"nothing", "1"}}, {{"water", "1"}, {"simulator", "5"}}, {{"water", "1"}, {"endDive", "6"}},
+           {{"water", "1"}, {"zero", "3"}}, {{"water", "1"}, {"name", "Thirteen char"}}, {{"water", "1"}, {"name", " x"}}, {{"water", "1"}, {"name", "caf\xe9"}}}) {
     CHECK(!save(bad).empty() && !s.freshWater && s.capacityWh == before.capacityWh && s.cells == before.cells);
   }
   // The DPV list fills in, and a figure sent with it wins, in either order
@@ -1183,13 +1272,15 @@ static void testSettingsForm() {
     const DpvDefault &e = dpvDefault(i);
     CHECK(save({{"default", std::to_string(e.id)}, {"battery", std::to_string(e.battery * 100 + e.cells)}, {"capacity", std::to_string(e.capacityWh)}}).empty());
   }
+  CHECK(save({{"name", "Cuda-DS"}, {"zero", "1"}, {"endDive", "5"}}).empty() && !strcmp(s.name, "Cuda-DS") && zero == ZeroNow && s.endDiveAfter == 5);
+  CHECK(save({{"name", ""}}).empty() && !s.name[0] && zero == ZeroNothing);
   // Everything a menu has is on the page
-  std::string json = settingsForm(s, sim, true);
+  std::string json = settingsForm(s, sim, true, true);
   for (const char *key : {"default", "battery", "capacity", "range", "use", "cruise", "max", "use2", "cruise2", "max2", "mode",
-                          "water", "units", "bright", "timeout", "sleep", "flip", "sensor", "simulator"}) {
+                          "water", "units", "bright", "timeout", "sleep", "flip", "sensor", "simulator", "name", "zero", "endDive"}) {
     CHECK(json.find(std::string("\"key\":\"") + key + "\"") != std::string::npos);
   }
-  CHECK(settingsForm(s, sim, false).find("\"range\"") == std::string::npos);
+  CHECK(settingsForm(s, sim, false, true).find("\"range\"") == std::string::npos);
   CHECK(dpvJsonText("a\"b\\c\nd\x01") == "\"a\\\"b\\\\c\\nd\"");
   FILE *f = fopen((folder + "/settings.json").c_str(), "w");  // To try the web page with
   if (f) { fputs(json.c_str(), f); fclose(f); }
@@ -1292,7 +1383,7 @@ static void testUi() {
     u.handle(UiSelect, s, h, now);
     const struct { float heading; int side; } LOOKING[] = {{20, 0}, {303, 0}, {301, 1}, {262, 1}, {90, 0}, {99, -1}, {140, -1}};
     for (int page = 0; page < 2; page++) {
-      const int middle = page ? 77 + 12 : 193 + 12;
+      const int middle = page ? 88 + 12 : 188 + 12;
       do u.handle(UiNext, s, h, now); while (u.page() != (page ? DpvUi::PageMain : DpvUi::PageAttitude));
       for (auto look : LOOKING) {
         h.heading = look.heading;
@@ -1406,7 +1497,7 @@ static void testUi() {
     select(ui, item, s, m, now);
     ui.handle(UiSelect, s, m, now);
     if (!ui.editing()) { CHECK(item == DpvUi::ItemCompass || item == DpvUi::ItemPair || item == DpvUi::ItemResetCharge ||
-                                    item == DpvUi::ItemWifi || item == DpvUi::ItemSenderWifi); continue; }
+                                    item == DpvUi::ItemWifi || item == DpvUi::ItemSenderWifi || item == DpvUi::ItemZero); continue; }
     for (int i = 0; i < 300; i++) {
       ui.handle(UiNextHeld, s, m, now);
       ui.render(canvas, m, s);
@@ -1419,7 +1510,46 @@ static void testUi() {
     for (int i = 0; i < 2; i++) CHECK(s.maxWatts[i] < 4000 && s.cruiseWatts[i] < 4000 && s.use[i] < 1000);
     CHECK(s.capacityWh < 4000);
     CHECK(s.brightness >= 1 && s.brightness <= 4 && s.screenTimeout < SCREEN_TIMEOUT_COUNT);
-    CHECK(s.sleepAfter < SLEEP_COUNT);
+    CHECK(s.sleepAfter < SLEEP_COUNT && s.endDiveAfter < END_DIVE_COUNT);
+  }
+  {
+    // From a DPV's own figures, the last digit still lands on whole steps
+    DpvUi u;
+    DpvSettings d;
+    d.capacityWh = 1154; d.maxWatts[0] = 733; d.cruiseWatts[0] = 345;
+    auto set = [&](DpvUi::Item item, int hundreds, int last) {
+      select(u, item, d, m, now);
+      u.handle(UiSelect, d, m, now);
+      if (item == DpvUi::ItemCapacity) { for (int i = 0; i < 3; i++) u.handle(UiNext, d, m, now); }  // 1 to 0 thousands
+      u.handle(UiSelect, d, m, now);
+      for (int i = 0; i < hundreds; i++) u.handle(UiNext, d, m, now);
+      u.handle(UiSelect, d, m, now);
+      for (int i = 0; i < last; i++) u.handle(UiNext, d, m, now);
+      u.handle(UiSelect, d, m, now);
+      CHECK(!u.editing());
+    };
+    u.handle(UiSelect, d, m, now);
+    set(DpvUi::ItemCapacity, 8, 2); CHECK(d.capacityWh == 900);
+    set(DpvUi::ItemMaxSingle, 0, 1); CHECK(d.maxWatts[0] == 750);
+    set(DpvUi::ItemCruiseSingle, 0, 1); CHECK(d.cruiseWatts[0] == 350);
+  }
+  {
+    // Attitude zero: from the menu, with a way out, and it can be taken away again
+    DpvUi u;
+    DpvSettings d;
+    DpvModel z = m;
+    z.compass = CompassReady;
+    u.handle(UiSelect, d, z, now);
+    select(u, DpvUi::ItemZero, d, z, now);
+    auto press = [&](UiEvent e) { UiActions a = u.handle(e, d, z, now); u.render(canvas, z, d); return a.zero; };
+    CHECK(press(UiSelect) == ZeroNothing && u.editing() && press(UiSelect) == ZeroNow && !u.editing());
+    z.zeroing = true; CHECK(press(UiSelect) == ZeroNothing && !u.editing());
+    z.zeroing = false;
+    press(UiSelect); press(UiNext); CHECK(press(UiSelect) == ZeroNothing && !u.editing());  // Cancel
+    z.attitudeZeroed = true;
+    press(UiSelect); press(UiNext); CHECK(press(UiSelect) == ZeroRemove);
+    press(UiSelect); press(UiNext); press(UiNext); CHECK(press(UiSelect) == ZeroNothing);
+    z.compass = CompassNoSensor; press(UiSelect); CHECK(!u.editing());
   }
   m.radioTest = s.longRange = false;
   {
@@ -1740,6 +1870,18 @@ static void screenshots() {
       dpvDefaultApply(chosen, dpvDefault(dpvDefaultFind(19)));
       menu = u; select(menu, DpvUi::ItemCells, chosen, m); shot("zt-default-7", menu, m, chosen);
     }
+    {
+      DpvUi z = u;
+      DpvSettings named = d;
+      DpvModel h = m;
+      h.compass = CompassReady; h.simulatorAllowed = true;
+      snprintf(named.name, sizeof(named.name), "Cuda-DS"); named.pairedSender = 0x9054;
+      select(z, DpvUi::ItemPair, named, m); shot("zv-name", z, m, named);
+      select(z, DpvUi::ItemZero, named, m); shot("zv-zero", z, h, named);
+      z.handle(UiSelect, named, h, 0); shot("zv-zero-choose", z, h, named);
+      z.handle(UiSelect, named, h, 0); h.zeroing = true; shot("zv-zero-hold", z, h, named);
+      h.zeroing = false; h.zeroFailed = true; shot("zv-zero-failed", z, h, named);
+    }
     select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);
     select(u, DpvUi::ItemSingle, d, m); shot("ze-dpv-menu-end", u, m, d);
     select(u, DpvUi::ItemResetCharge, d, m);
@@ -1817,7 +1959,7 @@ static void screenshots() {
     DpvModel top = m;
     top.diving = false; top.pressure = 1012.6f; top.depth = 0; top.diveSeconds = 0;
     DpvModel after = top;
-    after.diveSeconds = 7384; after.banner = "NO DEPTH SENSOR"; after.chargePercent = 8;
+    after.diveSeconds = 2537; after.surfaced = true; after.surfaceSeconds = 134; after.chargePercent = 8;
     DpvUi u;
     shot("zs-main", u, top, p);
     shot("zs-main-after", u, after, p);
@@ -1832,6 +1974,15 @@ static void screenshots() {
     u.handle(UiNext, p, top, 0);
     shot("zs-attitude", u, top, p);
     shot("zs-attitude-after", u, after, p);
+    // The compass page shows the DPV only for a fault or a low charge
+    after.diving = true; after.surfaced = false; after.depth = 18.4f; after.chargePercent = 68;
+    u = DpvUi();
+    u.handle(UiNext, p, after, 0);
+    shot("zu-compass-fine", u, after, p);
+    after.dpvMessage = "NO DPV SIGNAL"; after.dpvAlarm = true; after.chargeValid = after.motorValid = false;
+    shot("zu-compass-no-signal", u, after, p);
+    after.dpvMessage = "DPV SENDER HAS NO SENSOR"; after.dpvAlarm = false;
+    shot("zu-compass-no-sensor", u, after, p);
   }
 
   s.diveMode = DiveCompass;
@@ -1857,6 +2008,7 @@ static void screenshots() {
 
 int main(int argc, char **argv) {
   folder = argc > 1 ? argv[1] : ".";
+  testAttitudeZero();
   testDiveTimer();
   testSurfacePressure();
   testAttitude();

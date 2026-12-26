@@ -40,6 +40,11 @@ static volatile bool asleep = false;
 static CompassCalibration calibration;
 static CompassCalibration finishedCalibration;
 static bool calibrationFinished = false;
+static AttitudeZero zero;
+static bool zeroChanged = true;
+static volatile bool startZero = false;
+static AttitudeZero finishedZero;
+static bool zeroFinished = false;
 static SurfacePressure surface;
 
 // A restart in the middle of a reading leaves a sensor waiting to send the rest,
@@ -144,7 +149,27 @@ static void stepDepth(SensorData &data, uint32_t now) {
   data.depthValid = true;
 }
 
+static void endZero(const AttitudeZero &result) {
+  portENTER_CRITICAL(&lock);
+  if (result.valid) {
+    zero = result;
+    zeroChanged = true;
+  }
+  finishedZero = result;
+  zeroFinished = true;
+  portEXIT_CRITICAL(&lock);
+}
+
 static void stepMotion(SensorData &data, uint32_t now) {
+  static ZeroCapture capture;
+  if (startZero) {
+    startZero = false;
+    capture.start(now);
+  }
+  if (capture.running() && !data.motionValid) {  // Nothing to measure with
+    capture.stop();
+    endZero(AttitudeZero());
+  }
   static DpvAttitude attitude;
   static CompassCalibrator calibrator;
   static MovementDetector movement;
@@ -193,11 +218,26 @@ static void stepMotion(SensorData &data, uint32_t now) {
     portEXIT_CRITICAL(&lock);
   }
 
+  accel = toHandset(accel);
+  capture.add(accel);
+  AttitudeZero captured;
+  if (capture.finish(now, captured)) endZero(captured);
+
   static SensorDirection used = SensorYForward;
+  static Levelling levelling;
   SensorDirection y = direction;
-  if (y != used) attitude.reset();  // What it has settled on is for the old direction
-  used = y;
-  attitude.update(turned(toHandset(accel), y), turned(toHandset(gyro), y), turned(calibration.apply(mag), y), (now - lastAt) / 1000.0f);
+  portENTER_CRITICAL(&lock);
+  const bool changed = zeroChanged || y != used;
+  const AttitudeZero wanted = zero;
+  zeroChanged = false;
+  portEXIT_CRITICAL(&lock);
+  if (changed) {
+    levelling = Levelling(wanted, y);
+    attitude.reset();  // What it has settled on is for the old frame
+    used = y;
+  }
+  auto toLevel = [&](Vec3 v) { return levelling.apply(turned(v, y)); };
+  attitude.update(toLevel(accel), toLevel(toHandset(gyro)), toLevel(calibration.apply(mag)), (now - lastAt) / 1000.0f);
   lastAt = now;
   data.roll = attitude.roll();
   data.pitch = attitude.pitch();
@@ -228,6 +268,24 @@ static void sensorTask(void *) {
 void sensorsSetWater(bool freshWater) { density = freshWater ? DENSITY_FRESH : DENSITY_SALT; }
 
 void sensorsSetDirection(SensorDirection yArrow) { direction = yArrow; }
+
+void sensorsSetZero(const AttitudeZero &wanted) {
+  portENTER_CRITICAL(&lock);
+  zero = wanted;
+  zeroChanged = true;
+  portEXIT_CRITICAL(&lock);
+}
+
+void sensorsStartZero() { startZero = true; }
+
+bool sensorsTakeZero(AttitudeZero &result) {
+  portENTER_CRITICAL(&lock);
+  bool taken = zeroFinished;
+  if (taken) result = finishedZero;
+  zeroFinished = false;
+  portEXIT_CRITICAL(&lock);
+  return taken;
+}
 
 void sensorsBegin(bool freshWater, const CompassCalibration &compass, float savedSurface) {
   sensorsSetWater(freshWater);

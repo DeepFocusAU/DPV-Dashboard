@@ -10,6 +10,17 @@ struct ProfileKey {
   operator const char *() const { return text; }
 };
 
+// Damien's DPVs, so that they need no typing. A name that was saved comes first, even an empty one.
+static const struct { uint16_t sender; const char *name; } KNOWN[] = {{0x9054, "Cuda-DS"}};
+
+static void loadName(Preferences &p, uint16_t sender, DpvProfile &d) {
+  if (p.isKey(ProfileKey("name", sender))) {
+    p.getString(ProfileKey("name", sender), d.name, sizeof(d.name));
+    return;
+  }
+  for (const auto &known : KNOWN) if (known.sender == sender) snprintf(d.name, sizeof(d.name), "%s", known.name);
+}
+
 static bool loadProfile(Preferences &p, uint16_t sender, DpvProfile &d) {
   if (!p.isKey(ProfileKey("cap", sender))) return false;
   d.capacityWh = p.getUShort(ProfileKey("cap", sender), 0);
@@ -34,6 +45,8 @@ void settingsSelectDpv(DpvSettings &s, uint16_t sender) {
   p.end();
   // What was entered before the first pairing is kept for the DPV then paired
   if (found || (s.pairedSender && s.pairedSender != sender)) static_cast<DpvProfile &>(s) = saved;
+  if (p.begin(SPACE, true)) loadName(p, sender, s);
+  p.end();
   s.pairedSender = sender;
 }
 
@@ -46,6 +59,7 @@ DpvSettings settingsLoad() {
   s.imperial = p.getBool("imperial", s.imperial);
   s.brightness = constrain(p.getUChar("bright", s.brightness), 1, 4);
   s.screenTimeout = p.getUChar("timeout", s.screenTimeout) % SCREEN_TIMEOUT_COUNT;
+  s.endDiveAfter = p.getUChar("endDive", s.endDiveAfter) % END_DIVE_COUNT;
   s.sleepAfter = p.getUChar("sleep", s.sleepAfter) % SLEEP_COUNT;
   s.flipScreen = p.getBool("flip", s.flipScreen);
   s.sensorDirection = p.getUChar("sensor", s.sensorDirection) % SENSOR_DIRECTIONS;
@@ -56,6 +70,7 @@ DpvSettings settingsLoad() {
     s.use[0] = p.getUChar("single", 0) * 10;
     s.use[1] = p.getUChar("doubles", 0) * 10;
   }
+  loadName(p, s.pairedSender, s);
   p.end();
   return s;
 }
@@ -73,11 +88,13 @@ bool settingsSave(const DpvSettings &s) {
   ok = p.putUShort(ProfileKey("use", s.pairedSender), s.use[0]) > 0 && ok;
   ok = p.putUShort(ProfileKey("use2", s.pairedSender), s.use[1]) > 0 && ok;
   ok = p.putUChar(ProfileKey("default", s.pairedSender), s.defaultId) > 0 && ok;
+  p.putString(ProfileKey("name", s.pairedSender), s.name);  // Returns the length, so 0 for none
   ok = p.putUChar("mode", s.diveMode) > 0 && ok;
   ok = p.putBool("fresh", s.freshWater) > 0 && ok;
   ok = p.putBool("imperial", s.imperial) > 0 && ok;
   ok = p.putUChar("bright", s.brightness) > 0 && ok;
   ok = p.putUChar("timeout", s.screenTimeout) > 0 && ok;
+  ok = p.putUChar("endDive", s.endDiveAfter) > 0 && ok;
   ok = p.putUChar("sleep", s.sleepAfter) > 0 && ok;
   ok = p.putBool("flip", s.flipScreen) > 0 && ok;
   ok = p.putUChar("sensor", s.sensorDirection) > 0 && ok;
@@ -100,6 +117,23 @@ bool compassSave(const CompassCalibration &c) {
   Preferences p;
   if (!p.begin(SPACE, false)) return false;
   bool ok = p.putBytes("compass", &c, sizeof(c)) == sizeof(c);
+  p.end();
+  return ok;
+}
+
+AttitudeZero zeroLoad() {
+  AttitudeZero zero;
+  Preferences p;
+  if (!p.begin(SPACE, true)) return zero;
+  if (p.getBytesLength("zero") == sizeof(zero)) p.getBytes("zero", &zero, sizeof(zero));
+  p.end();
+  return zero;
+}
+
+bool zeroSave(const AttitudeZero &zero) {
+  Preferences p;
+  if (!p.begin(SPACE, false)) return false;
+  bool ok = p.putBytes("zero", &zero, sizeof(zero)) == sizeof(zero);
   p.end();
   return ok;
 }

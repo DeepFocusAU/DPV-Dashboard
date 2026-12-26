@@ -60,6 +60,9 @@ static DpvBleDisplay radio;
 static bool screenOn = true;
 static uint32_t lastPressAt = 0;
 static bool calibrationFailed = false;
+static bool attitudeZeroed = false;
+static bool zeroing = false;
+static bool zeroFailed = false;
 
 static void applyScreenSettings() {
   static int rotation = -1;
@@ -96,6 +99,21 @@ static void saveSimulator(SimulatorMode mode) {
   if (mode == savedSimulator) return;
   savedSimulator = mode;
   if (!simulatorSave(mode)) Serial.println("ERROR: simulator mode not saved");
+}
+
+static void setZero(const AttitudeZero &zero) {
+  attitudeZeroed = zero.valid;
+  if (!zeroSave(zero)) Serial.println("ERROR: attitude zero not saved");
+}
+
+static void changeZero(ZeroAction action) {
+  if (action == ZeroNow) {
+    zeroing = true;
+    sensorsStartZero();
+  } else if (action == ZeroRemove) {
+    sensorsSetZero(AttitudeZero());
+    setZero(AttitudeZero());
+  }
 }
 
 static void saveDepthFitted(bool fitted) {
@@ -145,14 +163,16 @@ class HandsetPage : public DpvWifiHost {
 #else
     static const bool LORA = false;
 #endif
-    std::string settings() override { return settingsForm(settings_(), app.simulator(), LORA); }
+    std::string settings() override { return settingsForm(settings_(), app.simulator(), LORA, attitudeZeroed); }
 
     std::string save(const DpvFormValues &values) override {
       // Alone, as the DPV settings on the page belong to the one before
       if (values.size() == 1 && values[0].first == "sender") return pair(values[0].second);
       SimulatorMode simulator = app.simulator();
-      std::string wrong = settingsFormSave(values, settings_(), simulator);
+      ZeroAction zero = ZeroNothing;
+      std::string wrong = settingsFormSave(values, settings_(), simulator, zero);
       if (!wrong.empty()) return wrong;
+      changeZero(zero);
       if (simulator != app.simulator()) chooseSimulator(simulator);
       ::save();
       return "";
@@ -209,6 +229,7 @@ static void press(UiEvent event, uint32_t now) {
   if (actions.wifi) wifi.start();
   if (actions.senderWifi) radio.requestWifi(now);
   if (actions.pair) radio.startPairing(now);
+  changeZero(actions.zero);
   if (actions.calibrateCompass) {
     calibrationFailed = false;
     sensorsStartCompassCalibration();
@@ -311,6 +332,17 @@ static void updateApp(uint32_t now) {
     if (compass.valid && !compassSave(compass)) Serial.println("ERROR: compass calibration not saved");
   }
 
+  AttitudeZero zero;
+  if (sensorsTakeZero(zero)) {
+    zeroing = false;
+    zeroFailed = !zero.valid;
+    if (zero.valid) setZero(zero);
+    Serial.println(zero.valid ? "Attitude zeroed" : "Attitude not zeroed: hold the handset still");
+  }
+  app.model().zeroing = zeroing;
+  app.model().zeroFailed = zeroFailed;
+  app.model().attitudeZeroed = attitudeZeroed;
+
   // Only worth a write to flash if it changed by more than 2 cm of water
   if (sensors.surfacePressure > 0 && fabsf(sensors.surfacePressure - savedSurface) > 2) {
     savedSurface = sensors.surfacePressure;
@@ -357,6 +389,9 @@ void setup() {
   buttonsBegin();
   savedSurface = surfaceLoad();
   sensorsSetDirection((SensorDirection)settings.sensorDirection);
+  const AttitudeZero zero = zeroLoad();
+  attitudeZeroed = zero.valid;
+  sensorsSetZero(zero);
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);
 #ifdef DPV_RADIO_LORA

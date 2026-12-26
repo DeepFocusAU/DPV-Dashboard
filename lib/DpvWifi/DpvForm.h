@@ -56,6 +56,10 @@ class DpvForm {
       }
       _json += "]}";
     }
+    void text(const char *group, const char *key, const char *name, const std::string &value, int longest) {
+      start(group, key, name, 0);
+      _json += ",\"text\":" + dpvJsonText(value) + ",\"longest\":" + std::to_string(longest) + "}";
+    }
     std::string json() const { return "[" + _json + "]"; }
 
   private:

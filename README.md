@@ -98,7 +98,7 @@ turn it off with Settings > Handset > Sleep when still. To wake it, press NEXT a
 half a second, in either order, so piezo buttons that only pulse work. It then restarts on the main page.
 It stays awake:
 
-- during a dive, and for 10 minutes after one, so the dive time isn't lost
+- while deeper than 0.3 m, and for 10 minutes after, so the dive times aren't lost
 - while the motion sensor is missing or not answering
 - if the depth sensor was working and stopped, as that may be during a dive
 - while the Full simulator is on, which is at most 30 minutes after each start or wake
@@ -147,8 +147,16 @@ Compass mode, and NO DEPTH SENSOR 1.5 seconds after starting. A failed depth rea
 
 Reset charge count needs a second press, then shows whether the sender did it.
 
-At the surface, pages show the depth sensor's pressure in millibar in place of depth. Depth appears
-when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
+Dive times follow the rules of Shearwater computers:
+
+- A dive starts at 0.9 m, their 1100 mbar at sea level. It is measured from the surface, so it is the same at altitude.
+- Shallower than 0.5 m, bottom time stops and the time at the surface shows in its place, in green, as SURFACE.
+- Diving again within Settings > Handset > End dive delay carries on the same bottom time, without the time at the
+  surface. After it, bottom time starts again from zero. The delay is 1 minute, and can be 20 seconds to 10 minutes.
+- Between 0.5 and 0.9 m nothing changes, so waves don't switch it. Losing the depth sensor changes nothing either.
+- A restart or deep sleep loses both times. If it restarts during a dive, bottom time starts again from zero.
+
+Until a dive starts, and at the surface after it, pages show the depth sensor's pressure in millibar in place of depth.
 
 Zero depth is the air pressure measured in the first 10 seconds after a start or wake, so leave the
 handset still and out of the water that long. It then follows the weather, down
@@ -176,6 +184,18 @@ at full speed. Until it is set, 100% is 50 A at the pack's present voltage. All 
 switches between Metric and Stupid (feet and miles). Heading shows `--` until the compass is
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
 mounted as it will be used.
+
+Settings > Handset > Attitude zero makes the way the handset is held now read as level. Hold the DPV level and still for
+2 seconds. It fails if the handset moves more than 10 degrees. It corrects roll, pitch and the heading's tilt
+compensation, is saved in the handset, and stays right if Sensor Y arrow is changed. SELECT on it offers Zero now, Remove
+and Cancel. It can't tell which way the handset is turned on the DPV, so set Sensor Y arrow for quarter turns. With the
+sensor mounted steeply (70 degrees) and also leaning sideways (15), heading was up to 18 degrees out in tests, and
+otherwise within 0.5. Zero with the handset in its final mount.
+
+The compass page has no DPV charge or signal bars. The DPV's line comes back at its bottom for any message about the DPV, such as NO
+DPV SIGNAL, and at 10% charge or less.
+
+A DPV can have a name of up to 12 characters, which the menu shows instead of its id. Set it on the handset's web page.
 
 Settings > Dive mode is Single, Doubles or Compass. Compass is for use without a DPV: the power page,
 charge, motor power, DPV alarms and DPV settings are hidden, the radio stops listening, and the main
