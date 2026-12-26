@@ -12,6 +12,8 @@ CompassCalibration compassLoad();
 bool compassSave(const CompassCalibration &c);
 AttitudeZero zeroLoad();
 bool zeroSave(const AttitudeZero &zero);
+// True once in the life of the handset's saved settings, see main.cpp
+bool arrowCheckOnce();
 SimulatorMode simulatorLoad();
 bool simulatorSave(SimulatorMode mode);
 bool depthFittedLoad();  // Whether this handset has a depth sensor

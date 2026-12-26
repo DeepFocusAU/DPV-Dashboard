@@ -432,7 +432,7 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       else if (m.zeroing) text = "Hold level...";
       else if (_showResult && item == _item) text = m.zeroFailed ? "Failed, it moved" : m.attitudeForward ? "Done" : "Done, no lift";
       else if (m.compass == CompassNoSensor) text = "No sensor";
-      else text = m.attitudeZeroed ? "Set" : "Not set";
+      else text = !m.attitudeZeroed ? "Not set" : m.attitudeForward ? "Set" : "Set, no lift";
       break;
     case ItemSensor:
       if (m.attitudeForward) { text = "By zero"; break; }
@@ -481,7 +481,7 @@ static void dpvBattery(Canvas &c, const DpvModel &m) {
 void DpvUi::render(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   c.clear();
   if (m.banner) {
-    c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, INK_RED);
+    c.fillRect(0, 0, Canvas::WIDTH, BANNER_HEIGHT, m.bannerGuides ? INK_SKY : INK_RED);
     c.text(Canvas::WIDTH / 2, 2, m.banner, fontTitle, INK_WHITE, AlignCentre);
   }
   if (!s.compassOnly() && _page != PageCompass) dpvBattery(c, m);  // The compass page shows it only when something is wrong

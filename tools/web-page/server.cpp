@@ -128,7 +128,7 @@ struct Handset : DpvWifiHost {
   DpvSettings s;
   SimulatorMode simulator = SimulatorOff;
   bool zeroed = false;
-  std::string settings() override { return settingsForm(s, simulator, true, zeroed); }
+  std::string settings() override { return settingsForm(s, simulator, true, zeroed, zeroed); }
   std::string save(const DpvFormValues &values) override {
     if (values.size() == 1 && values[0].first == "sender") {
       if (values[0].second.size() != 4) return "The id is the 4 characters on the sender's screen";

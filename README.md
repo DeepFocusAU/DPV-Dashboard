@@ -199,7 +199,9 @@ Zero with the handset in its final mount:
 2. When it says "Lift nose, hold", lift the DPV's nose about 30 degrees, straight up, and hold it there for a second.
 3. It says Done, and Sensor Y arrow says By zero, as that setting is then not used.
 
-If the nose isn't lifted 20 degrees within 20 seconds, only level is saved, and forward still comes from Sensor Y arrow. A
+Each step is also in a bar at the top of every page, and the result for 6 seconds, as the zero can be started from the web
+page too. If the nose isn't lifted 20 degrees within 20 seconds, only level is saved, and forward still comes from Sensor Y arrow, and the
+setting reads "Set, no lift". A
 setting 90 degrees off there swaps roll and pitch, and puts the heading 90 degrees out. SELECT also offers Remove and Cancel.
 The zero corrects roll, pitch and the heading's tilt compensation and is saved in the handset. A crooked lift makes no
 difference if the sensor is square to the DPV, or tilted only forward or only sideways. Tilted steeply both ways, heading and

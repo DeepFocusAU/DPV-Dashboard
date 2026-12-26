@@ -30,6 +30,7 @@
 #include "Sleep.h"
 
 static const uint32_t FRAME_MS = 50;
+static const uint32_t ZERO_RESULT_MS = 6000;
 static const int BACKLIGHT_CHANNEL = 0;
 
 // The two libraries take CS and DC in a different order
@@ -64,6 +65,7 @@ static bool attitudeZeroed = false;
 static bool attitudeForward = false;
 static bool zeroing = false;
 static bool zeroFailed = false;
+static uint32_t zeroEndedAt = 0;  // 0 when that has been shown for long enough
 
 static void applyScreenSettings() {
   static int rotation = -1;
@@ -165,7 +167,7 @@ class HandsetPage : public DpvWifiHost {
 #else
     static const bool LORA = false;
 #endif
-    std::string settings() override { return settingsForm(settings_(), app.simulator(), LORA, attitudeZeroed); }
+    std::string settings() override { return settingsForm(settings_(), app.simulator(), LORA, attitudeZeroed, attitudeForward); }
 
     std::string save(const DpvFormValues &values) override {
       // Alone, as the DPV settings on the page belong to the one before
@@ -338,6 +340,7 @@ static void updateApp(uint32_t now) {
   if (sensorsTakeZero(zero)) {
     zeroing = false;
     zeroFailed = !zero.valid;
+    zeroEndedAt = now | 1;
     if (zero.valid) setZero(zero);
     Serial.println(!zero.valid ? "Attitude not zeroed: hold the handset still"
                    : zero.knowsForward() ? "Attitude zeroed, with forward" : "Attitude zeroed. The nose wasn't lifted, so forward is from Sensor Y arrow");
@@ -347,6 +350,16 @@ static void updateApp(uint32_t now) {
   app.model().attitudeForward = attitudeForward;
   app.model().zeroFailed = zeroFailed;
   app.model().attitudeZeroed = attitudeZeroed;
+  // On every page, as it can be started from the web page too
+  if (zeroing) {
+    zeroEndedAt = 0;
+    app.model().bannerGuides = true;
+    app.model().banner = app.model().zeroLift ? "LIFT NOSE 30\x7f AND HOLD" : "HOLD DPV LEVEL";
+  } else if (zeroEndedAt) {
+    app.model().bannerGuides = !zeroFailed && attitudeForward;
+    app.model().banner = zeroFailed ? "ZERO FAILED, IT MOVED" : attitudeForward ? "ATTITUDE ZERO DONE" : "ZERO: NOSE NOT LIFTED";
+    if (now - zeroEndedAt > ZERO_RESULT_MS) zeroEndedAt = 0;
+  }
 
   // Only worth a write to flash if it changed by more than 2 cm of water
   if (sensors.surfacePressure > 0 && fabsf(sensors.surfacePressure - savedSurface) > 2) {
@@ -393,10 +406,17 @@ void setup() {
 
   buttonsBegin();
   savedSurface = surfaceLoad();
-  sensorsSetDirection((SensorDirection)settings.sensorDirection);
   const AttitudeZero zero = zeroLoad();
   attitudeZeroed = zero.valid;
   attitudeForward = zero.knowsForward();
+  // Damien's handset had Sensor Y arrow set to Left to correct the heading, which swapped roll
+  // and pitch. This swaps them back once, if no nose lift has shown where forward really is.
+  if (arrowCheckOnce() && attitudeZeroed && !attitudeForward && settings.sensorDirection == SensorYLeft) {
+    settings.sensorDirection = SensorYForward;
+    settingsSave(settings);
+    Serial.println("Sensor Y arrow changed from Left to Forward");
+  }
+  sensorsSetDirection((SensorDirection)settings.sensorDirection);
   sensorsSetZero(zero);
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);

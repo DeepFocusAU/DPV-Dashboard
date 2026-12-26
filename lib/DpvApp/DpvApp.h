@@ -77,6 +77,7 @@ struct DpvModel {
   uint32_t radioSilentSeconds = 0;
 
   const char *banner = nullptr;      // Alarm across the top
+  bool bannerGuides = false;         // It says what to do, and isn't an alarm
   const char *dpvMessage = nullptr;  // About the DPV, in place of its charge at the bottom
   bool dpvAlarm = false;             // The message is an alarm, not a warning
 };

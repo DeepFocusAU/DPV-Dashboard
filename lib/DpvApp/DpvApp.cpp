@@ -251,6 +251,7 @@ bool DpvApp::lookingForDpv(const DpvInputs &in, const DpvSettings &settings) {
 
 void DpvApp::chooseMessages(bool dpvSimulated, bool compassOnly, bool severalDpvs, bool noVoltage) {
   _model.banner = _model.depthValid ? nullptr : "NO DEPTH SENSOR";
+  _model.bannerGuides = false;
 
   _model.dpvAlarm = false;
   if (compassOnly) {

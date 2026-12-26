@@ -104,8 +104,8 @@ static const Number NUMBERS[] = {
 };
 
 // The first is how it is now
-static Options zeroes(bool zeroed) {
-  Options o = {{ZeroNothing, zeroed ? "Set" : "Not set"}, {ZeroNow, "Zero now: hold level 2 s, then lift the nose 30 degrees"}};
+static Options zeroes(bool zeroed, bool forward) {
+  Options o = {{ZeroNothing, !zeroed ? "Not set" : forward ? "Set" : "Set, without a nose lift"}, {ZeroNow, "Zero now: hold level 2 s, then lift the nose 30 degrees"}};
   if (zeroed) o.push_back({ZeroRemove, "Remove"});
   return o;
 }
@@ -118,14 +118,14 @@ static bool nameFits(const std::string &text) {
 
 static Options simulators() { return named({"Off", "Handset only", "Sender only", "Both", "Full"}); }
 
-std::string settingsForm(const DpvSettings &settings, SimulatorMode simulator, bool lora, bool attitudeZeroed) {
+std::string settingsForm(const DpvSettings &settings, SimulatorMode simulator, bool lora, bool attitudeZeroed, bool attitudeForward) {
   DpvForm form;
   DpvSettings s = settings;
   form.text(DPV, "name", "Name, instead of its id", s.name, NAME_LENGTH);
   for (const Choice &c : CHOICES) form.choice(c.group, c.key, c.name, c.get(s), c.options());
   if (lora) form.choice(RANGE.group, RANGE.key, RANGE.name, RANGE.get(s), RANGE.options());
   for (const Number &n : NUMBERS) form.number(n.group, n.key, n.name, n.unit, n.at(s), n.most, n.decimals);
-  form.choice(HANDSET, "zero", "Attitude zero", ZeroNothing, zeroes(attitudeZeroed));
+  form.choice(HANDSET, "zero", "Attitude zero", ZeroNothing, zeroes(attitudeZeroed, attitudeForward));
   form.choice(HANDSET, "simulator", "Simulator", simulator, simulators());  // Last, as it is only for testing
   return form.json();
 }
@@ -174,7 +174,7 @@ std::string settingsFormSave(const DpvFormValues &values, DpvSettings &settings,
   });
   ZeroAction zeroWanted = ZeroNothing;
   each("zero", "Attitude zero", [&](const std::string &text) {
-    if (!possible(zeroes(true), text, n)) return false;
+    if (!possible(zeroes(true, true), text, n)) return false;
     zeroWanted = (ZeroAction)n;
     return true;
   });

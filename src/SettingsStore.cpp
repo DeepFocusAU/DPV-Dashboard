@@ -141,6 +141,15 @@ bool zeroSave(const AttitudeZero &zero) {
   return ok;
 }
 
+bool arrowCheckOnce() {
+  Preferences p;
+  if (!p.begin(SPACE, false)) return false;
+  const bool first = !p.isKey("arrowCheck");
+  if (first) p.putBool("arrowCheck", true);
+  p.end();
+  return first;
+}
+
 SimulatorMode simulatorLoad() {
   Preferences p;
   if (!p.begin(SPACE, true)) return SimulatorOff;

@@ -1333,12 +1333,12 @@ static void testSettingsForm() {
   CHECK(save({{"name", "Cuda-DS"}, {"zero", "1"}, {"endDive", "5"}}).empty() && !strcmp(s.name, "Cuda-DS") && zero == ZeroNow && s.endDiveAfter == 5);
   CHECK(save({{"name", ""}}).empty() && !s.name[0] && zero == ZeroNothing);
   // Everything a menu has is on the page
-  std::string json = settingsForm(s, sim, true, true);
+  std::string json = settingsForm(s, sim, true, true, false);
   for (const char *key : {"default", "battery", "capacity", "range", "use", "cruise", "max", "use2", "cruise2", "max2", "mode",
                           "water", "units", "bright", "timeout", "sleep", "flip", "sensor", "simulator", "name", "zero", "endDive"}) {
     CHECK(json.find(std::string("\"key\":\"") + key + "\"") != std::string::npos);
   }
-  CHECK(settingsForm(s, sim, false, true).find("\"range\"") == std::string::npos);
+  CHECK(settingsForm(s, sim, false, true, true).find("\"range\"") == std::string::npos);
   CHECK(dpvJsonText("a\"b\\c\nd\x01") == "\"a\\\"b\\\\c\\nd\"");
   FILE *f = fopen((folder + "/settings.json").c_str(), "w");  // To try the web page with
   if (f) { fputs(json.c_str(), f); fclose(f); }
@@ -1990,8 +1990,10 @@ static void screenshots() {
       select(z, DpvUi::ItemPair, named, m); shot("zv-name", z, m, named);
       select(z, DpvUi::ItemZero, named, m); shot("zv-zero", z, h, named);
       z.handle(UiSelect, named, h, 0); shot("zv-zero-choose", z, h, named);
-      z.handle(UiSelect, named, h, 0); h.zeroing = true; shot("zv-zero-hold", z, h, named);
-      h.zeroLift = true; shot("zv-zero-lift", z, h, named);
+      z.handle(UiSelect, named, h, 0); h.zeroing = h.bannerGuides = true; h.banner = "HOLD DPV LEVEL"; shot("zv-zero-hold", z, h, named);
+      h.zeroLift = true; h.banner = "LIFT NOSE 30\x7f AND HOLD"; shot("zv-zero-lift", z, h, named);
+      { DpvUi page; shot("zv-zero-lift-main", page, h, named); h.banner = "ZERO: NOSE NOT LIFTED"; shot("zv-zero-no-lift", page, h, named); }
+      h.banner = nullptr; h.bannerGuides = false;
       h.zeroing = h.zeroLift = false; h.attitudeZeroed = h.attitudeForward = true; shot("zv-zero-done", z, h, named);
       h.attitudeForward = false;
       h.zeroing = false; h.zeroFailed = true; shot("zv-zero-failed", z, h, named);
