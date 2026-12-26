@@ -29,8 +29,9 @@ class TelemetryCallbacks : public NimBLEScanCallbacks {
     }
     bool wanted = pairedId ? t.senderId == pairedId : (!heard || t.senderId == latest.senderId);
     if (wanted) {
+      // Repeats don't count: the sender's radio keeps sending the last reading if its program stops
+      if (!heard || t.senderId != latest.senderId || t.sequence != latest.sequence) heardAt = millis();
       latest = t;
-      heardAt = millis();
       heard = true;
     }
     portEXIT_CRITICAL(&lock);

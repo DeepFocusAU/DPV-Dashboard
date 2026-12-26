@@ -257,6 +257,19 @@ static void testUi() {
   }
   ui.handle(UiSelect, s, m, now); CHECK(!ui.inMenu() && ui.page() == DpvUi::PageMain);
 
+  // Pairing finishes in the background, possibly while something else is being edited
+  {
+    DpvUi u;
+    DpvSettings p;
+    u.handle(UiSelect, p, m, now);
+    u.handle(UiSelect, p, m, now);
+    CHECK(u.editing());
+    p.pairedSender = 0xA41C;
+    u.handle(UiNext, p, m, now);
+    u.handle(UiSelect, p, m, now);
+    CHECK(p.doubles && p.pairedSender == 0xA41C);
+  }
+
   ui.handle(UiSelect, s, m, 1000);
   ui.handle(UiSelect, s, m, 1000);
   bool before = s.doubles;

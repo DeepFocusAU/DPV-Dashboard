@@ -35,6 +35,7 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       actions.setSimulator = true;
       actions.simulator = _draftSimulator;
     } else {
+      _draft.pairedSender = settings.pairedSender;  // Pairing may have finished during the edit
       settings = _draft;
       actions.saveSettings = true;
     }
