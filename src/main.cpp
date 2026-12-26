@@ -24,6 +24,8 @@ static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
 static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
+static float savedSurface = 0;  // Millibar
+static SimulatorMode savedSimulator = SimulatorOff;  // The last one chosen, used again after a restart
 
 static DpvSettings settings;
 static DpvApp app;
@@ -48,7 +50,14 @@ static void applyScreenSettings() {
 static void save() {
   if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
   sensorsSetWater(settings.freshWater);
+  radio.setListening(!settings.compassOnly());
   applyScreenSettings();
+}
+
+static void saveSimulator(SimulatorMode mode) {
+  if (mode == savedSimulator) return;
+  savedSimulator = mode;
+  if (!simulatorSave(mode)) Serial.println("ERROR: simulator mode not saved");
 }
 
 static void press(UiEvent event, uint32_t now) {
@@ -61,7 +70,7 @@ static void press(UiEvent event, uint32_t now) {
   UiActions actions = ui.handle(event, settings, app.model(), now);
   if (actions.saveSettings) save();
   if (actions.setSimulator) {
-    app.setSimulator(actions.simulator);
+    if (app.setSimulator(actions.simulator)) saveSimulator(actions.simulator);
     // Even if already off here, as the sender may have been left on before a restart
     if (actions.simulator == SimulatorOff) radio.requestSimulator(false);
   }
@@ -71,7 +80,7 @@ static void press(UiEvent event, uint32_t now) {
     sensorsStartCompassCalibration();
   }
   if (actions.resetCharge) {
-    if (app.simulator() == SimulatorHandset) app.resetSimulatedCharge();
+    if (app.simulator() == SimulatorFull) app.resetSimulatedCharge();
     else radio.requestEnergyReset(now);
   }
 }
@@ -79,19 +88,25 @@ static void press(UiEvent event, uint32_t now) {
 // LiPo cell voltage to percent, averaged because the ESP32's ADC is noisy
 static int handsetPercent() {
   static float average = 0;
+  static int shown = -1;
   float volts = analogReadMilliVolts(PIN_BATTERY) * 2 / 1000.0f;
   average = average == 0 ? volts : average * 0.98f + volts * 0.02f;
-  if (average < 2.5f) return -1;  // No battery, running from USB
+  if (average < 2.5f) return shown = -1;  // No battery, running from USB
   float x = 1.33f * constrain((average - 3.0f) / 1.2f, 0.0f, 1.0f);
-  return min(100, (int)(101 - 101 / powf(1 + powf(x, 4.5f), 3)));
+  float percent = fminf(100, 101.5f - 101 / powf(1 + powf(x, 4.5f), 3));
+  // A little past the next whole percent before changing, or it flickers between two
+  if (shown < 0 || percent < shown - 0.3f || percent > shown + 1.3f || percent == 100) shown = (int)percent;
+  return shown;
 }
 
 static void updateApp(uint32_t now) {
   DpvInputs in;
   in.now = now;
+  in.handsetPercent = handsetPercent();
   SensorData sensors = sensorsRead();
   in.depthValid = sensors.depthValid;
   in.depth = sensors.depth;
+  in.pressure = sensors.pressure;
   in.waterTemperature = sensors.waterTemperature;
   in.attitudeValid = sensors.motionValid;
   in.roll = sensors.roll;
@@ -101,7 +116,9 @@ static void updateApp(uint32_t now) {
   in.linkFresh = radio.read(in.telemetry, now);
   app.update(in, settings);
   app.model().pairing = radio.pairing();
-  app.model().handsetPercent = handsetPercent();
+  app.model().pairingFailed = radio.pairingFailed();
+  app.model().resettingCharge = radio.resetting();
+  app.model().chargeResetFailed = radio.resetFailed() && app.simulator() != SimulatorFull;
   app.model().calibrationSeconds = sensors.calibrationSeconds;
   app.model().compass = !sensors.motionValid       ? CompassNoSensor
                         : sensors.calibrating       ? CompassCalibrating
@@ -115,7 +132,15 @@ static void updateApp(uint32_t now) {
     if (compass.valid && !compassSave(compass)) Serial.println("ERROR: compass calibration not saved");
   }
 
-  // The app also stops the simulator by itself when the handset goes under water
+  // Only worth a write to flash if it changed by more than 2 cm of water
+  if (sensors.surfacePressure > 0 && fabsf(sensors.surfacePressure - savedSurface) > 2) {
+    savedSurface = sensors.surfacePressure;
+    if (!surfaceSave(savedSurface)) Serial.println("ERROR: surface pressure not saved");
+  }
+
+  // The app also stops the simulator by itself when the handset goes under water.
+  // Off is saved then, so a restart during the dive can't bring it back.
+  if (!app.model().simulatorAllowed) saveSimulator(SimulatorOff);
   static bool senderSimulating = false;
   if (app.senderShouldSimulate() != senderSimulating) {
     senderSimulating = app.senderShouldSimulate();
@@ -124,7 +149,7 @@ static void updateApp(uint32_t now) {
 
   uint16_t sender;
   if (radio.takePaired(sender)) {
-    settings.pairedSender = sender;
+    settingsSelectDpv(settings, sender);
     save();
   }
 }
@@ -141,8 +166,12 @@ void setup() {
   applyScreenSettings();
 
   buttonsBegin();
-  sensorsBegin(settings.freshWater, compassLoad());
+  savedSurface = surfaceLoad();
+  sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);
+  radio.setListening(!settings.compassOnly());
+  savedSimulator = simulatorLoad();
+  app.setSimulator(savedSimulator);
   if (!radio.begin()) Serial.println("ERROR: Bluetooth did not start correctly");
   Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
 }
@@ -168,8 +197,15 @@ void loop() {
   radio.update(now);
   if (pressed || now - frameAt >= FRAME_MS) {
     frameAt = now;
-    ui.tick(now);
+    ui.tick(now, app.model());
     updateApp(now);
+    if (app.newAlarm()) {
+      lastPressAt = now;
+      if (!screenOn) {
+        screenOn = true;
+        applyScreenSettings();
+      }
+    }
     uint32_t timeout = SCREEN_TIMEOUT_MINUTES[settings.screenTimeout] * 60000UL;
     if (screenOn && timeout && now - lastPressAt > timeout) {
       screenOn = false;

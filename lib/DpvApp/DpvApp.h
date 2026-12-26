@@ -10,15 +10,16 @@
 
 enum CompassState : uint8_t { CompassNoSensor, CompassNotCalibrated, CompassCalibrating, CompassFailed, CompassReady };
 
-enum BannerLevel : uint8_t { BannerWarning, BannerAlarm };
-
 // Everything the pages need. Values are only meaningful when their flag is set.
 struct DpvModel {
   bool depthValid = false;
   float depth = 0;
-  float waterTemperature = 0;
+  bool diving = false;  // Stays set if the depth sensor is lost during a dive
+  float pressure = 0;   // Millibar, valid with depth. Shown in place of it when not diving.
+  float waterTemperature = 0;  // From the depth sensor, so valid with it
   uint32_t diveSeconds = 0;
 
+  bool signalLost = false;  // Nothing heard from the DPV
   bool dpvValid = false;
   float volts = 0;
   float amps = 0;
@@ -28,6 +29,8 @@ struct DpvModel {
   float wattHoursLeft = 0;
   bool rangeValid = false;   // Consumption is known too
   float rangeMetres = 0;
+  bool motorValid = false;   // Maximum motor power is known
+  float motorPercent = 0;    // Of the maximum, so it can pass 100
 
   bool attitudeValid = false;  // Roll and pitch
   float roll = 0;
@@ -39,17 +42,22 @@ struct DpvModel {
 
   int handsetPercent = -1;
   bool pairing = false;
+  bool pairingFailed = false;  // The last try heard no sender
+  bool resettingCharge = false;    // Waiting for the sender to do it
+  bool chargeResetFailed = false;  // The last try had no answer
   bool simulatorAllowed = true;
   SimulatorMode simulator = SimulatorOff;
 
-  const char *banner = nullptr;
-  BannerLevel bannerLevel = BannerWarning;
+  const char *banner = nullptr;      // Alarm across the top
+  const char *dpvMessage = nullptr;  // About the DPV, in place of its charge at the bottom
+  bool dpvAlarm = false;             // The message is an alarm, not a warning
 };
 
 struct DpvInputs {
   uint32_t now = 0;
   bool depthValid = false;
   float depth = 0;
+  float pressure = 0;  // Millibar
   float waterTemperature = 0;
   bool linkFresh = false;
   DpvTelemetry telemetry = {};
@@ -58,10 +66,11 @@ struct DpvInputs {
   float pitch = 0;
   bool headingValid = false;
   float heading = 0;
+  int handsetPercent = -1;  // -1 when running from USB
 };
 
-static const float CHARGE_ALARM_PERCENT = 10;
-static const float CHARGE_WARNING_PERCENT = 25;
+// The same for the DPV and the handset. Goes by the whole percent shown, so 10 is low.
+inline bool batteryLow(float percent) { return (int)percent <= 10; }
 
 // Counts from passing 0.5 m. Holds on the surface, and starts a new dive after
 // 10 minutes up there.
@@ -84,23 +93,41 @@ class DpvApp {
     // Refused, returning false, while the real depth sensor is under water
     bool setSimulator(SimulatorMode mode);
     SimulatorMode simulator() const { return _mode; }
-    bool senderShouldSimulate() const { return _mode == SimulatorSender || _mode == SimulatorBoth; }
-    void resetSimulatedCharge() { _battery.reset(); }
+    bool senderShouldSimulate() const { return !_compassOnly && (_mode == SimulatorSender || _mode == SimulatorBoth); }
 
-    void update(const DpvInputs &in, const DpvSettings &settings);
+    void update(const DpvInputs &real, const DpvSettings &settings);
+    void resetSimulatedCharge() { _battery.reset(); }  // For SimulatorFull, which has no sender to ask
     const DpvModel &model() const { return _model; }
     DpvModel &model() { return _model; }
 
+    // True for one update when an alarm starts during a dive
+    bool newAlarm() const { return _newAlarm; }
+
   private:
     bool simulatesDepth() const { return _mode == SimulatorHandset || _mode == SimulatorBoth; }
-    void chooseBanner(const DpvInputs &in, bool dpvSimulated);
+    void simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettings &settings);
+    void chooseMessages(bool dpvSimulated, bool compassOnly);
+    bool lookingForDepth(const DpvInputs &real);
+    bool lookingForDpv(const DpvInputs &in, const DpvSettings &settings);
 
     SimulatorMode _mode = SimulatorOff;
     bool _reallyUnderWater = false;
+    bool _depthAnswered = false;  // Since the simulator was started
     uint32_t _lastAt = 0;
+    bool _newAlarm = false;
+    bool _chargeLow = false;  // When last known, so a lost signal doesn't repeat the alarm
     DiveTimer _timer;
-    DpvBatterySim _battery;
     DpvDiveSim _dive;
+    DpvBatterySim _battery;
+    uint32_t _fullMs = 0;           // Time in SimulatorFull
+    bool _realDepthSeen = false;    // During it
+    bool _compassOnly = false;
+    bool _started = false;
+    uint32_t _startedAt = 0;
+    bool _depthEverSeen = false;
+    bool _dpvHeard = false;         // Since it started looking for this one
+    uint32_t _lookingSince = 0;
+    uint16_t _lookingFor = 0;
     DpvModel _model;
 };
 

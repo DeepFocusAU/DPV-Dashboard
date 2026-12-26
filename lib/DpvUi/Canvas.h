@@ -33,6 +33,7 @@ extern const Font fontHero;  // Digits only
 extern const Font fontLarge;
 extern const Font fontBody;
 extern const Font fontSmall;
+extern const Font fontHeading;  // Bold, only the letters N, E, S and W
 
 typedef uint16_t Ink;  // RGB565, as sent to the panel
 constexpr Ink rgb(int r, int g, int b) { return (Ink)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3); }
@@ -42,6 +43,7 @@ static const Ink INK_LABEL = rgb(104, 184, 255); // Labels
 static const Ink INK_DIM = rgb(48, 58, 70);      // Lines and empty bars
 static const Ink INK_GREEN = rgb(56, 224, 112);  // Good
 static const Ink INK_AMBER = rgb(255, 176, 0);   // Warning
+static const Ink INK_YELLOW = rgb(255, 232, 0);  // Locked heading
 static const Ink INK_RED = rgb(255, 48, 40);     // Alarm
 static const Ink INK_SKY = rgb(16, 88, 184);
 static const Ink INK_GROUND = rgb(128, 72, 24);
@@ -60,6 +62,9 @@ class Canvas {
     int bottom() const { return _bottom; }
 
     void clear();
+    // Limits drawing to columns from left up to right
+    void clipColumns(int left, int right) { _left = left; _right = right; }
+    void clipNone() { clipColumns(0, WIDTH); }
     void fillRect(int x, int y, int w, int h, Ink ink);
     void roundRect(int x, int y, int w, int h, float radius, Ink ink);
     void line(float x0, float y0, float x1, float y1, float width, Ink ink);
@@ -78,6 +83,8 @@ class Canvas {
     uint16_t *_pixels;
     int _top;
     int _bottom;
+    int _left = 0;
+    int _right = WIDTH;
 };
 
 #endif

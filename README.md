@@ -32,22 +32,68 @@ is mounted is set in the same file.
 ## Use
 
 NEXT changes page. SELECT opens settings; there NEXT moves down (hold to repeat) and SELECT edits,
-then saves. With no buttons wired, type `n` and `s` in the serial monitor.
+then saves. The DPV and Handset items open their own menus (Simulator
+is in Handset); in those, pressing SELECT twice on Back leaves
+settings. Battery capacity, motor power and consumption are set a digit at a time: NEXT changes the
+marked digit and SELECT goes to the next one, then saves. Settings close by themselves after a minute,
+or 15 seconds during a dive. On the compass page SELECT locks the current heading instead, or clears it. The
+other pages with a compass strip mark it in yellow, with an arrow at the end of the strip when it is out of view. With no
+buttons wired, type `n` and `s` in the serial monitor.
 
 Settings > Simulator:
 
-| Mode | DPV data | Depth, heading, attitude |
+| Mode | DPV data | Depth, time and water temperature |
 |---|---|---|
-| Handset only | Made up by the handset, no sender needed | Made up |
+| Handset only | Whatever the sender sends | Made up |
 | Sender only | Made up by the sender, sent over Bluetooth | Real |
 | Both | Made up by the sender, sent over Bluetooth | Made up |
+| Full | Made up by the handset, no sender needed | Made up |
 
-Simulated data always shows an amber banner. The simulator is off after a restart, and stops by
-itself if the real depth sensor goes below 0.5 m.
+Except in Full, heading and attitude are always real, and depth, time and temperature are only made up
+until the depth sensor answers: after that they are real, and losing the sensor shows as a fault.
 
-Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the dive
-mode. Until then they show `--`. Heading shows `--` until the compass is calibrated: choose Compass,
-then turn the handset slowly through every direction for 30 seconds, mounted as it will be used.
+Full makes up everything, including heading, attitude and the handset battery, even with real sensors
+connected. It repeats a 6 minute dive to 18 m and runs both batteries down in 10 to 15 minutes. It
+stops by itself after 30 minutes, or if a connected depth sensor goes below 0.5 m or stops answering.
+**Without a depth sensor it can't tell that it is under water, so never dive with Full on.**
+
+**Simulated data is not marked on the screen**, except for an amber message in place of the DPV charge if made up DPV data is
+still arriving when the real depth sensor is below 0.5 m. The simulator stops by itself if the
+real depth sensor goes below 0.5 m.
+
+In Compass mode nothing is asked of the sender, but the mode chosen comes back with Single or Doubles.
+
+The last simulator mode chosen is saved, and used again after a restart or new firmware. A real dive
+turns it off for good. If Full stops for another reason, it starts again with the next restart.
+
+If the depth sensor is lost during a dive, the dive time keeps counting. An alarm that starts during a
+dive turns the screen back on.
+
+NO DPV SIGNAL only shows after looking for the DPV for 5 seconds, when starting, pairing or leaving
+Compass mode, and NO DEPTH SENSOR 1.5 seconds after starting. A failed depth reading is tried again for up to half a second before it is an alarm.
+
+Reset charge count needs a second press, then shows whether the sender did it.
+
+At the surface, pages show the depth sensor's pressure in millibar in place of depth. Depth appears
+when a dive starts at 0.5 m, and pressure comes back above 0.3 m.
+
+Zero depth is the air pressure measured in the first 10 seconds after a start or wake, so leave the
+handset still and out of the water that long. It then follows the weather, down
+by any amount but up by no more than 10 mbar, so that a very slow descent still counts as a dive. If the handset starts under
+water, it uses the last air pressure it measured. The one case it can't recognise is starting while held
+still less than about 0.7 m down: depth then reads too shallow by that much, until it comes up.
+
+Battery percentage needs the battery capacity set, and range also needs the Wh per 100 m for the
+dive mode. Until then they show `--`. Battery cells is the number of lithium cells in series. The
+volts on the power page turn red outside 3.0 to 4.25 V a cell. The motor bar needs the motor's
+maximum power. All of these are saved for each DPV, and change when you pair a different one. Units
+switches between Metric and Stupid (feet and miles). Heading shows `--` until the compass is
+calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
+mounted as it will be used.
+
+Settings > Dive mode is Single, Doubles or Compass. Compass is for use without a DPV: the power page,
+charge, motor power, DPV alarms and DPV settings are hidden, the radio stops listening, and the main
+page shows temperature in place of motor power. Saved DPV settings are kept.
 
 ## Not finished
 

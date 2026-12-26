@@ -1,8 +1,10 @@
 /*
-  DpvUi.h - The three pages and the settings menu, driven by two buttons.
+  DpvUi.h - The five pages and the settings menu, driven by two buttons.
 
   NEXT    changes page; in settings moves down, or steps the value being edited
-  SELECT  opens settings; in settings starts editing, then saves
+  SELECT  opens settings; in settings opens a menu, or starts editing, then saves. Long numbers
+          are set a digit at a time, and SELECT goes to the next digit first.
+          On the compass page, locks or clears a heading instead
 */
 #ifndef DpvUi_h
 #define DpvUi_h
@@ -24,35 +26,48 @@ struct UiActions {
 
 class DpvUi {
   public:
-    enum Page { PageMain, PageAttitude, PageSettings, PageCount };
+    enum Page { PageMain, PageCompass, PageAttitude, PagePower, PageSettings, PageCount };
 
     enum Item {
-      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemSingle, ItemDoubles,
-      ItemWater, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
+      ItemDpvMenu, ItemHandsetMenu,
+      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemCapacity, ItemCells, ItemMaxWatts, ItemSingle, ItemDoubles,
+      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemFlip, ItemBack, ItemCount
     };
 
+    // The settings are split up so everything is a few presses away
+    enum Menu { MenuTop, MenuDpv, MenuHandset };
+
     UiActions handle(UiEvent event, DpvSettings &settings, const DpvModel &model, uint32_t now);
-    // Leaves the menu if it has been left alone
-    void tick(uint32_t now);
+    // Before each render. Leaves the menu if it has been left alone.
+    void tick(uint32_t now, const DpvModel &model);
     void render(Canvas &c, const DpvModel &model, const DpvSettings &settings) const;
 
     Page page() const { return _page; }
     bool inMenu() const { return _inMenu; }
     bool editing() const { return _editing; }
     Item item() const { return _item; }
+    int lockedHeading() const { return _lockedHeading; }  // -1 when not locked
 
   private:
-    void step(const DpvModel &model);
-    void renderStatus(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
-    void renderMain(Canvas &c, const DpvModel &m) const;
-    void renderAttitude(Canvas &c, const DpvModel &m) const;
+    void step(const DpvSettings &settings);
+    void steer(const DpvModel &model);
+    void renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
+    void renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const;
     void valueText(Item item, const DpvModel &m, const DpvSettings &s, char *out, size_t size) const;
 
     Page _page = PageMain;
     bool _inMenu = false;
     bool _editing = false;
+    uint8_t _digit = 0;  // Being edited, for values set a digit at a time
     bool _confirming = false;
+    bool _showResult = false;  // Of pairing or a charge reset, until moving on
+    int _lockedHeading = -1;
+    bool _onCourse = false;
+    bool _turnRight = false;
+    Menu _menu = MenuTop;
     Item _item = ItemDiveMode;
     DpvSettings _draft;  // Value being edited, applied on save
     SimulatorMode _draftSimulator = SimulatorOff;
