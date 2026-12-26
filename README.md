@@ -31,6 +31,10 @@ wiring and range test.
 
 ![Wiring diagram](docs/handset-d32pro.svg)
 
+Where the pins are on the board, and which ribbon wires to use:
+
+![Pin positions](docs/handset-d32pro-pins.svg)
+
 Every wire runs from a pin to a pin. The Bar30 has no pull-ups of its own, so it uses the two on GPIO 19 and 4 that
 the D32 Pro has for its microSD slot. **Leave the slot empty.** The firmware holds GPIO 13 and 15 high for the
 buttons, also in deep sleep, and a button wired to 3.3 V instead still works. This wiring has not been tried on
