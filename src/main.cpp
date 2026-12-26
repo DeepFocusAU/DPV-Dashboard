@@ -61,6 +61,7 @@ static bool screenOn = true;
 static uint32_t lastPressAt = 0;
 static bool calibrationFailed = false;
 static bool attitudeZeroed = false;
+static bool attitudeForward = false;
 static bool zeroing = false;
 static bool zeroFailed = false;
 
@@ -103,6 +104,7 @@ static void saveSimulator(SimulatorMode mode) {
 
 static void setZero(const AttitudeZero &zero) {
   attitudeZeroed = zero.valid;
+  attitudeForward = zero.knowsForward();
   if (!zeroSave(zero)) Serial.println("ERROR: attitude zero not saved");
 }
 
@@ -337,9 +339,12 @@ static void updateApp(uint32_t now) {
     zeroing = false;
     zeroFailed = !zero.valid;
     if (zero.valid) setZero(zero);
-    Serial.println(zero.valid ? "Attitude zeroed" : "Attitude not zeroed: hold the handset still");
+    Serial.println(!zero.valid ? "Attitude not zeroed: hold the handset still"
+                   : zero.knowsForward() ? "Attitude zeroed, with forward" : "Attitude zeroed. The nose wasn't lifted, so forward is from Sensor Y arrow");
   }
   app.model().zeroing = zeroing;
+  app.model().zeroLift = zeroing && sensorsZeroStep() == ZeroCapture::Lift;
+  app.model().attitudeForward = attitudeForward;
   app.model().zeroFailed = zeroFailed;
   app.model().attitudeZeroed = attitudeZeroed;
 
@@ -391,6 +396,7 @@ void setup() {
   sensorsSetDirection((SensorDirection)settings.sensorDirection);
   const AttitudeZero zero = zeroLoad();
   attitudeZeroed = zero.valid;
+  attitudeForward = zero.knowsForward();
   sensorsSetZero(zero);
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);

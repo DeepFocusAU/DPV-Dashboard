@@ -191,61 +191,117 @@ static void testCalibration() {
 }
 
 static void testAttitudeZero() {
-  // The board in a sensor frame with its Y arrow any way, mounted at a tilt
-  auto down = [](float roll, float pitch) { return toBody({0, 0, 1}, 0, pitch, roll); };
   auto near = [](float a, float b, float slack) { return fabsf(remainderf(a - b, 360)) < slack; };
-  // Turns the DPV's frame into the sensor's, for a mount at this roll and pitch
-  auto mounted = [](Vec3 v, float roll, float pitch) { return toBody(v, 0, pitch, roll); };
-  float worst = 0;
+  // What a sensor reads of a vector given in the DPV's frame. It is mounted at a tilt, and its
+  // Y arrow points as y says when that tilt is taken away.
+  struct Mount {
+    float pitch, roll;
+    int y;
+    Vec3 reads(Vec3 v) const {
+      v = toBody(v, 0, pitch, roll);
+      for (int i = 0; i < (4 - y) % 4; i++) v = turned(v, SensorYRight);
+      return v;
+    }
+  };
+  // Holds the DPV level, then lifts its nose, a little crooked
+  auto measure = [&](const Mount &mount, float lift, float lean) {
+    ZeroCapture capture;
+    AttitudeZero zero;
+    uint32_t now = 1000;
+    capture.start(now);
+    bool ended = false;
+    for (; !ended && now < 40000; now += 20) {
+      const float up = now < 3500 ? 0 : fminf(lift, (now - 3500) * 0.02f);
+      ended = capture.add(mount.reads(toBody({0, 0, 1}, 0, up, lift ? lean * up / lift : 0)) * -1, now, zero);
+    }
+    CHECK(ended && zero.valid && capture.step() == ZeroCapture::Off);
+    CHECK(near(length(zero.down), 1, 0.01f));
+    return zero;
+  };
+  // What the pages show for the DPV held like this, settled
+  struct Shown { float heading, pitch, roll; };
+  auto show = [](const Mount &mount, const AttitudeZero &zero, int setting, float heading, float pitch, float roll) {
+    const SensorDirection y = (SensorDirection)setting;
+    Levelling level(zero, y);
+    DpvAttitude a;
+    for (int i = 0; i < 3; i++) {
+      a.update(level.apply(turned(mount.reads(toBody({0, 0, 1}, heading, pitch, roll) * -1), y)), Vec3(),
+               level.apply(turned(mount.reads(toBody(FIELD, heading, pitch, roll)), y)), 0.01f);
+    }
+    return Shown{a.heading(), a.pitch(), a.roll()};
+  };
+  const struct { float heading, pitch, roll; } MOVES[] = {
+      {0, 0, 0}, {0, 25, 0}, {0, -30, 0}, {0, 0, 20}, {0, 0, -40}, {90, 0, 0}, {135, 18, 25}, {270, -30, -40}};
+
+  float worst = 0, leaning = 0;
   for (int y = 0; y < SENSOR_DIRECTIONS; y++) {
-    for (float mountRoll : {0.0f, -8.0f, 15.0f}) for (float mountPitch : {0.0f, -12.0f, 20.0f, 70.0f}) {
-      // Reading of a real vector by a sensor whose arrow is not forward: undone by turned()
-      auto sensed = [&](Vec3 v) {
-        v = mounted(v, mountRoll, mountPitch);
-        for (int i = 0; i < (4 - y) % 4; i++) v = turned(v, SensorYRight);
-        return v;
-      };
-      CHECK(near(turned(sensed({1, 0, 0}), (SensorDirection)y).x, mounted({1, 0, 0}, mountRoll, mountPitch).x, 0.001f));
-      ZeroCapture capture;
-      AttitudeZero zero;
-      capture.start(1000);
-      for (int i = 0; i < 100; i++) capture.add(sensed({0, 0, 1}) * -1);
-      CHECK(!capture.finish(2999, zero) && capture.finish(3000, zero) && zero.valid && !capture.running());
-      Levelling level(zero, (SensorDirection)y);
-      for (int heading = 0; heading < 360; heading += 45) for (float roll : {0.0f, 25.0f, -40.0f}) for (float pitch : {0.0f, 18.0f, -30.0f}) {
-        DpvAttitude a;
-        Vec3 g = level.apply(turned(sensed(toBody({0, 0, 1}, heading, pitch, roll) * -1), (SensorDirection)y));
-        Vec3 f = level.apply(turned(sensed(toBody(FIELD, heading, pitch, roll)), (SensorDirection)y));
-        for (int i = 0; i < 3; i++) a.update(g, Vec3(), f, 0.01f);
-        float off = fabsf(remainderf(a.heading() - heading, 360));
-        if (!roll && !pitch) CHECK(near(a.roll(), 0, 0.2f) && near(a.pitch(), 0, 0.2f));
-        // Steep and also leaning sideways turns it a little, which gravity can't show
-        if (mountPitch == 70 && mountRoll) {
-          if (off > worst) worst = off;
-          continue;
+    // Flat, tilted, on its nose or tail, on its side, and chip down
+    for (float pitch : {0.0f, -12.0f, 20.0f, 70.0f, -70.0f}) for (float roll : {0.0f, -8.0f, 15.0f, 70.0f, -90.0f, 180.0f}) {
+      const Mount mount = {pitch, roll, y};
+      const AttitudeZero flat = measure(mount, 0, 0), lifted = measure(mount, 30, 3);
+      CHECK(!flat.knowsForward() && lifted.knowsForward());
+      const bool square = !pitch || !roll || fabsf(roll) >= 90;
+      for (auto move : MOVES) {
+        // With the nose lifted, whatever the setting for the arrow says
+        for (int setting = 0; setting < SENSOR_DIRECTIONS; setting++) {
+          const Shown s = show(mount, lifted, setting, move.heading, move.pitch, move.roll);
+          const float off = fmaxf(fabsf(remainderf(s.heading - move.heading, 360)), fmaxf(fabsf(s.pitch - move.pitch), fabsf(s.roll - move.roll)));
+          float &most = square ? worst : leaning;
+          most = fmaxf(most, off);
         }
-        CHECK(off < 0.5f && near(a.roll(), roll, 0.5f) && near(a.pitch(), pitch, 0.5f));
+        // Without, the setting has to be right, and the sensor chip up and square
+        if (square && fabsf(roll) < 90) {
+          const Shown s = show(mount, flat, y, move.heading, move.pitch, move.roll);
+          CHECK(near(s.heading, move.heading, 0.5f) && near(s.pitch, move.pitch, 0.5f) && near(s.roll, move.roll, 0.5f));
+        }
       }
     }
   }
-  printf("Attitude zero: heading within 0.5 degrees, or %.1f if mounted 70 degrees up and 15 sideways\n", worst);
+  printf("Attitude zero with a nose lift 3 degrees crooked: within %.1f degrees, or %.1f if mounted both pitched and rolled\n", worst, leaning);
+  CHECK(worst < 0.5f);
 
-  // Held badly, or no zero
-  ZeroCapture c;
-  AttitudeZero zero;
-  c.start(0);
-  for (int i = 0; i < 100; i++) c.add(down(i * 0.3f, 0) * -1);
-  CHECK(c.finish(2000, zero) && !zero.valid);
-  c.start(0);
-  for (int i = 0; i < 100; i++) c.add(down(0, 0) * -1.5f);
-  CHECK(c.finish(2000, zero) && !zero.valid);
-  c.start(0);
-  CHECK(c.finish(2000, zero) && !zero.valid && !c.finish(4000, zero));
+  {
+    // Damien's prototype, 2026-12-26: a setting 90 degrees off swaps roll and pitch, and turns the
+    // heading as far. So with a compass that was 90 degrees out, north then looked right.
+    const Mount mount = {0, 0, SensorYForward};
+    const AttitudeZero zero = measure(mount, 0, 0);
+    Shown s = show(mount, zero, SensorYLeft, 0, 25, 0);
+    CHECK(near(s.pitch, 0, 0.5f) && near(fabsf(s.roll), 25, 0.5f));
+    s = show(mount, zero, SensorYLeft, 0, 0, 20);
+    CHECK(near(s.roll, 0, 0.5f) && near(fabsf(s.pitch), 20, 0.5f) && near(s.heading, 90, 0.5f));
+    s = show(mount, measure(mount, 30, 0), SensorYLeft, 0, 25, 0);
+    CHECK(near(s.pitch, 25, 0.5f) && near(s.roll, 0, 0.5f) && near(s.heading, 0, 0.5f));
+  }
+
+  // Held badly, not lifted enough, or no zero
+  auto end = [](std::initializer_list<Vec3> downs, int each) {
+    ZeroCapture c;
+    AttitudeZero zero;
+    zero.valid = true;
+    uint32_t now = 0xFFFFFFFF - 1000;  // millis() wraps
+    c.start(now);
+    for (Vec3 d : downs) for (int i = 0; i < each; i++) if (c.add(d * -1, now += 20, zero)) return std::make_pair(true, zero);
+    return std::make_pair(false, zero);
+  };
+  auto at = [](float pitch, float roll) { return toBody({0, 0, 1}, 0, pitch, roll); };
+  auto moved = end({at(0, 0), at(0, 15)}, 60);
+  CHECK(moved.first && !moved.second.valid);
+  auto shaken = end({at(0, 0) * 1.5f}, 150);
+  CHECK(shaken.first && !shaken.second.valid);
+  CHECK(!end({at(0, 0), at(15, 0)}, 110).first);  // Still waiting for more
+  auto tooLittle = end({at(0, 0), at(15, 0)}, 1200);
+  CHECK(tooLittle.first && tooLittle.second.valid && !tooLittle.second.knowsForward());
+  auto passing = end({at(0, 0), at(0, 0), at(0, 0), at(0, 0), at(25, 0), at(50, 0), at(30, 0), at(60, 0), at(0, 0)}, 30);
+  CHECK(!passing.first);  // Never held for a second
   AttitudeZero damaged;
   damaged.valid = true;
   damaged.down = {NAN, 0, 1};
   Vec3 same = Levelling(damaged, SensorYForward).apply({1, 2, 3});
   CHECK(same.x == 1 && same.y == 2 && same.z == 3);
+  damaged = AttitudeZero();
+  damaged.valid = true;
+  damaged.forward = {NAN, 0, 0};
+  CHECK(!damaged.knowsForward());
 }
 
 static void testDiveTimer() {
@@ -1552,6 +1608,10 @@ static void testUi() {
     press(UiSelect); press(UiNext); CHECK(press(UiSelect) == ZeroRemove);
     press(UiSelect); press(UiNext); press(UiNext); CHECK(press(UiSelect) == ZeroNothing);
     z.compass = CompassNoSensor; press(UiSelect); CHECK(!u.editing());
+    // Once the zero knows where forward is, the arrow's setting is not used
+    select(u, DpvUi::ItemSensor, d, z, now);
+    z.attitudeForward = true; press(UiSelect); CHECK(!u.editing());
+    z.attitudeForward = false; press(UiSelect); CHECK(u.editing());
   }
   m.radioTest = s.longRange = false;
   {
@@ -1911,6 +1971,9 @@ static void screenshots() {
       select(z, DpvUi::ItemZero, named, m); shot("zv-zero", z, h, named);
       z.handle(UiSelect, named, h, 0); shot("zv-zero-choose", z, h, named);
       z.handle(UiSelect, named, h, 0); h.zeroing = true; shot("zv-zero-hold", z, h, named);
+      h.zeroLift = true; shot("zv-zero-lift", z, h, named);
+      h.zeroing = h.zeroLift = false; h.attitudeZeroed = h.attitudeForward = true; shot("zv-zero-done", z, h, named);
+      h.attitudeForward = false;
       h.zeroing = false; h.zeroFailed = true; shot("zv-zero-failed", z, h, named);
     }
     select(u, DpvUi::ItemPair, d, m); shot("ze-dpv-menu", u, m, d);

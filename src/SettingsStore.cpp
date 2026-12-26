@@ -1,5 +1,6 @@
 #include "SettingsStore.h"
 #include <Preferences.h>
+#include <stddef.h>
 
 static const char *const SPACE = "dpv";
 
@@ -125,7 +126,9 @@ AttitudeZero zeroLoad() {
   AttitudeZero zero;
   Preferences p;
   if (!p.begin(SPACE, true)) return zero;
-  if (p.getBytesLength("zero") == sizeof(zero)) p.getBytes("zero", &zero, sizeof(zero));
+  // Before forward was added it was shorter, with the same start
+  const size_t length = p.getBytesLength("zero");
+  if (length == sizeof(zero) || length == offsetof(AttitudeZero, forward)) p.getBytes("zero", &zero, sizeof(zero));
   p.end();
   return zero;
 }

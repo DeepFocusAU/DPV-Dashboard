@@ -86,7 +86,7 @@ static const Choice CHOICES[] = {
      [](const DpvSettings &s) { return (int)s.sleepAfter; }, [](DpvSettings &s, int v) { s.sleepAfter = v; }},
     {HANDSET, "flip", "Flip screen", [] { return named({"No", "Yes"}); },
      [](const DpvSettings &s) { return (int)s.flipScreen; }, [](DpvSettings &s, int v) { s.flipScreen = v; }},
-    {HANDSET, "sensor", "Motion sensor Y arrow", [] { return named({"Forward", "Right", "Back", "Left"}); },
+    {HANDSET, "sensor", "Motion sensor Y arrow, if zeroed without a nose lift", [] { return named({"Forward", "Right", "Back", "Left"}); },
      [](const DpvSettings &s) { return (int)s.sensorDirection; }, [](DpvSettings &s, int v) { s.sensorDirection = v; }},
 };
 
@@ -105,7 +105,7 @@ static const Number NUMBERS[] = {
 
 // The first is how it is now
 static Options zeroes(bool zeroed) {
-  Options o = {{ZeroNothing, zeroed ? "Set" : "Not set"}, {ZeroNow, "Zero now, hold it level and still"}};
+  Options o = {{ZeroNothing, zeroed ? "Set" : "Not set"}, {ZeroNow, "Zero now: hold level 2 s, then lift the nose 30 degrees"}};
   if (zeroed) o.push_back({ZeroRemove, "Remove"});
   return o;
 }

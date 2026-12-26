@@ -34,6 +34,10 @@ Vec3 turned(Vec3 v, SensorDirection y);
 struct AttitudeZero {
   bool valid = false;
   Vec3 down = {0, 0, 1};
+  // Which way was forward, from lifting the nose. All 0 if that wasn't done: then the setting
+  // for the arrow says it.
+  Vec3 forward;
+  bool knowsForward() const { return valid && dot(forward, forward) > 0.9f && dot(forward, forward) < 1.1f; }
 };
 
 // Turns the sensor's frame into one that is level when the handset was zeroed. Used
@@ -48,23 +52,27 @@ class Levelling {
     Vec3 _forward = {1, 0, 0}, _right = {0, 1, 0}, _down = {0, 0, 1};
 };
 
-// Averages which way is down over 2 seconds, for AttitudeZero
+// Measures an AttitudeZero. First which way is down, averaged over 2 seconds held level. Then
+// the nose is lifted 20 degrees or more and held for a second, which shows where forward is.
 class ZeroCapture {
   public:
-    static const uint32_t DURATION_MS = 2000;
+    enum Step : uint8_t { Off, Level, Lift };
+    static const uint32_t LEVEL_MS = 2000, HOLD_MS = 1000, LIFT_MS = 20000;
     void start(uint32_t now);
-    bool running() const { return _running; }
-    void stop() { _running = false; }
-    void add(Vec3 accel);
-    // True once, when time is up. result.valid is false if it was moved too much.
-    bool finish(uint32_t now, AttitudeZero &result);
+    Step step() const { return _step; }
+    void stop() { _step = Off; }
+    // accel is in the frame of a sensor with Y forward. True once, when it ends. Then
+    // result.valid is false if it was moved while level, and result.knowsForward() is false
+    // if the nose wasn't lifted in time.
+    bool add(Vec3 accel, uint32_t now, AttitudeZero &result);
 
   private:
-    bool _running = false;
+    Step _step = Off;
     bool _moved = false;
-    uint32_t _startedAt = 0;
+    uint32_t _startedAt = 0, _heldSince = 0;
     int _count = 0;
     Vec3 _first, _sum;
+    AttitudeZero _level;
 };
 
 struct CompassCalibration {

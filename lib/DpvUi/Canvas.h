@@ -29,24 +29,27 @@ struct Font {
   uint8_t capHeight;
 };
 
-// From the largest: capitals 57, 44, 39, 31, 24, 19, 14 and 10 high. The first four are
-// bold and only have digits and . : -
+// From the largest: capitals 57, 44, 39, 35, 31, 28, 24, 19, 14 and 10 high. The first six
+// are bold and only have digits and . : -
 extern const Font fontGiant;
 extern const Font fontHero;
 extern const Font fontBig;
+extern const Font fontTall;
 extern const Font fontMiddle;
+extern const Font fontFigure;
 extern const Font fontLarge;
 extern const Font fontTitle;  // Bold
 extern const Font fontBody;
 extern const Font fontSmall;
 extern const Font fontHeading;  // Bold, only the letters N, E, S and W
 extern const Font fontCardinal;  // Bold too, as large as fontLarge, for figures, the same letters, C, F and degrees
-extern const Font fontRose;      // Bold digits, the size of fontBody
+extern const Font fontRose;      // Bold digits and %, the size of fontBody
 
 typedef uint16_t Ink;  // RGB565, as sent to the panel
 constexpr Ink rgb(int r, int g, int b) { return (Ink)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3); }
 static const Ink INK_BLACK = 0;
 static const Ink INK_WHITE = 0xFFFF;             // Values
+static const Ink INK_GREY = rgb(170, 170, 170);  // The smaller marks of the compass
 static const Ink INK_LABEL = rgb(104, 184, 255); // Labels
 static const Ink INK_DIM = rgb(48, 58, 70);      // Lines and empty bars
 static const Ink INK_GREEN = rgb(56, 224, 112);  // Good

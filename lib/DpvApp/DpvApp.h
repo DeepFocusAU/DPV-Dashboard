@@ -47,7 +47,9 @@ struct DpvModel {
   CompassState compass = CompassNoSensor;
   int calibrationSeconds = 0;
   bool attitudeZeroed = false;
-  bool zeroing = false;     // Being measured
+  bool attitudeForward = false;  // The zero also knows where forward is, so Sensor Y arrow isn't used
+  bool zeroing = false;     // Being measured, held level
+  bool zeroLift = false;    // and then waiting for the nose to be lifted
   bool zeroFailed = false;  // It was moved, or there is no sensor
 
   int handsetPercent = -1;

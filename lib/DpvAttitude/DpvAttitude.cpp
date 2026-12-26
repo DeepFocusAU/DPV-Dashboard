@@ -25,6 +25,12 @@ Levelling::Levelling(const AttitudeZero &zero, SensorDirection y) {
   const float size = length(zero.down);
   if (!zero.valid || !(size > 0.9f && size < 1.1f)) return;  // Also refuses NAN
   _down = turned(normalised(zero.down), y);
+  if (zero.knowsForward()) {
+    const Vec3 forward = turned(zero.forward, y);
+    _forward = normalised(forward - _down * dot(forward, _down));
+    _right = cross(_down, _forward);
+    return;
+  }
   // Forward stays where the sensor's forward axis points over the ground, so zeroing
   // doesn't turn the heading. Tilted more than 45 degrees that axis points mostly up or
   // down, and the chip's top or bottom shows better where forward is.
@@ -36,26 +42,81 @@ Levelling::Levelling(const AttitudeZero &zero, SensorDirection y) {
 
 void ZeroCapture::start(uint32_t now) {
   *this = ZeroCapture();
-  _running = true;
+  _step = Level;
   _startedAt = now;
 }
 
-void ZeroCapture::add(Vec3 accel) {
-  if (!_running) return;
-  const float g = length(accel);
-  Vec3 down = normalised(accel * -1);
-  if (!_count++) _first = down;
-  _sum = _sum + down;
-  if (g < 0.8f || g > 1.2f || dot(down, _first) < 0.985f) _moved = true;  // 10 degrees, for a boat or a hand
+// A lift by hand is never exactly straight, but the sensor is normally square to the DPV. So
+// this takes the nearest direction in which a side of the sensor points over the ground, and
+// what was measured only if none is near.
+static Vec3 squareTo(Vec3 measured, Vec3 down) {
+  static const float NEAR = 0.9659f;  // Cosine of 15 degrees
+  Vec3 best = measured;
+  float most = NEAR;
+  const Vec3 sides[] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  for (Vec3 side : sides) {
+    side = side - down * dot(side, down);
+    if (length(side) < 0.7f) continue;  // Points mostly up or down
+    side = normalised(side);
+    const float match = dot(side, measured);
+    if (fabsf(match) > most) {
+      most = fabsf(match);
+      best = side * (match < 0 ? -1.0f : 1.0f);
+    }
+  }
+  return best;
 }
 
-bool ZeroCapture::finish(uint32_t now, AttitudeZero &result) {
-  if (!_running || now - _startedAt < DURATION_MS) return false;
-  _running = false;
-  result = AttitudeZero();
-  if (_moved || _count < 20) return true;
-  result.down = normalised(_sum);
-  result.valid = true;
+bool ZeroCapture::add(Vec3 accel, uint32_t now, AttitudeZero &result) {
+  static const float STILL = 0.985f;   // Cosine of 10 degrees, for a boat or a hand
+  static const float LIFTED = 0.940f;  // Of 20 degrees
+  static const float LIFTED_MOST = 0.259f;  // Of 75 degrees
+  if (_step == Off) return false;
+  const float g = length(accel);
+  const Vec3 down = normalised(accel * -1);
+  const bool steady = g > 0.8f && g < 1.2f;
+
+  if (_step == Level) {
+    if (!_count++) _first = down;
+    _sum = _sum + down;
+    if (!steady || dot(down, _first) < STILL) _moved = true;
+    if (now - _startedAt < LEVEL_MS) return false;
+    if (_moved || _count < 20) {
+      _step = Off;
+      result = AttitudeZero();
+      return true;
+    }
+    _level.down = normalised(_sum);
+    _level.valid = true;
+    _step = Lift;
+    _startedAt = now;
+    _count = 0;
+    return false;
+  }
+
+  const float lift = dot(down, _level.down);
+  if (!steady || lift > LIFTED || lift < LIFTED_MOST || (_count && dot(down, _first) < STILL)) {
+    _count = 0;
+  } else {
+    if (!_count++) {
+      _first = down;
+      _sum = Vec3();
+      _heldSince = now;
+    }
+    _sum = _sum + down;
+    if (now - _heldSince >= HOLD_MS && _count >= 10) {
+      // With the nose up, down has moved towards the tail
+      const Vec3 held = normalised(_sum);
+      const Vec3 forward = normalised((held - _level.down * dot(held, _level.down)) * -1);
+      _level.forward = squareTo(forward, _level.down);
+      _step = Off;
+      result = _level;
+      return true;
+    }
+  }
+  if (now - _startedAt < LIFT_MS) return false;
+  _step = Off;
+  result = _level;
   return true;
 }
 

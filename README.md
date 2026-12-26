@@ -44,7 +44,8 @@ A smaller LOLIN32 Lite type board with an MSP2008 2.0" screen can take the place
 
 A Bar02 needs `DEPTH_MODEL` changed in `src/Sensors.cpp`. A Bar100 is not supported. How the LSM9DS1
 lies in the housing is set with Settings > Handset > Sensor Y arrow: Forward if its printed Y arrow points away
-from the driver, or Right, Back or Left. The chip side must face up. Any other mounting is set in the same file.
+from the driver, or Right, Back or Left, with the chip side up. Attitude zero with a nose lift finds it by itself,
+for any side up.
 
 ## Load the firmware
 
@@ -150,13 +151,13 @@ Reset charge count needs a second press, then shows whether the sender did it.
 Dive times follow the rules of Shearwater computers:
 
 - A dive starts at 0.9 m, their 1100 mbar at sea level. It is measured from the surface, so it is the same at altitude.
-- Shallower than 0.5 m, bottom time stops and the time at the surface shows in its place, in green, as SURFACE.
+- Shallower than 0.5 m, bottom time stops and the time at the surface shows in its place, in green, as SURF TIME.
 - Diving again within Settings > Handset > End dive delay carries on the same bottom time, without the time at the
   surface. After it, bottom time starts again from zero. The delay is 1 minute, and can be 20 seconds to 10 minutes.
 - Between 0.5 and 0.9 m nothing changes, so waves don't switch it. Losing the depth sensor changes nothing either.
 - A restart or deep sleep loses both times. If it restarts during a dive, bottom time starts again from zero.
 
-Until a dive starts, and at the surface after it, pages show the depth sensor's pressure in millibar in place of depth.
+Until a dive starts, and at the surface after it, pages show the depth sensor's pressure in millibar in place of depth, labelled SURFACE.
 
 Zero depth is the air pressure measured in the first 10 seconds after a start or wake, so leave the
 handset still and out of the water that long. It then follows the weather, down
@@ -191,12 +192,18 @@ Single or Doubles, which range depends on, is in settings only.
 On the main page a thick bar shows the horizon. It tilts with roll and moves with pitch behind an amber dot,
 up to 30 degrees. It is white within 5 degrees of level, red when rolled left and green when rolled right.
 
-Settings > Handset > Attitude zero makes the way the handset is held now read as level. Hold the DPV level and still for
-2 seconds. It fails if the handset moves more than 10 degrees. It corrects roll, pitch and the heading's tilt
-compensation, is saved in the handset, and stays right if Sensor Y arrow is changed. SELECT on it offers Zero now, Remove
-and Cancel. It can't tell which way the handset is turned on the DPV, so set Sensor Y arrow for quarter turns. With the
-sensor mounted steeply (70 degrees) and also leaning sideways (15), heading was up to 18 degrees out in tests, and
-otherwise within 0.5. Zero with the handset in its final mount.
+Settings > Handset > Attitude zero makes the way the handset is held now read as level, and finds which way is forward.
+Zero with the handset in its final mount:
+
+1. Choose Zero now and hold the DPV level and still for 2 seconds. It fails if the handset moves more than 10 degrees.
+2. When it says "Lift nose, hold", lift the DPV's nose about 30 degrees, straight up, and hold it there for a second.
+3. It says Done, and Sensor Y arrow says By zero, as that setting is then not used.
+
+If the nose isn't lifted 20 degrees within 20 seconds, only level is saved, and forward still comes from Sensor Y arrow. A
+setting 90 degrees off there swaps roll and pitch, and puts the heading 90 degrees out. SELECT also offers Remove and Cancel.
+The zero corrects roll, pitch and the heading's tilt compensation and is saved in the handset. A crooked lift makes no
+difference if the sensor is square to the DPV, or tilted only forward or only sideways. Tilted steeply both ways, heading and
+roll were up to 18 degrees out in tests. The heading also needs a compass calibration done in that mount, away from metal.
 
 The compass page has no DPV charge or signal bars. The DPV's line comes back at its bottom for any message about the DPV, such as NO
 DPV SIGNAL, and at 10% charge or less.

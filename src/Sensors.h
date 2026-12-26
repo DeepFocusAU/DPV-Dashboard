@@ -30,8 +30,9 @@ void sensorsBegin(bool freshWater, const CompassCalibration &compass, float save
 void sensorsSetWater(bool freshWater);
 void sensorsSetDirection(SensorDirection yArrow);  // Of the motion sensor. Keeps the compass calibration.
 void sensorsSetZero(const AttitudeZero &zero);  // Which attitude reads level. Not valid = the sensor's own.
-// Zeroes the attitude it is held in for the next 2 seconds, and uses it if that worked
+// Zeroes the attitude it is held in for the next 2 seconds, then waits for the nose to be lifted
 void sensorsStartZero();
+ZeroCapture::Step sensorsZeroStep();
 bool sensorsTakeZero(AttitudeZero &result);  // True once when it ends. result.valid is false if it failed.
 void sensorsStartCompassCalibration();
 // True once when a calibration ends. result.valid is false if it failed, and the

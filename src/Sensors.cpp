@@ -43,6 +43,7 @@ static bool calibrationFinished = false;
 static AttitudeZero zero;
 static bool zeroChanged = true;
 static volatile bool startZero = false;
+static volatile ZeroCapture::Step zeroStep = ZeroCapture::Off;
 static AttitudeZero finishedZero;
 static bool zeroFinished = false;
 static SurfacePressure surface;
@@ -166,10 +167,11 @@ static void stepMotion(SensorData &data, uint32_t now) {
     startZero = false;
     capture.start(now);
   }
-  if (capture.running() && !data.motionValid) {  // Nothing to measure with
+  if (capture.step() != ZeroCapture::Off && !data.motionValid) {  // Nothing to measure with
     capture.stop();
     endZero(AttitudeZero());
   }
+  zeroStep = capture.step();
   static DpvAttitude attitude;
   static CompassCalibrator calibrator;
   static MovementDetector movement;
@@ -219,9 +221,8 @@ static void stepMotion(SensorData &data, uint32_t now) {
   }
 
   accel = toHandset(accel);
-  capture.add(accel);
   AttitudeZero captured;
-  if (capture.finish(now, captured)) endZero(captured);
+  if (capture.add(accel, now, captured)) endZero(captured);
 
   static SensorDirection used = SensorYForward;
   static Levelling levelling;
@@ -277,6 +278,8 @@ void sensorsSetZero(const AttitudeZero &wanted) {
 }
 
 void sensorsStartZero() { startZero = true; }
+
+ZeroCapture::Step sensorsZeroStep() { return zeroStep; }
 
 bool sensorsTakeZero(AttitudeZero &result) {
   portENTER_CRITICAL(&lock);
