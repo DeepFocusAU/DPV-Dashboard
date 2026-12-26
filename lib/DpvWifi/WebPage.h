@@ -170,23 +170,50 @@ $('file').onchange=async()=>{
   const text=new TextDecoder('latin1').decode(await f.arrayBuffer()),m=text.match(new RegExp('DPV'+'FW\\|([^|]{1,40})\\|([^|]{1,40})\\|([^|]{1,40})\\|'));
   if(!m)return say('fileMsg','This is not DPV firmware, or it is too old to have Wi-Fi updates','bad');
   if(m[1]!=board.board)return say('fileMsg','This is for another board: '+m[1]+'. This one is '+board.board,'bad');
-  fw=f;$('load').disabled=false;
+  fw=f;$('file').dataset.version=m[3];$('load').disabled=false;
   const other=m[2]!=board.build;
   if(other)$('load').textContent='Load '+m[2]+' instead';
   say('fileMsg','Loads '+m[2]+' '+m[3]+' over '+board.build+' '+board.version+(other?'. That is a different version of the firmware: check that you want it.':''),other?'bad':'mut');
 };
 $('load').onclick=async()=>{
   if(!fw||busy)return;
-  try{await post('/api/check')}catch(e){return say('fileMsg',e.message,'bad')}
+  try{await post('/api/check');await status()}catch(e){return say('fileMsg',e.message,'bad')}
   busy=true;$('load').disabled=$('file').disabled=true;$('bar').hidden=false;
   const bar=$('bar').firstChild,x=new XMLHttpRequest();
   const end=(text,cls)=>{busy=false;$('load').disabled=$('file').disabled=false;$('bar').hidden=true;bar.style.width=0;say('fileMsg',text,cls)};
-  // A weak signal can stop it for good, so give up after 20 seconds without progress
-  let last=Date.now();const watch=setInterval(()=>{if(Date.now()-last>20000)x.abort()},1000);
+  // A weak signal can stop it for good, so give up after 20 seconds without progress. Once all is
+  // sent, some of it may still be waiting in this device, and the board takes time to write it.
+  let last=Date.now(),all=false;const watch=setInterval(()=>{if(Date.now()-last>(all?120000:20000))x.abort()},1000);
   x.onloadend=()=>clearInterval(watch);
-  x.upload.onprogress=e=>{last=Date.now();const p=Math.round(e.loaded*100/e.total);bar.style.width=p+'%';say('fileMsg',p<100?p+'%':'Checking…')};
-  x.onload=()=>x.status==200?end('Loaded. The board restarts with it, and Wi-Fi is off again. Leave it on for at least 10 seconds: if the new firmware does not run that long, the old one comes back.','ok'):end(x.responseText,'bad');
-  x.onerror=x.onabort=()=>end('Interrupted. The old firmware is still running. Move closer and try again.','bad');
+  x.upload.onprogress=e=>{last=Date.now();const p=Math.round(e.loaded*100/e.total);all=p==100;bar.style.width=p+'%';say('fileMsg',all?'Sent. The board is writing and checking it…':p+'%')};
+  x.onload=()=>x.status==200?outcome(true):end(x.responseText,'bad');
+  x.onerror=x.onabort=()=>outcome(false);
+  // The connection can drop although the board got everything, so ask the board what it runs.
+  // It doesn't answer while it is loading, and turns Wi-Fi on again after a load.
+  const before=board,version=$('file').dataset.version;
+  const outcome=async loaded=>{
+    const until=Date.now()+90000;
+    say('fileMsg',loaded?'Loaded. Waiting for the board to restart…':'The connection dropped. Asking the board what it runs…');
+    while(Date.now()<until){
+      await new Promise(done=>setTimeout(done,1500));
+      const stop=new AbortController(),late=setTimeout(()=>stop.abort(),4000);
+      let s=null;
+      try{s=await(await fetch('/api/status',{signal:stop.signal})).json()}catch(e){}
+      clearTimeout(late);
+      if(!s)continue;
+      if(s.boot===before.boot){
+        if(loaded)continue;
+        return end('Not loaded. '+s.version+' is still running. Move closer and try again.','bad');
+      }
+      if(s.version!=version)return end('The board restarted, but runs '+s.version+' and not '+version+'. If '+version+' was loaded, it did not run for 10 seconds and the board went back.','bad');
+      if(s.confirmed===false){say('fileMsg',version+' has started. Checking that it keeps running…');continue}
+      end('Loaded. The board now runs '+version+'. Reload this page to use the new one.','ok');
+      return status();
+    }
+    const look=' Turn its Wi-Fi on and reload this page: the version it runs is at the top.';
+    if(loaded)end('Loaded and checked, but the board has not answered since it restarted, so it is not known whether '+version+' runs.'+look,'bad');
+    else end('The connection dropped and the board does not answer, so it is not known whether '+version+' was loaded.'+look,'bad');
+  };
   x.open('POST','/api/firmware');
   x.setRequestHeader('X-DPV-Password',$('key').value.trim());x.setRequestHeader('Content-Type','application/octet-stream');
   x.send(fw);

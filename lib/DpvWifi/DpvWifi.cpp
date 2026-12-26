@@ -19,6 +19,7 @@ static const char MARK[] = "DPVFW|" DPV_BOARD "|" DPV_BUILD "|" DPV_VERSION "|";
 
 static const uint32_t JOIN_MS = 15000;
 static const uint32_t UNUSED_MS = 10 * 60000;
+static const uint32_t RESUMED_MS = 2 * 60000;
 static const uint32_t CONFIRM_MS = 10000;
 static const size_t SHORTEST_PASSWORD = 8;  // Needed by Wi-Fi's own security
 static const size_t LONGEST_PASSWORD = sizeof(DpvWifiStatus::password) - 1;  // To fit the screens
@@ -27,6 +28,7 @@ static const uint32_t FASTER_MHZ = 160;
 
 static WebServer server(80);
 static DpvMarkFinder finder;
+static bool confirmed = false;  // This firmware has run for long enough to stay
 static volatile bool passwordRefused = false;  // Set by the Wi-Fi library's own task
 
 static void onDisconnected(arduino_event_id_t, arduino_event_info_t info) {
@@ -43,7 +45,6 @@ const char *dpvFirmwareVersion() { return DPV_VERSION; }
 extern "C" bool verifyRollbackLater() { return true; }
 
 void dpvFirmwareRunning(uint32_t now) {
-  static bool confirmed = false;
   if (confirmed || now < CONFIRM_MS) return;
   confirmed = true;
   esp_ota_img_states_t state;
@@ -97,6 +98,18 @@ static std::string makePassword() {
   if (!p.begin("wifi", false) || !p.putString("page", made.c_str())) Serial.println("ERROR: page password not saved");
   p.end();
   return made;
+}
+
+// Forgotten before Wi-Fi starts, so that a crash in it can't repeat
+bool DpvWifi::resumeWanted() {
+  if (_resumeChecked) return false;
+  _resumeChecked = true;
+  Preferences p;
+  if (!p.begin("wifi", false)) return false;
+  const bool wanted = p.getBool("resume", false);
+  if (wanted) p.putBool("resume", false);
+  p.end();
+  return wanted;
 }
 
 void DpvWifi::start() {
@@ -158,7 +171,8 @@ void DpvWifi::serve() {
   IPAddress address = _status.own ? WiFi.softAPIP() : WiFi.localIP();
   copy(_status.address, ("http://" + address.toString()).c_str());
   _status.phase = WifiOn;
-  _usedAt = millis();
+  _usedAt = millis() - (_resumed ? UNUSED_MS - RESUMED_MS : 0);
+  _resumed = false;
   // The password is not printed: a USB log may be kept or shared
   Serial.printf("Wi-Fi: on %s, open %s or http://%s.local\n", _status.network, _status.address, local.c_str());
 }
@@ -180,6 +194,10 @@ void DpvWifi::stop() {
 }
 
 void DpvWifi::loop() {
+  if (resumeWanted() && !active()) {
+    _resumed = true;
+    start();
+  }
   if (!active()) return;
   if (_status.phase == WifiJoining) {
     if (WiFi.status() == WL_CONNECTED) serve();
@@ -244,6 +262,8 @@ void DpvWifi::addPages() {
 void DpvWifi::sendStatus() {
   std::string j = "{\"kind\":" + dpvJsonText(_kind) + ",\"name\":" + dpvJsonText(_name) + ",\"board\":\"" DPV_BOARD
                   "\",\"build\":\"" DPV_BUILD "\",\"version\":\"" DPV_VERSION "\"";
+  static const uint32_t boot = esp_random();  // Tells the page that it has restarted
+  j += ",\"boot\":" + std::to_string(boot) + ",\"confirmed\":" + (confirmed ? "true" : "false");
   j += ",\"own\":" + std::string(_status.own ? "true" : "false") + ",\"network\":" + dpvJsonText(_status.network);
   j += ",\"rssi\":" + std::to_string(status().rssi);
   j += ",\"useHome\":" + std::string(_useHome ? "true" : "false") + ",\"home\":" + dpvJsonText(_homeName);
@@ -352,7 +372,11 @@ void DpvWifi::finishFirmware() {
   }
   note("New firmware loaded, restarting");
   _host.loading(_status);
+  Preferences p;
+  if (p.begin("wifi", false)) p.putBool("resume", true);
+  p.end();
   reply(200, "Loaded. Restarting.");
+  server.client().stop();
   delay(1000);  // For the reply to go out
   ESP.restart();
 }
