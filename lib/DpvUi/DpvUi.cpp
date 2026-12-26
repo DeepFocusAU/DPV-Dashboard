@@ -685,7 +685,7 @@ static void compassTape(Canvas &c, int y, const DpvModel &m, int locked, bool tu
     if (fabsf(offset) > 90) continue;  // Off the screen
     float x = cx + offset * pixelsPerDegree;
     if (mark % 45) c.line(x, y + 7, x, y + 17, 3, INK_GREY);
-    else c.text((int)(x + 0.5f), y + 3, NAMES[mark / 45], fontHeading, !mark ? INK_RED : mark % 90 ? INK_LABEL : INK_WHITE, AlignCentre);
+    else c.text((int)(x + 0.5f), y + 3, NAMES[mark / 45], fontHeading, mark ? INK_WHITE : INK_RED, AlignCentre);
   }
   // The N is red, as the centre line is. So a line that would cross it is only drawn above and below.
   const float north = cx + (fmodf(540 - m.heading, 360) - 180) * pixelsPerDegree;
