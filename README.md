@@ -185,6 +185,9 @@ switches between Metric and Stupid (feet and miles). Heading shows `--` until th
 calibrated: choose Compass, then turn the handset slowly through every direction for 30 seconds,
 mounted as it will be used.
 
+The DPV power page shows range, water temperature, volts, amps, watts, Wh left and used, and range at full speed.
+Single or Doubles, which range depends on, is in settings only.
+
 On the main page a thick bar shows the horizon. It tilts with roll and moves with pitch behind an amber dot, a pixel a
 degree up to 30. It is white within 5 degrees of level, red when rolled left and green when rolled right.
 

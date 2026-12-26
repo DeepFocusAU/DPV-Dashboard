@@ -1981,6 +1981,13 @@ static void screenshots() {
   shot("u-power", ui, m, s);
   s.diveMode = DiveDoubles; wide.wattHoursUsed = 2999;
   shot("v-power-extreme", ui, wide, s);
+  {
+    DpvModel most = wide;  // 14 cells full, and every figure at its widest
+    most.volts = 58.8f; most.amps = 50; most.wattHoursLeft = 3999; most.wattHoursUsed = 6553;
+    shot("v-power-most", ui, most, s);
+    most.banner = "NO DEPTH SENSOR"; most.depthValid = false; most.amps = -50.5f;
+    shot("v-power-most-alarm", ui, most, s);
+  }
   shot("w-power-no-signal", ui, lost, s);
 
   {

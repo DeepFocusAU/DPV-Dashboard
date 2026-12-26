@@ -527,35 +527,19 @@ static void signalBars(Canvas &c, int x, int y, int bars) {
 }
 
 // The top of the main and power pages: a label at each end and, with equal gaps between
-// them, water temperature, the DPV's signal and the handset's battery. y is the top of the
-// labels, which are smaller with a temperature to make room.
-static void topRow(Canvas &c, int y, const char *left, const char *right, const DpvModel &m, const DpvSettings &s,
-                   bool temperature, Ink rightInk = INK_LABEL) {
-  char text[16] = "";
-  if (temperature && m.depthValid) {
-    snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
-  } else if (temperature) {
-    snprintf(text, sizeof(text), "--");
-  }
+// them, the DPV's signal and the handset's battery. y is the top of the labels.
+static void topRow(Canvas &c, int y, const char *left, const char *right, const DpvModel &m, Ink rightInk = INK_LABEL) {
   const bool signal = m.signalBars >= 0, battery = m.handsetPercent >= 0;  // No battery when running from USB
-  const int textWidth = Canvas::textWidth(text, fontBody);
-  const Font &font = temperature ? fontSmall : fontBody;
-  const int icons = y + (font.capHeight - ICON_HEIGHT) / 2;
+  const int icons = y + (fontBody.capHeight - ICON_HEIGHT) / 2;
 
-  int x = 10 + c.text(10, y, left, font, INK_LABEL);
-  int space = 310 - c.text(310, y, right, font, rightInk, AlignRight) - x;
+  int x = 10 + c.text(10, y, left, fontBody, INK_LABEL);
+  int space = 310 - c.text(310, y, right, fontBody, rightInk, AlignRight) - x;
   int gaps = 1;
-  if (temperature) { space -= textWidth; gaps++; }
   if (signal) { space -= SIGNAL_WIDTH; gaps++; }
   if (battery) { space -= BATTERY_WIDTH; gaps++; }
   // The next gap, so that what doesn't divide evenly is spread over them
   auto gap = [&] { int g = space / gaps; space -= g; gaps--; return g; };
 
-  if (temperature) {
-    x += gap();
-    c.text(x, y - 2, text, fontBody, INK_WHITE);
-    x += textWidth;
-  }
   if (signal) {
     x += gap();
     signalBars(c, x, icons, m.signalBars);
@@ -694,6 +678,22 @@ static void compassTape(Canvas &c, int y, const DpvModel &m, int locked, bool tu
   c.line(cx, y, cx, y + 24, 3, INK_RED);
 }
 
+// Under the top row: the two main figures of a page, standing on the same line, in the largest
+// sizes that fit side by side
+static void topFigures(Canvas &c, int top, int baseline, const char *left, const char *right, Ink rightInk) {
+  static const Font *const SIZES[][2] = {{&fontGiant, &fontHero}, {&fontGiant, &fontBig}, {&fontGiant, &fontMiddle},
+                                         {&fontHero, &fontHero}, {&fontHero, &fontBig}, {&fontHero, &fontMiddle},
+                                         {&fontBig, &fontMiddle}, {&fontBig, &fontCardinal}};
+  const Font *const *size = nullptr;
+  for (const auto &pair : SIZES) {
+    size = pair;
+    if (baseline - pair[0]->capHeight < top + 17) continue;
+    if (Canvas::textWidth(left, *pair[0]) + figureWidth(right, *pair[1]) <= 298) break;
+  }
+  c.text(7, baseline - size[0]->capHeight, left, *size[0], INK_WHITE);
+  drawFigure(c, 313, baseline - size[1]->capHeight, right, *size[1], rightInk, AlignRight);
+}
+
 // Roll and pitch only: a thick bar for the horizon, that moves behind an amber dot for the
 // DPV. White near level, red rolled left and green rolled right. It stays within WIDE and
 // HIGH of the middle.
@@ -725,21 +725,11 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   const Layout &at = m.banner ? BELOW_BANNER : FULL;
   const int row = noDpv ? 134 : 120, figures = row + 66;
 
-  topRow(c, at.top, depthLabel(m, s), timeLabel(m), m, s, false, m.surfaced ? INK_GREEN : INK_LABEL);
+  topRow(c, at.top, depthLabel(m, s), timeLabel(m), m, m.surfaced ? INK_GREEN : INK_LABEL);
   char depth[16];
   formatDepth(m, s, depth, sizeof(depth));
   formatTime(m, text, sizeof(text));
-  // The largest sizes that fit side by side
-  static const Font *const SIZES[][2] = {{&fontGiant, &fontHero}, {&fontGiant, &fontBig}, {&fontGiant, &fontMiddle},
-                                         {&fontHero, &fontHero}, {&fontHero, &fontBig}, {&fontHero, &fontMiddle}, {&fontBig, &fontMiddle}, {&fontBig, &fontCardinal}};
-  const Font *const *size = nullptr;
-  for (const auto &pair : SIZES) {
-    size = pair;
-    if (at.figures - pair[0]->capHeight < at.top + 17) continue;
-    if (Canvas::textWidth(depth, *pair[0]) + figureWidth(text, *pair[1]) <= 298) break;
-  }
-  c.text(7, at.figures - size[0]->capHeight, depth, *size[0], INK_WHITE);
-  drawFigure(c, 313, at.figures - size[1]->capHeight, text, *size[1], timeInk(m), AlignRight);
+  topFigures(c, at.top, at.figures, depth, text, timeInk(m));
 
   compassTape(c, at.tape, m, _lockedHeading, _turnRight);
 
@@ -787,37 +777,59 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   }
 }
 
+// Three texts across the page. The middle one moves aside if one next to it is wide.
+static void threeAcross(Canvas &c, int y, const char *const texts[3], const Font &font, const Ink inks[3]) {
+  static const int LEFT = 8, RIGHT = 312, GAP = 8;
+  const int half = Canvas::textWidth(texts[1], font) / 2;
+  const int least = LEFT + Canvas::textWidth(texts[0], font) + GAP + half;
+  const int most = RIGHT - Canvas::textWidth(texts[2], font) - GAP - half;
+  int middle = Canvas::WIDTH / 2;
+  if (least > most) middle = (least + most) / 2;
+  else if (middle < least) middle = least;
+  else if (middle > most) middle = most;
+  c.text(LEFT, y, texts[0], font, inks[0]);
+  c.text(middle, y, texts[1], font, inks[1], AlignCentre);
+  c.text(RIGHT, y, texts[2], font, inks[2], AlignRight);
+}
+
+// Labels at y with their figures below, all three in the largest size that fits
+static void threeFigures(Canvas &c, int y, const char *const labels[3], const char *const texts[3], const Ink inks[3]) {
+  static const Ink LABELS[3] = {INK_LABEL, INK_LABEL, INK_LABEL};
+  threeAcross(c, y, labels, fontBody, LABELS);
+  static const Font *const SIZES[] = {&fontMiddle, &fontCardinal, &fontTitle};
+  const Font *font = nullptr;
+  for (const Font *f : SIZES) {
+    font = f;
+    int width = 0;
+    for (int i = 0; i < 3; i++) width += Canvas::textWidth(texts[i], *f);
+    if (width <= 304 - 2 * 10) break;
+  }
+  threeAcross(c, y + 18 + fontMiddle.capHeight - font->capHeight, texts, *font, inks);
+}
+
 // Everything about the DPV's battery and motor
 void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
-  struct Layout { int top, hero, middle, bottom; };
-  static const Layout FULL = {8, 26, 92, 155}, BELOW_BANNER = {30, 47, 104, 161};
-  const Layout &at = m.banner ? BELOW_BANNER : FULL;
-  char text[24];
-  auto large = [&](int x, int y, const char *label, Align align, Ink ink = INK_WHITE) {
-    c.text(x, y, label, fontSmall, INK_LABEL, align);
-    c.text(x, y + 17, text, fontLarge, ink, align);
-  };
+  char a[16], b[16], d[16];
+  topRow(c, m.banner ? 27 : 5, s.imperial ? "RANGE mi" : "RANGE km", s.imperial ? "TEMP \x7f" "F" : "TEMP \x7f" "C", m);
+  formatRange(m.rangeValid, m.rangeMetres, s, a, sizeof(a));
+  if (m.depthValid) snprintf(b, sizeof(b), "%ld", temperatureShown(m, s));
+  else snprintf(b, sizeof(b), "--");
+  topFigures(c, m.banner ? 27 : 5, m.banner ? 90 : 83, a, b, INK_WHITE);
 
-  topRow(c, at.top, s.imperial ? "RANGE mi" : "RANGE km", "DPV MODE", m, s, true);
-  formatRange(m.rangeValid, m.rangeMetres, s, text, sizeof(text));
-  c.text(8, at.hero, text, fontHero, INK_WHITE);
-  c.text(310, at.hero + 10, s.doubles() ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
+  const bool outside = m.dpvValid && s.cells && (m.volts < s.emptyVolts() || m.volts > s.fullVolts() * 1.012f);
+  const Ink inks[3] = {outside ? INK_RED : INK_WHITE, INK_WHITE, INK_WHITE}, white[3] = {INK_WHITE, INK_WHITE, INK_WHITE};
+  const char *const texts[3] = {a, b, d};
+  snprintf(a, sizeof(a), m.dpvValid ? "%.1f" : "--", m.volts);
+  snprintf(b, sizeof(b), m.dpvValid ? "%.1f" : "--", m.amps);
+  snprintf(d, sizeof(d), m.dpvValid ? "%ld" : "--", lroundf(m.volts * m.amps));
+  static const char *const NOW[3] = {"VOLTS", "AMPS", "WATTS"};
+  threeFigures(c, 99, NOW, texts, inks);
 
-  snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.volts);
-  bool outside = m.dpvValid && s.cells &&
-                 (m.volts < s.emptyVolts() || m.volts > s.fullVolts() * 1.012f);
-  large(10, at.middle, "VOLTS", AlignLeft, outside ? INK_RED : INK_WHITE);
-  snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.amps);
-  large(160, at.middle, "AMPS", AlignCentre);
-  snprintf(text, sizeof(text), m.dpvValid ? "%ld" : "--", lroundf(m.volts * m.amps));
-  large(310, at.middle, "WATTS", AlignRight);
-
-  snprintf(text, sizeof(text), m.leftValid ? "%d" : "--", (int)m.wattHoursLeft);
-  large(10, at.bottom, "LEFT Wh", AlignLeft);
-  snprintf(text, sizeof(text), m.dpvValid ? "%d" : "--", (int)m.wattHoursUsed);
-  large(160, at.bottom, "USED Wh", AlignCentre);
-  formatRange(m.maxRangeValid, m.maxRangeMetres, s, text, sizeof(text));
-  large(310, at.bottom, s.imperial ? "AT MAX mi" : "AT MAX km", AlignRight);
+  snprintf(a, sizeof(a), m.leftValid ? "%d" : "--", (int)m.wattHoursLeft);
+  snprintf(b, sizeof(b), m.dpvValid ? "%d" : "--", (int)m.wattHoursUsed);
+  formatRange(m.maxRangeValid, m.maxRangeMetres, s, d, sizeof(d));
+  static const char *const ENERGY[2][3] = {{"LEFT Wh", "USED Wh", "AT MAX km"}, {"LEFT Wh", "USED Wh", "AT MAX mi"}};
+  threeFigures(c, 158, ENERGY[s.imperial], texts, white);
 }
 
 // How well the DPV is heard. Large, to be read through a housing during a range test.
