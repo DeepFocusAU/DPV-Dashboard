@@ -143,6 +143,24 @@ static void testAttitude() {
   }
 }
 
+// A sensor turned in its mounting reads what a handset turned that much would, tilted or not
+static void testSensorDirection() {
+  for (int y = 0; y < SensorDirectionCount; y++) {
+    auto reads = [&](Vec3 handset) { return toBody(handset, y * 90, 0, 0); };
+    for (int h = 0; h < 360; h += 30) {
+      DpvAttitude a, flat;
+      for (int i = 0; i < 3; i++) {
+        a.update(turned(reads(toBody(UP, h, 25, -40)), (SensorDirection)y), Vec3(),
+                 turned(reads(toBody(FIELD, h, 25, -40)), (SensorDirection)y), 0.02f);
+        flat.update(reads(toBody(UP, h, 0, 0)), Vec3(), reads(toBody(FIELD, h, 0, 0)), 0.02f);
+      }
+      CHECK(angleBetween(a.heading(), h) < 0.2f && fabsf(a.pitch() - 25) < 0.2f && angleBetween(a.roll(), -40) < 0.2f);
+      CHECK(angleBetween(flat.heading(), h + y * 90) < 0.2f);  // West for north with the arrow to the left
+    }
+  }
+  static_assert(SENSOR_DIRECTIONS == SensorDirectionCount, "The setting has every direction");
+}
+
 static void testCalibration() {
   Vec3 magnet = {310, -220, 95}, stretch = {1.1f, 0.9f, 1.0f};
   auto disturbed = [&](Vec3 v) { return Vec3{v.x * stretch.x + magnet.x, v.y * stretch.y + magnet.y, v.z * stretch.z + magnet.z}; };
@@ -1842,6 +1860,7 @@ int main(int argc, char **argv) {
   testDiveTimer();
   testSurfacePressure();
   testAttitude();
+  testSensorDirection();
   testCalibration();
   testSignalBars();
   testFullSimulator();
