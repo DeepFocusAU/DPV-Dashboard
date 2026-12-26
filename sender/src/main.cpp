@@ -7,6 +7,9 @@
   With DPV_BUTTON_PIN, the screen turns off 5 minutes after the last press. A press
   turns it on again, or changes its page. Readings are sent all the time.
 
+  Wi-Fi, for new firmware and calibration from a web page, is off until it is turned on: from the
+  display's settings menu, by holding the button for 2 seconds, or with "wifi" over USB.
+
   With DPV_BATTERY_SENSOR, an ACS758 and two resistors measure the battery. Over USB, "zero"
   calibrates zero amps, "volts 25.2" sets the volts to what a multimeter shows, "amps 8.4" does the
   same with an ammeter, "flip" swaps the current's direction, "cal" shows the calibration and "cal clear" removes it.
@@ -22,6 +25,9 @@
 #else
 #include <DpvBle.h>
 #endif
+#include <DpvForm.h>
+#include <DpvWifi.h>
+#include "Console.h"
 #include "ReadingSource.h"
 #ifdef DPV_BATTERY_SENSOR
 #include "BatterySource.h"
@@ -50,21 +56,22 @@ static DpvLoraSender radio(loraRadio);
 static DpvBleSender radio;
 #endif
 #ifdef DPV_RADIO_LORA
-#define RANGE_COMMANDS " | range long | range normal"
+#define COMMON_COMMANDS "Commands: sim on | sim off | wifi | charged | range long | range normal"
 #else
-#define RANGE_COMMANDS ""
+#define COMMON_COMMANDS "Commands: sim on | sim off | wifi | charged"
 #endif
 #ifdef DPV_BATTERY_SENSOR
 static BatterySource battery;
-static const char *COMMANDS = "Commands: sim on | sim off" RANGE_COMMANDS " | zero | volts 25.2 | amps 8.4 | flip | cal | cal clear"
+static const char *COMMANDS = COMMON_COMMANDS " | zero | volts 25.2 | amps 8.4 | flip | cal | cal clear"
 #ifdef DPV_ADS1115
                               " | ads | inputs 0 1"
 #endif
     ;
 #else
 static NoSensorSource battery;
-static const char *COMMANDS = "Commands: sim on | sim off" RANGE_COMMANDS;
+static const char *COMMANDS = COMMON_COMMANDS;
 #endif
+Console console;
 static SimulatedSource simulated;
 static ReadingSource *source = &battery;
 
@@ -83,7 +90,7 @@ static void setLongRange(bool on) {
   p.end();
   bool ok = radio.setLongRange(on);
   timer.start(millis() + 300, dpvLoraRange(on));  // The handset changes over first
-  Serial.printf("Radio range %s%s\n", on ? "LONG" : "normal", ok ? "" : "  ERROR: radio did not start correctly");
+  console.printf("Radio range %s%s\n", on ? "LONG" : "normal", ok ? "" : "  ERROR: radio did not start correctly");
 }
 
 static bool loadLongRange() {
@@ -124,10 +131,91 @@ static void setSimulator(bool on) {
   if (wanted == source) return;  // Commands are repeated
   source = wanted;
   source->start();
-  Serial.printf("Simulator %s\n", on ? "ON" : "off");
+  console.printf("Simulator %s\n", on ? "ON" : "off");
+}
+
+static void resetEnergy() {
+  source->resetEnergy();
+  console.println("Energy count reset");
+}
+
+// The web page
+class SenderPage : public DpvWifiHost {
+  public:
+    std::string settings() override {
+      DpvForm form;
+#ifdef DPV_RADIO_LORA
+      form.choice("Sender", "range", "Radio range, until a paired handset sets its own", radio.longRange(), {{0, "Normal"}, {1, "Long"}});
+#endif
+      form.choice("Sender", "simulator", "Simulator", source == &simulated, {{0, "Off"}, {1, "On"}});
+      return form.json();
+    }
+
+    std::string save(const DpvFormValues &values) override {
+      for (const auto &v : values) {
+        bool known = v.first == "simulator";
+#ifdef DPV_RADIO_LORA
+        known = known || v.first == "range";
+#endif
+        if (!known || (v.second != "0" && v.second != "1")) return "Can't set " + v.first + " to " + v.second;
+      }
+      for (const auto &v : values) {
+        if (v.first == "simulator") setSimulator(v.second == "1");
+#ifdef DPV_RADIO_LORA
+        else setLongRange(v.second == "1");
+#endif
+      }
+      return "";
+    }
+
+    std::string live() override {
+      char text[96];
+      const bool noSensor = reading.flags & DPV_FLAG_NO_SENSOR;
+      snprintf(text, sizeof(text), noSensor ? "No sensor" : "%.2f V   %.1f A   %.1f Wh used%s", reading.centivolts / 100.0f,
+               reading.deciamps / 10.0f, reading.deciWattHours / 10.0f, source == &simulated ? "   simulated" : "");
+      return "{\"reading\":" + dpvJsonText(text) + ",\"log\":" + dpvJsonText(console.recent()) +
+             // The command, what its button says, and the unit of what is typed for it, if anything is
+             ",\"tools\":[[\"charged\",\"Reset charge count, battery full\",\"\"]"
+#ifdef DPV_BATTERY_SENSOR
+             ",[\"zero\",\"Zero the amps, motor off\",\"\"],[\"volts\",\"Set volts\",\"V on a multimeter\"]"
+             ",[\"amps\",\"Set amps\",\"A on an ammeter\"],[\"flip\",\"Swap the current's direction\",\"\"]"
+             ",[\"cal\",\"Show calibration\",\"\"],[\"cal clear\",\"Clear calibration\",\"\"]"
+#ifdef DPV_ADS1115
+             ",[\"ads\",\"Show ADS1115 inputs\",\"\"],[\"inputs\",\"Set ADS1115 inputs\",\"amps then volts, 0 1\"]"
+#endif
+#endif
+             "]}";
+    }
+
+    std::string command(const std::string &text) override;
+
+    const char *refusesFirmware() override {
+      bool running = source == &battery && (reading.flags & DPV_FLAG_MOTOR_ON);
+      return running ? "Stop the motor first" : nullptr;
+    }
+
+    void loading(const DpvWifiStatus &wifi) override {
+#ifndef DPV_RADIO_LORA
+      if (wifi.percent == 0) radio.pause();  // They share an antenna
+#endif
+#ifdef DPV_HAS_SCREEN
+      status.wifi = wifi;
+      senderScreenShow(status);
+#else
+      (void)wifi;
+#endif
+    }
+};
+static SenderPage page;
+static DpvWifi wifi(page, "sender");
+
+static void setWifi(bool on) {
+  if (on) wifi.start();
+  else wifi.stop();
 }
 
 #ifdef DPV_BUTTON_PIN
+static const uint32_t HOLD_MS = 2000;
 static const uint32_t SCREEN_ON_MS = 5 * 60000;
 static bool screenOn = true;
 static uint32_t pressedAt = 0;
@@ -135,11 +223,13 @@ static uint32_t pressedAt = 0;
 static void readButton() {
   static bool wasDown = false;
   static uint32_t changedAt = 0;
+  static bool held = false;
   uint32_t now = millis();
   bool down = digitalRead(DPV_BUTTON_PIN) == LOW;
   if (down != wasDown && now - changedAt > 30) {  // Contacts bounce
     wasDown = down;
     changedAt = now;
+    held = false;
     if (down) {
       pressedAt = now;
       if (screenOn) senderScreenNextPage();
@@ -147,9 +237,55 @@ static void readButton() {
       senderScreenShow(status);
     }
   }
+  if (down && wasDown && !held && now - pressedAt > HOLD_MS) {
+    held = true;
+    setWifi(!wifi.active());
+  }
+  if (wifi.active()) {  // Its address is needed, however it was turned on
+    if (!screenOn) senderScreenPower(screenOn = true);
+    if (!down) pressedAt = now;
+  }
   if (screenOn && now - pressedAt > SCREEN_ON_MS) senderScreenPower(screenOn = false);
 }
 #endif
+
+static void runCommand(String line) {
+  line.trim();
+#ifdef DPV_ADS1115
+  int first, second;
+#endif
+  if (line == "sim on") setSimulator(true);
+  else if (line == "sim off") setSimulator(false);
+#ifdef DPV_RADIO_LORA
+  else if (line == "range long") setLongRange(true);  // Until a paired handset sets it again
+  else if (line == "range normal") setLongRange(false);
+#endif
+#ifdef DPV_BATTERY_SENSOR
+  else if (line == "zero" || line.startsWith("volts ") || line.startsWith("amps ")) {
+    if (source != &battery) console.println("Type sim off first, and wait a few seconds");
+    else if (line == "zero") battery.startZeroCalibration();
+    else if (line[0] == 'v') battery.calibrateVolts(line.substring(6).toFloat());
+    else battery.calibrateAmps(line.substring(5).toFloat());
+  }
+  else if (line == "flip") battery.flipDirection();
+  else if (line == "cal") battery.printCalibration();
+  else if (line == "cal clear") battery.clearCalibration();
+#ifdef DPV_ADS1115
+  else if (line == "ads") battery.printInputs();
+  else if (sscanf(line.c_str(), "inputs %d %d", &first, &second) == 2) battery.setInputs(first, second);
+#endif
+#endif
+  else if (line == "charged") resetEnergy();
+  else if (line == "wifi") setWifi(!wifi.active());
+  else if (!line.isEmpty()) console.println(COMMANDS);
+}
+
+std::string SenderPage::command(const std::string &text) {
+  if (text == "wifi") return "Turn Wi-Fi off at the sender";  // It could not send a reply
+  console.printf("> %.40s\n", text.c_str());
+  runCommand(text.c_str());
+  return "Done";
+}
 
 static void readSerial() {
   static String line;
@@ -159,32 +295,7 @@ static void readSerial() {
       if (line.length() < 32) line += c;
       continue;
     }
-    line.trim();
-#ifdef DPV_ADS1115
-    int first, second;
-#endif
-    if (line == "sim on") setSimulator(true);
-    else if (line == "sim off") setSimulator(false);
-#ifdef DPV_RADIO_LORA
-    else if (line == "range long") setLongRange(true);  // Until a paired handset sets it again
-    else if (line == "range normal") setLongRange(false);
-#endif
-#ifdef DPV_BATTERY_SENSOR
-    else if (line == "zero" || line.startsWith("volts ") || line.startsWith("amps ")) {
-      if (source != &battery) Serial.println("Type sim off first, and wait a few seconds");
-      else if (line == "zero") battery.startZeroCalibration();
-      else if (line[0] == 'v') battery.calibrateVolts(line.substring(6).toFloat());
-      else battery.calibrateAmps(line.substring(5).toFloat());
-    }
-    else if (line == "flip") battery.flipDirection();
-    else if (line == "cal") battery.printCalibration();
-    else if (line == "cal clear") battery.clearCalibration();
-#ifdef DPV_ADS1115
-    else if (line == "ads") battery.printInputs();
-    else if (sscanf(line.c_str(), "inputs %d %d", &first, &second) == 2) battery.setInputs(first, second);
-#endif
-#endif
-    else if (!line.isEmpty()) Serial.println(COMMANDS);
+    runCommand(line);
     line = "";
   }
 }
@@ -216,7 +327,7 @@ void setup() {
 #else
   bool ok = radio.begin(reading.senderId);
 #endif
-  Serial.printf("\nDPV SENDER, id %04X\n", reading.senderId);
+  Serial.printf("\nDPV SENDER, id %04X, firmware %s %s\n", reading.senderId, dpvFirmwareBuild(), dpvFirmwareVersion());
   if (!ok) Serial.println("ERROR: radio did not start correctly");
 #ifdef DPV_HAS_SCREEN
   Serial.println(screenOk ? "Screen started" : "ERROR: screen not answering");
@@ -246,12 +357,12 @@ void loop() {
 #ifdef DPV_RADIO_LORA
     if (command.type == DPV_COMMAND_LONG_RANGE) setLongRange(command.value == 1);
 #endif
+    if (command.type == DPV_COMMAND_WIFI) setWifi(command.value == 1);
     static uint8_t lastResetToken = 0;
     if (command.type == DPV_COMMAND_SIMULATOR) setSimulator(command.value == 1);
     if (command.type == DPV_COMMAND_RESET_ENERGY && command.value != lastResetToken) {
       lastResetToken = command.value;
-      source->resetEnergy();
-      Serial.println("Energy count reset");
+      resetEnergy();
     }
   }
   readSerial();
@@ -261,9 +372,20 @@ void loop() {
 #endif
 
   uint32_t now = millis();
+  wifi.loop(now);
+  dpvFirmwareRunning(now);
+#ifdef DPV_HAS_SCREEN
+  static DpvWifiPhase shownPhase = WifiOff;
+  status.wifi = wifi.status();
+  if (status.wifi.phase != shownPhase) {  // Not only at the next reading
+    shownPhase = status.wifi.phase;
+    senderScreenShow(status);
+  }
+#endif
   if (readingDue(now)) {
     reading.sequence++;
     source->read(reading, now - lastReadingAt);
+    if (wifi.active()) reading.flags |= DPV_FLAG_WIFI;
     lastReadingAt = now;
     bool ok = radio.publish(reading);
     Serial.printf("seq %u  %.2f V  %.1f A  %.1f Wh%s%s%s\n", reading.sequence,

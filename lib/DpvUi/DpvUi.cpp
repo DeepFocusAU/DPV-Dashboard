@@ -10,9 +10,9 @@ static const uint32_t MENU_IDLE_DIVING_MS = 15000;  // Settings hide depth and t
 static const int BANNER_HEIGHT = 22;  // Pages use this space when there is no banner
 static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "DPV", "Handset",
-    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles", "Radio range",
+    "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles", "Radio range", "DPV sender Wi-Fi",
     "Single, use", "Single, cruise", "Single, max", "Doubles, use", "Doubles, cruise", "Doubles, max",
-    "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Back"};
+    "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Wi-Fi", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
@@ -36,6 +36,7 @@ static DpvUi::Menu menuOf(DpvUi::Item item) {
     case DpvUi::ItemHandsetMenu: return DpvUi::MenuTop;
     case DpvUi::ItemPair:
     case DpvUi::ItemRange:
+    case DpvUi::ItemSenderWifi:
     case DpvUi::ItemResetCharge:
     case DpvUi::ItemCapacity:
     case DpvUi::ItemCells:
@@ -101,12 +102,6 @@ static int stepDigit(int value, const Digits &d, int digit) {
 static bool isUse(DpvUi::Item item) { return item == DpvUi::ItemSingle || item == DpvUi::ItemDoubles; }
 // Which of a pair of settings an item is
 static bool isDoubles(DpvUi::Item item) { return menuOf(item) == DpvUi::MenuDoubles; }
-
-// The batteries to choose from, after not set. Then come the lithium packs.
-struct BatteryChoice { BatteryType type; uint8_t cells; };
-static const BatteryChoice BATTERIES[] = {{BatteryNimh, 34}, {BatteryNimh, 22}, {BatteryNimh, 20},
-                                          {BatteryLeadAcid, 12}, {BatteryLeadAcid, 6}};
-static const int BATTERY_COUNT = sizeof(BATTERIES) / sizeof(BATTERIES[0]);
 
 static void stepBattery(DpvProfile &p) {
   int next = 0;
@@ -220,6 +215,11 @@ UiActions DpvUi::handle(UiEvent event, DpvSettings &settings, const DpvModel &mo
       _showResult = actions.resetCharge = _confirming;
       _confirming = !_confirming;
       break;
+    case ItemWifi: actions.wifi = model.wifiAllowed; break;
+    case ItemSenderWifi:
+      if (!model.wifiAllowed || model.signalLost || model.senderWifiAsking) break;
+      actions.senderWifi = _showResult = true;
+      break;
     case ItemCompass:
       if (model.compass != CompassNoSensor && model.compass != CompassCalibrating) actions.calibrateCompass = true;
       break;
@@ -312,6 +312,14 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       if (_confirming) text = m.signalLost ? "No signal" : "Press again";
       else if (_showResult) text = m.resettingCharge ? "Sending..." : m.chargeResetFailed ? "Failed" : "Done";
       else if (m.signalLost) text = "No signal";
+      break;
+    case ItemWifi: text = m.wifiAllowed ? "Off" : "Surface only"; break;
+    case ItemSenderWifi:
+      if (m.senderWifiAsking) text = "Sending...";
+      else if (m.signalLost) text = "No signal";
+      else if (!m.wifiAllowed) text = "Surface only";
+      else if (m.senderWifiFailed && _showResult && item == _item) text = "Failed";
+      else text = m.senderWifi ? "On" : "Off";
       break;
     case ItemCapacity:
       if (edited || s.capacityWh) { snprintf(out, size, edited ? "%04u Wh" : "%u Wh", s.capacityWh); return; }
@@ -863,6 +871,42 @@ void DpvUi::renderAttitude(Canvas &c, const DpvModel &m, const DpvSettings &s) c
   labelled(c, 310, at.rollPitch, "PITCH", text, AlignRight);
 
   compassTape(c, 193 + extra, m, _lockedHeading, _turnRight);
+}
+
+void DpvUi::renderWifi(Canvas &c, const DpvWifiStatus &w, const char *version) {
+  char text[48];
+  c.clear();
+  auto row = [&](int y, const char *label, const char *value, const Font &font = fontLarge) {
+    c.text(10, y, label, fontSmall, INK_LABEL);
+    // Too wide for the screen in the large size
+    c.text(10, y + 17, value, Canvas::textWidth(value, font) > Canvas::WIDTH - 20 ? fontBody : font, INK_WHITE);
+  };
+  if (w.phase == WifiLoading) {
+    c.text(160, 50, "LOADING FIRMWARE, %", fontBody, INK_WHITE, AlignCentre);
+    snprintf(text, sizeof(text), "%d", w.percent);
+    c.text(160, 85, text, fontHero, INK_WHITE, AlignCentre);
+    c.roundRect(20, 150, 280, 12, 6, INK_DIM);
+    int width = 280 * w.percent / 100;
+    if (width > 0) c.roundRect(20, 150, width < 12 ? 12 : width, 12, 6, INK_GREEN);
+    c.text(160, 185, "Don't turn the handset off", fontBody, INK_AMBER, AlignCentre);
+    return;
+  }
+  c.text(310, 8, version, fontSmall, INK_LABEL, AlignRight);
+  if (w.phase == WifiJoining) {
+    row(8, "JOINING WI-FI", w.network);
+    c.text(10, 70, "Up to 15 seconds", fontBody, INK_WHITE);
+  } else {
+    row(8, w.own ? "1. JOIN THIS WI-FI" : "ON WI-FI", w.network);
+    row(64, w.own ? "2. OPEN IN A BROWSER" : "OPEN IN A BROWSER", w.address);
+    row(120, "PASSWORD", w.password);
+    if (!w.own) {
+      snprintf(text, sizeof(text), "%d dBm", w.rssi);
+      c.text(310, 120, "SIGNAL", fontSmall, INK_LABEL, AlignRight);
+      c.text(310, 142, text, fontBody, w.rssi < -75 ? INK_AMBER : INK_WHITE, AlignRight);
+    }
+    c.text(10, 182, w.message, fontBody, INK_AMBER);
+  }
+  c.text(160, 218, "SELECT turns Wi-Fi off", fontBody, INK_WHITE, AlignCentre);
 }
 
 void DpvUi::renderSettings(Canvas &c, const DpvModel &m, const DpvSettings &s) const {

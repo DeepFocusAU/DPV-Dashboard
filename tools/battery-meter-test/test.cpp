@@ -1,8 +1,10 @@
 // Runs the sender's battery code against a pretend ACS758 and divider. Build and run with run.sh
 #include "../../sender/src/BatterySource.h"
+#include "../../sender/src/Console.h"
 #include <Preferences.h>
 
 FakeSerial Serial;
+Console console;
 std::map<std::string, float> savedValues;
 int saves = 0;
 static int failures = 0;

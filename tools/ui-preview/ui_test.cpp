@@ -8,11 +8,14 @@
 #include <DpvLoraDisplay.h>
 #include <DpvSendTimer.h>
 #include <DpvUi.h>
+#include <DpvFirmwareMark.h>
+#include <SettingsForm.h>
 #include <SurfacePressure.h>
 #include <initializer_list>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <algorithm>
 #include <set>
 #include <string>
 
@@ -22,6 +25,17 @@ static int failures = 0;
 static uint16_t pixels[Canvas::WIDTH * Canvas::HEIGHT];
 static Canvas canvas(pixels, 0, Canvas::HEIGHT);
 static std::string folder;
+
+static void writeShot(const char *name) {
+  FILE *f = fopen((folder + "/" + name + ".ppm").c_str(), "wb");
+  if (!f) { printf("Can't write to %s\n", folder.c_str()); failures++; return; }
+  fprintf(f, "P6 %d %d 255\n", Canvas::WIDTH, Canvas::HEIGHT);
+  for (uint16_t c : pixels) {
+    uint8_t rgb[3] = {(uint8_t)((c >> 11) * 255 / 31), (uint8_t)(((c >> 5) & 63) * 255 / 63), (uint8_t)((c & 31) * 255 / 31)};
+    fwrite(rgb, 1, 3, f);
+  }
+  fclose(f);
+}
 
 static void shot(const char *name, const DpvUi &ui, const DpvModel &m, const DpvSettings &s) {
   ui.render(canvas, m, s);
@@ -34,14 +48,7 @@ static void shot(const char *name, const DpvUi &ui, const DpvModel &m, const Dpv
     CHECK(!memcmp(strip, pixels + top * Canvas::WIDTH, sizeof(strip)));
   }
 
-  FILE *f = fopen((folder + "/" + name + ".ppm").c_str(), "wb");
-  if (!f) { printf("Can't write to %s\n", folder.c_str()); failures++; return; }
-  fprintf(f, "P6 %d %d 255\n", Canvas::WIDTH, Canvas::HEIGHT);
-  for (uint16_t c : pixels) {
-    uint8_t rgb[3] = {(uint8_t)((c >> 11) * 255 / 31), (uint8_t)(((c >> 5) & 63) * 255 / 63), (uint8_t)((c & 31) * 255 / 31)};
-    fwrite(rgb, 1, 3, f);
-  }
-  fclose(f);
+  writeShot(name);
 }
 
 // Presses the buttons needed to select an item, in whichever menu it is. Returns how many.
@@ -1058,6 +1065,145 @@ static void testLongRange() {
   CHECK(link3.takePaired(paired) && paired == 0xA001 && link3.longRange());
 }
 
+// The handset turns the sender's Wi-Fi on and off, and keeps asking until the sender reports it
+static void testSenderWifi() {
+  FakeRadio r;
+  DpvLoraDisplay link(r);
+  uint32_t now = 1000;
+  uint16_t sequence = 0;
+  auto second = [&](uint8_t flags) {
+    r.hear(0xA001, ++sequence, -90, flags);
+    for (int i = 0; i < 100; i++) link.update(now += 10);
+  };
+  link.setPaired(0xA001);
+  link.begin();
+  link.requestWifi(now);
+  CHECK(link.wifiFailed() && !link.wifiAsking());  // Not heard yet
+  second(0);
+  link.requestWifi(now);
+  CHECK(link.wifiAsking() && !link.wifiFailed());
+  second(0);
+  second(0);
+  CHECK(r.sends == 2 && r.command.type == DPV_COMMAND_WIFI && r.command.value == 1 && r.command.senderId == 0xA001);
+  second(DPV_FLAG_WIFI);
+  CHECK(!link.wifiAsking() && !link.wifiFailed() && r.sends == 2);
+  link.requestWifi(now);  // Now it is on, so off
+  second(DPV_FLAG_WIFI);
+  CHECK(r.sends == 3 && r.command.value == 0);
+  second(0);
+  CHECK(!link.wifiAsking() && !link.wifiFailed());
+  link.requestWifi(now);  // Older firmware ignores it
+  for (int i = 0; i < 12; i++) second(0);
+  CHECK(!link.wifiAsking() && link.wifiFailed());
+  int sends = r.sends;
+  second(0);
+  CHECK(r.sends == sends);
+}
+
+static void testFirmwareMark() {
+  const char *own = "DPVFW|handset|adafruit_20_lora|1a2b3c4|";
+  auto accepts = [&](std::string file, size_t piece) {
+    DpvMarkFinder f;
+    f.begin(own);
+    for (size_t i = 0; i < file.size(); i += piece) f.add((const uint8_t *)file.data() + i, std::min(piece, file.size() - i));
+    return f.found();
+  };
+  for (size_t piece : {1, 3, 7, 1436}) {
+    CHECK(accepts(std::string("\xe9\0xxDPDPVFW|handset|adafruit_20|new|yy", 38), piece));  // Another build for the same board
+    CHECK(accepts("DPVFW|handDPVFW|handset|x|y|", piece));
+    CHECK(!accepts("xxDPVFW|handset-lite|lite_20|new|", piece));
+    CHECK(!accepts("xxDPVFW|sender-lora32|cuda_12s|new|", piece));
+    CHECK(!accepts("handset", piece) && !accepts("DPVFW|handset", piece) && !accepts("", piece));
+  }
+}
+
+static void testSettingsForm() {
+  DpvSettings s;
+  SimulatorMode sim = SimulatorOff;
+  auto save = [&](DpvFormValues v) { return settingsFormSave(v, s, sim); };
+  CHECK(save({{"capacity", "900"}, {"battery", "134"}, {"use", "225"}, {"max2", "1200"}, {"mode", "1"}, {"range", "1"}}).empty());
+  CHECK(s.capacityWh == 900 && s.battery == BatteryNimh && s.cells == 34 && s.use[0] == 225 && s.maxWatts[1] == 1200 && s.doubles() && s.longRange);
+  CHECK(save({{"battery", "12"}, {"simulator", "4"}}).empty() && s.battery == BatteryLithium && s.cells == 12 && sim == SimulatorFull);
+  // All or nothing, and nothing the handset's own menu can't set
+  const DpvSettings before = s;
+  for (DpvFormValues bad : std::initializer_list<DpvFormValues>{
+           {{"water", "1"}, {"capacity", "4000"}}, {{"water", "1"}, {"bright", "0"}}, {{"water", "1"}, {"bright", "5"}},
+           {{"water", "1"}, {"battery", "25"}}, {{"water", "1"}, {"battery", "135"}}, {{"water", "1"}, {"use", "1000"}},
+           {{"water", "1"}, {"mode", "3"}}, {{"water", "1"}, {"capacity", "-1"}}, {{"water", "1"}, {"capacity", ""}},
+           {{"water", "1"}, {"capacity", "99999999999"}}, {{"water", "1"}, {"default", "254"}}, {{"water", "1"}, {"sleep", "9"}},
+           {{"water", "1"}, {"nothing", "1"}}, {{"water", "1"}, {"simulator", "5"}}}) {
+    CHECK(!save(bad).empty() && !s.freshWater && s.capacityWh == before.capacityWh && s.cells == before.cells);
+  }
+  // The DPV list fills in, and a figure sent with it wins, in either order
+  const DpvDefault &d = dpvDefault(3);
+  CHECK(save({{"capacity", "500"}, {"default", std::to_string(d.id)}}).empty());
+  CHECK(s.defaultId == d.id && s.capacityWh == 500 && s.cells == d.cells && s.use[1] == d.use[1]);
+  for (int i = 0; i < dpvDefaultCount(); i++) {  // Every figure in the list can also be saved from the page
+    const DpvDefault &e = dpvDefault(i);
+    CHECK(save({{"default", std::to_string(e.id)}, {"battery", std::to_string(e.battery * 100 + e.cells)}, {"capacity", std::to_string(e.capacityWh)}}).empty());
+  }
+  // Everything a menu has is on the page
+  std::string json = settingsForm(s, sim, true);
+  for (const char *key : {"default", "battery", "capacity", "range", "use", "cruise", "max", "use2", "cruise2", "max2", "mode",
+                          "water", "units", "bright", "timeout", "sleep", "flip", "simulator"}) {
+    CHECK(json.find(std::string("\"key\":\"") + key + "\"") != std::string::npos);
+  }
+  CHECK(settingsForm(s, sim, false).find("\"range\"") == std::string::npos);
+  CHECK(dpvJsonText("a\"b\\c\nd\x01") == "\"a\\\"b\\\\c\\nd\"");
+  FILE *f = fopen((folder + "/settings.json").c_str(), "w");  // To try the web page with
+  if (f) { fputs(json.c_str(), f); fclose(f); }
+}
+
+static void wifiShot(const char *name, const DpvWifiStatus &w) {
+  DpvUi::renderWifi(canvas, w, "1a2b3c4");
+  writeShot(name);
+}
+
+static void testWifiUi() {
+  DpvUi u;
+  DpvSettings s;
+  DpvModel m;
+  m.wifiAllowed = true;
+  u.handle(UiSelect, s, m, 0);
+  select(u, DpvUi::ItemSenderWifi, s, m);
+  CHECK(u.handle(UiSelect, s, m, 0).senderWifi);
+  m.senderWifiAsking = true;
+  shot("w-sender-asking", u, m, s);
+  CHECK(!u.handle(UiSelect, s, m, 0).senderWifi);
+  m.senderWifiAsking = false;
+  m.senderWifi = true;
+  shot("w-sender-on", u, m, s);
+  m.signalLost = true;
+  CHECK(!u.handle(UiSelect, s, m, 0).senderWifi);
+  m.signalLost = false;
+  select(u, DpvUi::ItemWifi, s, m);
+  shot("w-menu", u, m, s);
+  CHECK(u.handle(UiSelect, s, m, 0).wifi);
+  m.wifiAllowed = false;  // Under water
+  CHECK(!u.handle(UiSelect, s, m, 0).wifi);
+  select(u, DpvUi::ItemSenderWifi, s, m);
+  CHECK(!u.handle(UiSelect, s, m, 0).senderWifi);
+
+  DpvWifiStatus w;
+  w.phase = WifiJoining;
+  strcpy(w.network, "HomeNetwork");
+  strcpy(w.password, "abcd2345");
+  wifiShot("w-joining", w);
+  w.phase = WifiOn;
+  w.rssi = -61;
+  strcpy(w.address, "http://192.168.1.157");
+  strcpy(w.message, "Settings saved");
+  wifiShot("w-home", w);
+  w.own = true;
+  strcpy(w.network, "DPV-handset-1CED");
+  strcpy(w.address, "http://192.168.4.1");
+  strcpy(w.message, "WWWWWWWWWWWWWWWWWWWW not found");
+  wifiShot("w-own", w);
+  w.phase = WifiLoading;
+  w.percent = 45;
+  wifiShot("w-loading", w);
+}
+
 static void testUi() {
   DpvUi ui;
   DpvSettings s;
@@ -1216,7 +1362,8 @@ static void testUi() {
         item == DpvUi::ItemSingleMenu || item == DpvUi::ItemDoublesMenu) continue;
     select(ui, item, s, m, now);
     ui.handle(UiSelect, s, m, now);
-    if (!ui.editing()) { CHECK(item == DpvUi::ItemCompass || item == DpvUi::ItemPair || item == DpvUi::ItemResetCharge); continue; }
+    if (!ui.editing()) { CHECK(item == DpvUi::ItemCompass || item == DpvUi::ItemPair || item == DpvUi::ItemResetCharge ||
+                                    item == DpvUi::ItemWifi || item == DpvUi::ItemSenderWifi); continue; }
     for (int i = 0; i < 300; i++) {
       ui.handle(UiNextHeld, s, m, now);
       ui.render(canvas, m, s);
@@ -1670,6 +1817,10 @@ int main(int argc, char **argv) {
   testTwoSenders(DPV_RANGE_NORMAL);
   testTwoSenders(DPV_RANGE_LONG);
   testLongRange();
+  testSenderWifi();
+  testFirmwareMark();
+  testSettingsForm();
+  testWifiUi();
   testLora();
   {
     DpvApp app; DpvSettings s; DpvInputs in;

@@ -10,6 +10,7 @@ wiring and range test.
 | `/` (this project) | Handset firmware: LOLIN D32 Pro with an Adafruit 2.0" (ST7789) or LOLIN 2.4" (ILI9341) screen |
 | `sender/` | Sender firmware: TENSTAR T-Display (ESP32, 16 MB), or a small ESP32-C3 board with a 0.42" OLED as a test sender, or a Heltec WiFi LoRa 32 for LoRa. Real battery readings need an ACS758 sensor and the `heltec_v2_sensor` build |
 | `lib/` | Code shared by both, and the interface |
+| `tools/web-page/` | Runs the boards' web page on a PC |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
 | `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
 | `tools/dpv-list/` | Makes the DPV default list from the Excel file, at each build |
@@ -73,6 +74,8 @@ while the simulator is on. Less than 1 A counts as none. Pins, resistors and lim
 
 The ESP32-C3 test sender starts with its simulator on. Its screen shows the state and sender id, volts and
 amps, energy used and temperature, and the number of the last reading sent.
+
+After the first load over USB, both can be loaded over Wi-Fi: see [docs/wifi.md](docs/wifi.md).
 
 ## Use
 
@@ -173,7 +176,11 @@ Settings > Dive mode is Single, Doubles or Compass. Compass is for use without a
 charge, motor power, DPV alarms and DPV settings are hidden, the radio stops listening, and the main
 page shows temperature in place of motor power. Saved DPV settings are kept.
 
+Settings > Handset > Wi-Fi turns on a web page to load firmware and change every setting. Settings > DPV > DPV sender
+Wi-Fi does the same for the sender. Wi-Fi is off otherwise. See [docs/wifi.md](docs/wifi.md).
+
 ## Not finished
 
+- Wi-Fi has been tested on a PC and in an emulator, not on hardware.
 - Real voltage and current sensing has only been tested against a pretend sensor on a PC, not on hardware.
 - The Bluetooth company id 0xFFFF is for testing only.

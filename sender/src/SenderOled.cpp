@@ -78,6 +78,24 @@ static void showLink(const SenderStatus &s) {
   line(3, text);
 }
 
+// Under the title: the network, the address, and the page's password
+static void showWifi(const DpvWifiStatus &w) {
+  char text[24];
+  if (w.phase == WifiLoading) {
+    line(1, "New firmware");
+    snprintf(text, sizeof(text), "%d%%", w.percent);
+    line(2, text);
+    oled.drawFrame(0, 3 * LINE + 2, WIDTH, LINE - 4);
+    oled.drawBox(0, 3 * LINE + 2, WIDTH * w.percent / 100, LINE - 4);
+    return;
+  }
+  line(1, w.network);
+  if (w.phase == WifiJoining) return line(2, "Joining...");
+  line(2, w.address + strlen("http://"));
+  snprintf(text, sizeof(text), WIDTH < 100 ? "%s" : "PW %s", w.password);
+  line(3, text);
+}
+
 void senderScreenShow(const SenderStatus &s) {
   const uint8_t flags = s.reading.flags;
   char text[24];
@@ -86,12 +104,13 @@ void senderScreenShow(const SenderStatus &s) {
   oled.drawBox(0, 0, WIDTH, LINE);
   oled.setDrawColor(0);
   snprintf(text, sizeof(text), " %s %04X",
-           !s.sent ? "NO RADIO" : (flags & DPV_FLAG_SIMULATED) ? "SIM" : (flags & DPV_FLAG_NO_SENSOR) ? "NO SENSR"
+           s.wifi.phase != WifiOff ? "WI-FI" : !s.sent ? "NO RADIO" : (flags & DPV_FLAG_SIMULATED) ? "SIM" : (flags & DPV_FLAG_NO_SENSOR) ? "NO SENSR"
            : dpvNoVoltage(s.reading) ? "NO VOLTS" : "LIVE",
            s.reading.senderId);
   oled.drawStr(0, BASELINE, text + (WIDTH < 100));  // No room for the space on the small one
   oled.setDrawColor(1);
-  if (linkPage) showLink(s);
+  if (s.wifi.phase != WifiOff) showWifi(s.wifi);
+  else if (linkPage) showLink(s);
   else showReadings(s);
   oled.sendBuffer();
 }

@@ -28,6 +28,12 @@ static const uint8_t FEWEST_CELLS = 6, MOST_CELLS = 24;  // Lithium
 // Saved as a number, so keep the order
 enum BatteryType : uint8_t { BatteryLithium, BatteryNimh, BatteryLeadAcid, BatteryTypeCount };
 
+// The batteries to choose from, after not set. Then come the lithium packs.
+struct BatteryChoice { BatteryType type; uint8_t cells; };
+static const BatteryChoice BATTERIES[] = {{BatteryNimh, 34}, {BatteryNimh, 22}, {BatteryNimh, 20},
+                                          {BatteryLeadAcid, 12}, {BatteryLeadAcid, 6}};
+static const int BATTERY_COUNT = sizeof(BATTERIES) / sizeof(BATTERIES[0]);
+
 struct DpvProfile {
   uint8_t defaultId = 0;            // Last chosen from the list in DpvDefaults.h, 0 = none
   uint16_t capacityWh = 0;          // 0 = not set, so no percentage or range is shown

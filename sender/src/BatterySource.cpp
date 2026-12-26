@@ -1,6 +1,7 @@
 #include "BatterySource.h"
 #ifdef DPV_BATTERY_SENSOR
 #include <Preferences.h>
+#include "Console.h"
 
 static const uint8_t CALIBRATION_READINGS = 10;
 static const float SAVE_EVERY_WH = 1.0f;  // The most that is lost if power is cut
@@ -122,7 +123,7 @@ void BatterySource::read(DpvTelemetry &reading, uint32_t elapsedMs) {
 void BatterySource::startZeroCalibration() {
   _calibrationSum = 0;
   _calibrationLeft = CALIBRATION_READINGS;
-  Serial.println("Calibrating zero amps for 10 seconds. Keep the motor off.");
+  console.println("Calibrating zero amps for 10 seconds. Keep the motor off.");
 }
 
 void BatterySource::calibrationStep() {
@@ -130,13 +131,13 @@ void BatterySource::calibrationStep() {
   if (--_calibrationLeft) return;
   if (_meter.setZero(_calibrationSum)) {
     save("zero", _meter.zero());
-    Serial.printf("Zero saved: %.0f mV\n", _meter.zero());
+    console.printf("Zero saved: %.0f mV\n", _meter.zero());
   } else {
 #ifdef DPV_ADS1115
-    Serial.printf("Zero NOT saved: read %.0f mV, expected about %.0f. Type ads to see every input\n", _calibrationSum,
+    console.printf("Zero NOT saved: read %.0f mV, expected about %.0f. Type ads to see every input\n", _calibrationSum,
                   _meter.expectedZero());
 #else
-    Serial.printf("Zero NOT saved: read %.0f mV, expected about %.0f. Check VCC is on 3V3 and OU1 is on GPIO %d\n",
+    console.printf("Zero NOT saved: read %.0f mV, expected about %.0f. Check VCC is on 3V3 and OU1 is on GPIO %d\n",
                   _calibrationSum, _meter.expectedZero(), DPV_AMPS_PIN);
 #endif
   }
@@ -146,9 +147,9 @@ void BatterySource::calibrateVolts(float actual) {
   float before = _meter.volts();
   if (_meter.calibrateVolts(actual)) {
     save("volts", _meter.voltsScale());
-    Serial.printf("Volts saved: %.2f now reads as %.2f\n", before, actual);
+    console.printf("Volts saved: %.2f now reads as %.2f\n", before, actual);
   } else {
-    Serial.printf("Volts NOT saved: read %.2f V, too far from %.2f. Check the two resistors\n", before, actual);
+    console.printf("Volts NOT saved: read %.2f V, too far from %.2f. Check the two resistors\n", before, actual);
   }
 }
 
@@ -156,11 +157,11 @@ void BatterySource::calibrateAmps(float actual) {
   float before = _meter.amps();
   if (_meter.calibrateAmps(actual)) {
     save("amps", _meter.ampsScale());
-    Serial.printf("Amps saved: %.1f now reads as %.1f\n", before, actual);
+    console.printf("Amps saved: %.1f now reads as %.1f\n", before, actual);
   } else if (before * actual < 0) {
-    Serial.println("Amps NOT saved: the direction is wrong. Type flip first");
+    console.println("Amps NOT saved: the direction is wrong. Type flip first");
   } else {
-    Serial.printf("Amps NOT saved: read %.1f A, needs at least %.0f A and to be near %.1f\n", before,
+    console.printf("Amps NOT saved: read %.1f A, needs at least %.0f A and to be near %.1f\n", before,
                   BatteryMeter::LEAST_CALIBRATION_AMPS, actual);
   }
 }
@@ -185,14 +186,14 @@ void BatterySource::clearCalibration() {
 }
 
 void BatterySource::printCalibration() {
-  Serial.printf("Battery sensor: zero %.0f mV, volts x %.3f, amps x %.3f, battery on %s\n", _meter.zero(),
+  console.printf("Battery sensor: zero %.0f mV, volts x %.3f, amps x %.3f, battery on %s\n", _meter.zero(),
                 _meter.voltsScale(), _meter.ampsScale(), _meter.reversed() ? "IP-" : "IP+");
 }
 
 #ifdef DPV_ADS1115
 void BatterySource::setInputs(int amps, int volts) {
   if (amps < 0 || amps > 3 || volts < 0 || volts > 3 || amps == volts) {
-    Serial.println("Type two different inputs from 0 to 3, amps first, such as inputs 0 1");
+    console.println("Type two different inputs from 0 to 3, amps first, such as inputs 0 1");
     return;
   }
   _ampsInput = amps;
@@ -206,18 +207,18 @@ void BatterySource::setInputs(int amps, int volts) {
 void BatterySource::printInputs() {
   _converting = false;
   if (!_ads.find()) {
-    Serial.println("ADS1115 NOT FOUND. Check its V, G, SCL (15) and SDA (4) wires");
+    console.println("ADS1115 NOT FOUND. Check its V, G, SCL (15) and SDA (4) wires");
     return;
   }
-  Serial.printf("ADS1115 at 0x%02X\n", _ads.address());
+  console.printf("ADS1115 at 0x%02X\n", _ads.address());
   for (int input = 0; input < 4; input++) {
     float mv;
     if (!_ads.average(input, mv)) {
-      Serial.printf("  A%d not answering\n", input);
+      console.printf("  A%d not answering\n", input);
       continue;
     }
-    Serial.printf("  A%d %5.0f mV%s\n", input, mv, input == _ampsInput ? "  amps" : input == _voltsInput ? "  volts" : "");
-    if (input == _ampsInput) Serial.printf("     With the motor off, the sensor's supply is about %.1f V\n", mv * 2 / 1000 / DPV_AMPS_SHARE);
+    console.printf("  A%d %5.0f mV%s\n", input, mv, input == _ampsInput ? "  amps" : input == _voltsInput ? "  volts" : "");
+    if (input == _ampsInput) console.printf("     With the motor off, the sensor's supply is about %.1f V\n", mv * 2 / 1000 / DPV_AMPS_SHARE);
   }
 }
 #endif
@@ -229,7 +230,7 @@ void BatterySource::saveEnergy() {
 
 void BatterySource::save(const char *key, float value) {
   Preferences store;
-  if (!store.begin(STORE, false) || !store.putFloat(key, value)) Serial.println("ERROR: not saved");
+  if (!store.begin(STORE, false) || !store.putFloat(key, value)) console.println("ERROR: not saved");
   store.end();
 }
 #endif

@@ -49,6 +49,10 @@ struct DpvModel {
   bool pairingFailed = false;  // The last try heard no sender
   bool resettingCharge = false;    // Waiting for the sender to do it
   bool chargeResetFailed = false;  // The last try had no answer
+  bool wifiAllowed = false;       // This handset has it, and is not under water
+  bool senderWifi = false;        // On, as the sender last reported
+  bool senderWifiAsking = false;  // Waiting for the sender to change it
+  bool senderWifiFailed = false;  // The last try had no answer
   bool simulatorAllowed = true;
   SimulatorMode simulator = SimulatorOff;
 

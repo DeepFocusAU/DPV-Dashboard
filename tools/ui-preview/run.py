@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[2]
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 exe = out / "ui_test.exe"
-libs = [root / "lib" / n for n in ("DpvTelemetry", "DpvSim", "DpvApp", "DpvAttitude", "DpvUi", "DpvLora")]
+libs = [root / "lib" / n for n in ("DpvTelemetry", "DpvSim", "DpvApp", "DpvAttitude", "DpvUi", "DpvLora", "DpvWifi")]
 sources = [str(p) for lib in libs for p in lib.glob("*.cpp")]
 subprocess.run([sys.executable, "-m", "ziglang", "c++", "-std=c++17", "-O1", "-Wall", "-Wextra",
                 "-fsanitize=undefined", "-fsanitize-trap=undefined", *[f"-I{l}" for l in libs],

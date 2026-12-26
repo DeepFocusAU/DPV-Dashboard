@@ -60,6 +60,12 @@ bool DpvBleDisplay::begin() {
 
 void DpvBleDisplay::end() { NimBLEDevice::deinit(); }
 
+void DpvBleDisplay::pause() {
+  NimBLEDevice::getScan()->stop();
+  if (_broadcasting) NimBLEDevice::getAdvertising()->stop();
+  _broadcasting = false;
+}
+
 bool DpvBleDisplay::read(DpvTelemetry &reading, uint32_t now) {
   portENTER_CRITICAL(&lock);
   reading = latest;
@@ -83,7 +89,17 @@ void DpvBleDisplay::requestEnergyReset(uint32_t now) {
   _resetting = true;
 }
 
+void DpvBleDisplay::requestWifi(uint32_t now) {
+  DpvTelemetry t = {};
+  _wifiFailed = !read(t, now);
+  if (_wifiFailed) return;
+  _wifiWanted = !(t.flags & DPV_FLAG_WIFI);
+  _wifiAt = now;
+  _wifiAsking = true;
+}
+
 void DpvBleDisplay::setPaired(uint16_t senderId) {
+  _wifiAsking = false;
   if (_resetting) _resetFailed = true;  // It was meant for the DPV before this one
   _resetting = false;
   portENTER_CRITICAL(&lock);
@@ -118,6 +134,8 @@ void DpvBleDisplay::update(uint32_t now) {
     if (NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->stop();
     if (_broadcasting) NimBLEDevice::getAdvertising()->stop();
     if (_resetting) _resetFailed = true;
+    if (_wifiAsking) _wifiFailed = true;
+    _wifiAsking = false;
     _broadcasting = _resetting = _pairing = false;
     portENTER_CRITICAL(&lock);
     pairingActive = false;
@@ -142,16 +160,22 @@ void DpvBleDisplay::update(uint32_t now) {
   bool simulating = (t.flags & DPV_FLAG_SIMULATED) != 0;
   bool switchSimulator = fresh && _request != NoRequest && simulating != (_request == RequestOn);
   if (fresh && _request == RequestOff && !simulating) _request = NoRequest;
+  bool wifiDone = fresh && ((t.flags & DPV_FLAG_WIFI) != 0) == _wifiWanted;
+  if (_wifiAsking && (wifiDone || now - _wifiAt > RESET_TIMEOUT_MS)) {
+    _wifiAsking = false;
+    _wifiFailed = !wifiDone;
+  }
   bool resetDone = fresh && (t.deciWattHours == 0 || t.deciWattHours < _resetFrom);
   if (_resetting && (resetDone || now - _resetAt > RESET_TIMEOUT_MS)) {
     _resetting = false;
     _resetFailed = !resetDone;
   }
-  bool send = switchSimulator || (fresh && _resetting);
+  bool send = switchSimulator || (fresh && (_resetting || _wifiAsking));
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
   if (send) {
     DpvCommand c = {t.senderId, DPV_COMMAND_RESET_ENERGY, _resetToken};
+    if (_wifiAsking) c = {t.senderId, DPV_COMMAND_WIFI, (uint8_t)(_wifiWanted ? 1 : 0)};
     if (switchSimulator) c = {t.senderId, DPV_COMMAND_SIMULATOR, (uint8_t)(_request == RequestOn ? 1 : 0)};
     DpvCommandFrame frame = dpvEncodeCommand(c);
     uint8_t payload[2 + DPV_COMMAND_SIZE];

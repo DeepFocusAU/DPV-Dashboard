@@ -11,6 +11,7 @@
 #define DpvUi_h
 
 #include <DpvApp.h>
+#include <DpvWifiStatus.h>
 #include "Canvas.h"
 
 enum UiEvent { UiNext, UiNextHeld, UiSelect };
@@ -23,6 +24,8 @@ struct UiActions {
   bool pair = false;
   bool resetCharge = false;
   bool calibrateCompass = false;
+  bool wifi = false;        // Turn the handset's on
+  bool senderWifi = false;  // Change the sender's
 };
 
 class DpvUi {
@@ -31,9 +34,9 @@ class DpvUi {
 
     enum Item {
       ItemDpvMenu, ItemHandsetMenu,
-      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu, ItemRange,
+      ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu, ItemRange, ItemSenderWifi,
       ItemSingle, ItemCruiseSingle, ItemMaxSingle, ItemDoubles, ItemCruiseDoubles, ItemMaxDoubles,
-      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemBack, ItemCount
+      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemWifi, ItemBack, ItemCount
     };
 
     // The settings are split up so everything is a few presses away
@@ -43,6 +46,9 @@ class DpvUi {
     // Before each render. Leaves the menu if it has been left alone.
     void tick(uint32_t now, const DpvModel &model);
     void render(Canvas &c, const DpvModel &model, const DpvSettings &settings) const;
+
+    // In place of the pages while the handset's Wi-Fi is on
+    static void renderWifi(Canvas &c, const DpvWifiStatus &wifi, const char *version);
 
     Page page() const { return _page; }
     bool inMenu() const { return _inMenu; }

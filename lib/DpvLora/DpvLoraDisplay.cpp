@@ -69,7 +69,17 @@ void DpvLoraDisplay::requestEnergyReset(uint32_t now) {
   _resetting = true;
 }
 
+void DpvLoraDisplay::requestWifi(uint32_t now) {
+  DpvTelemetry t = {};
+  _wifiFailed = !read(t, now);
+  if (_wifiFailed) return;
+  _wifiWanted = !(t.flags & DPV_FLAG_WIFI);
+  _wifiAt = now;
+  _wifiAsking = true;
+}
+
 void DpvLoraDisplay::setPaired(uint16_t senderId) {
+  _wifiAsking = false;
   if (_resetting) _resetFailed = true;  // It was meant for the DPV before this one
   _resetting = false;
   _pairedId = senderId;
@@ -126,6 +136,8 @@ void DpvLoraDisplay::update(uint32_t now) {
     if (!_asleep) _radio.sleep();
     _asleep = true;
     if (_resetting) _resetFailed = true;
+    if (_wifiAsking) _wifiFailed = true;
+    _wifiAsking = false;
     _resetting = _pairing = _heard = _several = _changing = false;
     forgetArrivals();
     return;
@@ -165,6 +177,11 @@ void DpvLoraDisplay::update(uint32_t now) {
   bool simulating = (t.flags & DPV_FLAG_SIMULATED) != 0;
   bool switchSimulator = fresh && _request != NoRequest && simulating != (_request == RequestOn);
   if (fresh && _request == RequestOff && !simulating) _request = NoRequest;
+  bool wifiDone = fresh && ((t.flags & DPV_FLAG_WIFI) != 0) == _wifiWanted;
+  if (_wifiAsking && (wifiDone || now - _wifiAt > RESET_READINGS * dpvLoraRange(_long).intervalMs)) {
+    _wifiAsking = false;
+    _wifiFailed = !wifiDone;
+  }
   bool resetDone = fresh && (t.deciWattHours == 0 || t.deciWattHours < _resetFrom);
   if (_resetting && (resetDone || now - _resetAt > RESET_READINGS * dpvLoraRange(_long).intervalMs)) {
     _resetting = false;
@@ -175,8 +192,9 @@ void DpvLoraDisplay::update(uint32_t now) {
   _answerDue = false;  // One for each reading
   bool switchRange = fresh && _pairedId && _long != _wantLong && _rangeTries < MOST_RANGE_TRIES;
   if (_pairing || now - _heardAt > ANSWER_BEFORE_MS) return;
-  if (!(switchRange || switchSimulator || (fresh && _resetting))) return;
+  if (!(switchRange || switchSimulator || (fresh && (_resetting || _wifiAsking)))) return;
   DpvCommand c = {t.senderId, DPV_COMMAND_RESET_ENERGY, _resetToken};
+  if (fresh && _wifiAsking) c = {t.senderId, DPV_COMMAND_WIFI, (uint8_t)(_wifiWanted ? 1 : 0)};
   if (switchSimulator) c = {t.senderId, DPV_COMMAND_SIMULATOR, (uint8_t)(_request == RequestOn ? 1 : 0)};
   if (switchRange) c = {t.senderId, DPV_COMMAND_LONG_RANGE, (uint8_t)(_wantLong ? 1 : 0)};
   DpvCommandFrame frame = dpvEncodeCommand(c);

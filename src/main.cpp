@@ -3,7 +3,8 @@
 
   The pages and menu are in lib/DpvUi, what they show is worked out in
   lib/DpvApp, and the radio is in lib/DpvBle or lib/DpvLora. This file connects them to the
-  hardware. Over USB, "n" and "s" act as the NEXT and SELECT buttons.
+  hardware. Over USB, "n" and "s" act as the NEXT and SELECT buttons, and "w" turns Wi-Fi
+  on. lib/DpvWifi has the web page.
 */
 #include <Arduino.h>
 #include <DpvApp.h>
@@ -14,6 +15,8 @@
 #endif
 #include <DpvPanel.h>
 #include <DpvUi.h>
+#include <DpvWifi.h>
+#include <SettingsForm.h>
 #include <SPI.h>
 #ifdef DPV_SCREEN_ST7789
 #include <Adafruit_ST7789.h>
@@ -100,34 +103,15 @@ static void saveDepthFitted(bool fitted) {
   if (!depthFittedSave(fitted)) Serial.println("ERROR: depth sensor fitted not saved");
 }
 
-static void press(UiEvent event, uint32_t now) {
-  lastPressAt = now;
-  autoSleep.pressed(now);
-  if (!screenOn) {  // The first press only wakes the screen
-    setScreenOn(true);
-    return;
+static void chooseSimulator(SimulatorMode mode) {
+  if (app.setSimulator(mode)) {
+    saveSimulator(mode);
+    // Making depth up was chosen with no sensor connected, so this is a bench handset
+    bool makesDepth = mode != SimulatorOff && mode != SimulatorSender;
+    if (makesDepth && !sensorsRead().depthValid) saveDepthFitted(false);
   }
-  UiActions actions = ui.handle(event, settings, app.model(), now);
-  if (actions.saveSettings) save();
-  if (actions.setSimulator) {
-    if (app.setSimulator(actions.simulator)) {
-      saveSimulator(actions.simulator);
-      // Making depth up was chosen with no sensor connected, so this is a bench handset
-      bool makesDepth = actions.simulator != SimulatorOff && actions.simulator != SimulatorSender;
-      if (makesDepth && !sensorsRead().depthValid) saveDepthFitted(false);
-    }
-    // Even if already off here, as the sender may have been left on before a restart
-    if (actions.simulator == SimulatorOff) radio.requestSimulator(false);
-  }
-  if (actions.pair) radio.startPairing(now);
-  if (actions.calibrateCompass) {
-    calibrationFailed = false;
-    sensorsStartCompassCalibration();
-  }
-  if (actions.resetCharge) {
-    if (app.simulator() == SimulatorFull) app.resetSimulatedCharge();
-    else radio.requestEnergyReset(now);
-  }
+  // Even if already off here, as the sender may have been left on before a restart
+  if (mode == SimulatorOff) radio.requestSimulator(false);
 }
 
 // LiPo cell voltage to percent, averaged because the ESP32's ADC is noisy
@@ -142,6 +126,96 @@ static int handsetPercent() {
   // A little past the next whole percent before changing, or it flickers between two
   if (shown < 0 || percent < shown - 0.3f || percent > shown + 1.3f || percent == 100) shown = (int)percent;
   return shown;
+}
+
+static void drawWifi(const DpvWifiStatus &wifi) {
+  for (int top = 0; top < Canvas::HEIGHT; top += STRIP_ROWS) {
+    Canvas strip(pixels, top, STRIP_ROWS);
+    DpvUi::renderWifi(strip, wifi, dpvFirmwareVersion());
+    panel.show(strip);
+  }
+}
+
+// The web page
+class HandsetPage : public DpvWifiHost {
+  public:
+#ifdef DPV_RADIO_LORA
+    static const bool LORA = true;
+#else
+    static const bool LORA = false;
+#endif
+    std::string settings() override { return settingsForm(settings_(), app.simulator(), LORA); }
+
+    std::string save(const DpvFormValues &values) override {
+      // Alone, as the DPV settings on the page belong to the one before
+      if (values.size() == 1 && values[0].first == "sender") return pair(values[0].second);
+      SimulatorMode simulator = app.simulator();
+      std::string wrong = settingsFormSave(values, settings_(), simulator);
+      if (!wrong.empty()) return wrong;
+      if (simulator != app.simulator()) chooseSimulator(simulator);
+      ::save();
+      return "";
+    }
+
+    std::string live() override {
+      char id[8] = "";
+      if (settings_().pairedSender) snprintf(id, sizeof(id), "%04X", settings_().pairedSender);
+      return "{\"sender\":" + dpvJsonText(id) + "}";
+    }
+
+    const char *refusesFirmware() override {
+      int percent = handsetPercent();
+      return percent >= 0 && batteryLow(percent) ? "Charge the handset first" : nullptr;
+    }
+
+    void loading(const DpvWifiStatus &wifi) override {
+#ifndef DPV_RADIO_LORA
+      if (wifi.percent == 0) radio.pause();  // They share an antenna
+#endif
+      drawWifi(wifi);
+    }
+
+  private:
+    static DpvSettings &settings_() { return ::settings; }
+
+    static std::string pair(const std::string &text) {
+      char *end;
+      unsigned long id = strtoul(text.c_str(), &end, 16);
+      if (text.size() != 4 || *end || !id || !isxdigit(text[0])) return "The id is the 4 characters on the sender's screen";
+      settingsSelectDpv(settings_(), (uint16_t)id);
+      radio.setPaired((uint16_t)id);
+      ::save();
+      return "";
+    }
+};
+static HandsetPage page;
+static DpvWifi wifi(page, "handset");
+
+static void press(UiEvent event, uint32_t now) {
+  lastPressAt = now;
+  autoSleep.pressed(now);
+  if (!screenOn) {  // The first press only wakes the screen
+    setScreenOn(true);
+    return;
+  }
+  if (wifi.active()) {
+    if (event == UiSelect) wifi.stop();
+    return;
+  }
+  UiActions actions = ui.handle(event, settings, app.model(), now);
+  if (actions.saveSettings) save();
+  if (actions.setSimulator) chooseSimulator(actions.simulator);
+  if (actions.wifi) wifi.start();
+  if (actions.senderWifi) radio.requestWifi(now);
+  if (actions.pair) radio.startPairing(now);
+  if (actions.calibrateCompass) {
+    calibrationFailed = false;
+    sensorsStartCompassCalibration();
+  }
+  if (actions.resetCharge) {
+    if (app.simulator() == SimulatorFull) app.resetSimulatedCharge();
+    else radio.requestEnergyReset(now);
+  }
 }
 
 // Does not return: waking up is a restart
@@ -204,7 +278,7 @@ static void updateApp(uint32_t now) {
   in.dpvLostMs = radio.lostMs();
 #endif
   if (app.simulator() == SimulatorFull) autoSleep.pressed(now);  // Don't cut the made up dive short
-  if (ui.page() == DpvUi::PageRadio) {  // Stay on during a range test
+  if (ui.page() == DpvUi::PageRadio || wifi.active()) {  // Stay on during a range test, or a visit to the web page
     lastPressAt = now;
     autoSleep.pressed(now);
   }
@@ -213,6 +287,11 @@ static void updateApp(uint32_t now) {
 #ifdef DPV_RADIO_LORA
   updateRadioTest(now);
 #endif
+  app.model().wifiAllowed = app.model().simulatorAllowed;
+  if (wifi.active() && !app.model().wifiAllowed) wifi.stop();  // Under water
+  app.model().senderWifi = in.linkFresh && (in.telemetry.flags & DPV_FLAG_WIFI);
+  app.model().senderWifiAsking = radio.wifiAsking();
+  app.model().senderWifiFailed = radio.wifiFailed();
   app.model().pairing = radio.pairing();
   app.model().pairingFailed = radio.pairingFailed();
   app.model().resettingCharge = radio.resetting();
@@ -286,7 +365,7 @@ void setup() {
   depthFitted = depthFittedLoad();
   if (depthFitted) app.expectDepthSensor();
   if (!radio.begin()) Serial.println("ERROR: radio did not start correctly");
-  Serial.println("DPV DISPLAY ready. Keys: n = next, s = select");
+  Serial.printf("DPV DISPLAY ready, firmware %s %s. Keys: n = next, s = select, w = Wi-Fi\n", dpvFirmwareBuild(), dpvFirmwareVersion());
 }
 
 void loop() {
@@ -304,10 +383,14 @@ void loop() {
     if (c == 'n' || c == 's') {
       press(c == 'n' ? UiNext : UiSelect, now);
       pressed = true;
+    } else if (c == 'w' && app.model().wifiAllowed) {
+      wifi.start();
     }
   }
 
   radio.update(now);
+  wifi.loop(now);
+  dpvFirmwareRunning(now);
   if (pressed || now - frameAt >= FRAME_MS) {
     frameAt = now;
     ui.tick(now, app.model());
@@ -321,7 +404,10 @@ void loop() {
     }
     uint32_t timeout = SCREEN_TIMEOUT_MINUTES[settings.screenTimeout] * 60000UL;
     if (screenOn && timeout && now - lastPressAt > timeout) setScreenOn(false);
-    if (screenOn) {
+    if (wifi.active()) {
+      if (!screenOn) setScreenOn(true);
+      drawWifi(wifi.status());
+    } else if (screenOn) {
       for (int top = 0; top < Canvas::HEIGHT; top += STRIP_ROWS) {
         Canvas strip(pixels, top, STRIP_ROWS);
         ui.render(strip, app.model(), settings);

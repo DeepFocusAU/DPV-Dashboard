@@ -4,6 +4,7 @@
 #define SenderScreen_h
 
 #include <DpvTelemetry.h>
+#include <DpvWifiStatus.h>
 
 struct SenderStatus {
   DpvTelemetry reading = {};
@@ -13,6 +14,7 @@ struct SenderStatus {
   bool commandHeard = false;  // From the handset
   bool longRange = false;     // LoRa only
   int commandRssi = 0;        // dBm. Only measured with LoRa.
+  DpvWifiStatus wifi;         // Shown in place of the readings while it is on
 };
 
 // False if the screen does not answer. The T-Display's can't be checked.

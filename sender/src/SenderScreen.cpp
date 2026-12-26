@@ -24,6 +24,24 @@ bool senderScreenBegin() {
   return true;
 }
 
+static void drawWifi(Canvas &c, const DpvWifiStatus &w) {
+  c.clear();
+  char text[24];
+  if (w.phase == WifiLoading) {
+    snprintf(text, sizeof(text), "%d%%", w.percent);
+    c.text(WIDTH / 2, 25, "LOADING FIRMWARE", fontBody, INK_WHITE, AlignCentre);
+    c.text(WIDTH / 2, 65, text, fontLarge, INK_WHITE, AlignCentre);
+    return;
+  }
+  c.text(8, 8, w.phase == WifiJoining ? "JOINING WI-FI" : w.own ? "JOIN THIS WI-FI" : "ON WI-FI", fontSmall, INK_LABEL);
+  c.text(8, 24, w.network, fontBody, INK_WHITE);
+  if (w.phase == WifiJoining) return;
+  c.text(8, 50, "OPEN", fontSmall, INK_LABEL);
+  c.text(8, 66, w.address, fontBody, INK_WHITE);
+  c.text(8, 92, "PASSWORD", fontSmall, INK_LABEL);
+  c.text(8, 108, w.password, fontBody, INK_WHITE);
+}
+
 static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
   c.clear();
   char text[24];
@@ -55,7 +73,8 @@ static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
 void senderScreenShow(const SenderStatus &s) {
   for (int top = 0; top < HEIGHT; top += STRIP_ROWS) {
     Canvas strip(pixels, top, STRIP_ROWS);
-    draw(strip, s.reading, s.sent);
+    if (s.wifi.phase != WifiOff) drawWifi(strip, s.wifi);
+    else draw(strip, s.reading, s.sent);
     panel.show(strip);
   }
 }

@@ -19,7 +19,8 @@ static const int8_t DPV_TX_POWER_DBM = 9;            // ESP32 maximum
 class DpvBleSender {
   public:
     bool begin(uint16_t senderId);
-    bool publish(const DpvTelemetry &reading);
+    bool publish(const DpvTelemetry &reading);  // Also starts again after pause()
+    void pause();  // Leaves the antenna to Wi-Fi
     // True once for each command addressed to this sender
     bool takeCommand(DpvCommand &command);
 };
@@ -28,6 +29,7 @@ class DpvBleDisplay {
   public:
     bool begin();
     void end();  // Before deep sleep
+    void pause();  // Leaves the antenna to Wi-Fi, until the next update()
     void update(uint32_t now);  // Call often from loop()
     // Latest reading. False if there has been no new one for 5 seconds.
     bool read(DpvTelemetry &reading, uint32_t now);
@@ -36,6 +38,11 @@ class DpvBleDisplay {
     // Both repeat until the sender reports that it worked
     void requestSimulator(bool on);
     void requestEnergyReset(uint32_t now);  // Gives up after 10 seconds
+
+    // Turns the sender's Wi-Fi on, or off if it is on. Gives up after 10 seconds.
+    void requestWifi(uint32_t now);
+    bool wifiAsking() const { return _wifiAsking; }
+    bool wifiFailed() const { return _wifiFailed; }  // Until the next try
 
     bool resetting() const { return _resetting; }
     bool resetFailed() const { return _resetFailed; }  // Until the next try
@@ -60,6 +67,10 @@ class DpvBleDisplay {
     bool _resetFailed = false;
     uint16_t _resetFrom = 0;
     uint32_t _resetAt = 0;
+    bool _wifiAsking = false;
+    bool _wifiFailed = false;
+    bool _wifiWanted = false;
+    uint32_t _wifiAt = 0;
     bool _pairing = false;
     bool _pairingFailed = false;
     uint32_t _pairingAt = 0;

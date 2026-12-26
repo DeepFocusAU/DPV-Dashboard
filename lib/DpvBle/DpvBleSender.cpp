@@ -46,6 +46,11 @@ bool DpvBleSender::begin(uint16_t senderId) {
   return startScan() && ok;
 }
 
+void DpvBleSender::pause() {
+  NimBLEDevice::getScan()->stop();
+  NimBLEDevice::getAdvertising()->stop();
+}
+
 bool DpvBleSender::publish(const DpvTelemetry &reading) {
   DpvFrame frame = dpvEncode(reading);
   uint8_t payload[2 + DPV_FRAME_SIZE];
