@@ -1704,13 +1704,14 @@ static void screenshots() {
     DpvModel a = m;
     Ink colour = INK_WHITE;
     auto look = [&](float roll, float pitch) {
-      a.roll = roll; a.pitch = pitch;
+      a.roll = roll; a.pitch = pitch; a.motorPercent = 888;  // As wide as it gets
       u.tick(0, a); u.render(canvas, a, s);
       int count[3] = {};
-      for (int y = 116; y < 213; y++) for (int x = 126; x < 208; x++) {
+      for (int y = 134; y < 213; y++) for (int x = 110; x < 205; x++) {
+        if (y < 148 && x < 126) continue;  // The motor's label
         const Ink ink = pixels[y * Canvas::WIDTH + x];
         count[0] += ink == INK_WHITE; count[1] += ink == INK_RED; count[2] += ink == INK_GREEN;
-        if (x < 128 || x > 206 || y < 117 || y > 208) CHECK(ink == INK_BLACK);
+        if (x < 112 || x > 190 || y < 147 || y > 211) CHECK(ink == INK_BLACK);
       }
       colour = count[1] ? INK_RED : count[2] ? INK_GREEN : INK_WHITE;
       const int most = count[0] + count[1] + count[2];
@@ -1722,7 +1723,8 @@ static void screenshots() {
     CHECK(look(-20, 0) == INK_RED && look(20, 0) == INK_GREEN && look(179, 0) == INK_GREEN && look(-179, 0) == INK_GREEN);
     for (int roll = -180; roll <= 180; roll += 5) for (int pitch = -90; pitch <= 90; pitch += 10) look(roll, pitch);
     const struct { const char *name; float roll, pitch; } LOOKS[] = {
-        {"zw-level", 1, 0}, {"zw-left", -20, 0}, {"zw-right", 20, 0}, {"zw-up", 2, 18}, {"zw-down", 0, -18}, {"zw-extreme", -65, 70}};
+        {"zw-level", 1, 0}, {"zw-left", -20, 0}, {"zw-right", 20, 0}, {"zw-up", 2, 18}, {"zw-down", 0, -18}, {"zw-extreme", -65, 70}, {"zw-steep", 10, 40}};
+    a.motorPercent = 60;
     for (auto l : LOOKS) { a.roll = l.roll; a.pitch = l.pitch; shot(l.name, DpvUi(), a, s); }
   }
   for (int bars = 0; bars < 4; bars++) {

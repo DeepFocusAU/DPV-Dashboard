@@ -707,20 +707,25 @@ static void topFigures(Canvas &c, int top, int baseline, const char *left, const
 // DPV. White near level, red rolled left and green rolled right. It stays within WIDE and
 // HIGH of the middle.
 static void horizonBar(Canvas &c, float cx, float cy, const DpvModel &m, int lean) {
-  static const float WIDE = 38, HIGH = 44, THICK = 10, MOST_PITCH = 30;  // A pixel a degree
+  static const float WIDE = 38, HIGH = 31, THICK = 10;
+  static const float MOST_PITCH = 30, PIXELS_PER_DEGREE = 0.85f;
   if (!m.attitudeValid) {
     c.text((int)cx, (int)cy - fontCardinal.capHeight / 2, "--", fontCardinal, INK_WHITE, AlignCentre);
     return;
   }
   const float a = -m.roll * 0.01745329f, ux = cosf(a), uy = sinf(a);
-  const float offset = fmaxf(-MOST_PITCH, fminf(MOST_PITCH, m.pitch));
-  // Shorter where its ends would go outside
-  const float across = fabsf(ux), up = fabsf(uy), away = fabsf(offset);
-  float half = WIDE;
-  if (across > 0.01f) half = fminf(half, (WIDE - THICK / 2 - up * away) / across);
-  if (up > 0.01f) half = fminf(half, (HIGH - THICK / 2 - across * away) / up);
-  const float mx = cx - uy * offset, my = cy + ux * offset;
-  c.line(mx - ux * half, my - uy * half, mx + ux * half, my + uy * half, THICK, lean < 0 ? INK_RED : lean > 0 ? INK_GREEN : INK_WHITE);
+  const float offset = fmaxf(-MOST_PITCH, fminf(MOST_PITCH, m.pitch)) * PIXELS_PER_DEGREE;
+  const float dx = -uy * offset, dy = ux * offset;  // The middle of the bar
+  // Each end stops at the side of the area
+  auto reach = [&](float x, float y) {
+    float most = WIDE - THICK / 2;
+    if (fabsf(x) > 0.01f) most = fminf(most, ((WIDE - THICK / 2) - (x > 0 ? dx : -dx)) / fabsf(x));
+    if (fabsf(y) > 0.01f) most = fminf(most, ((HIGH - THICK / 2) - (y > 0 ? dy : -dy)) / fabsf(y));
+    return most;
+  };
+  const float ahead = reach(ux, uy), behind = reach(-ux, -uy);
+  c.line(cx + dx - ux * behind, cy + dy - uy * behind, cx + dx + ux * ahead, cy + dy + uy * ahead, THICK,
+         lean < 0 ? INK_RED : lean > 0 ? INK_GREEN : INK_WHITE);
   c.line(cx, cy, cx, cy, 14, INK_BLACK);
   c.line(cx, cy, cx, cy, 9, INK_AMBER);
 }
@@ -728,11 +733,14 @@ static void horizonBar(Canvas &c, float cx, float cy, const DpvModel &m, int lea
 void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   char text[24];
   const bool noDpv = s.compassOnly();
-  // Depth and time stand on the same line, then the strip. The rest starts at row.
-  struct Layout { int top, figures, tape; };
-  static const Layout FULL = {5, 83, 88}, BELOW_BANNER = {27, 90, 92};
-  const Layout &at = m.banner ? BELOW_BANNER : FULL;
-  const int row = noDpv ? 134 : 120, figures = row + 66;
+  // Depth and time stand on the same line, then the strip and the row below it, with equal
+  // gaps. With a locked heading that row is higher, as the turn to it goes underneath, unless
+  // there is no DPV line at the bottom.
+  struct Layout { int top, figures, tape, row; };
+  static const Layout FULL[] = {{5, 83, 95, 132}, {5, 83, 88, 120}, {5, 83, 101, 144}};
+  static const Layout BELOW_BANNER[] = {{27, 90, 100, 135}, {27, 90, 92, 120}, {27, 90, 105, 145}};
+  const Layout &at = (m.banner ? BELOW_BANNER : FULL)[noDpv ? 2 : _lockedHeading >= 0 ? 1 : 0];
+  const int row = at.row, figures = row + 66;
 
   topRow(c, at.top, depthLabel(m, s), timeLabel(m), m, m.surfaced ? INK_GREEN : INK_LABEL);
   char depth[16];
@@ -760,11 +768,12 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
     if (m.motorValid) snprintf(text, sizeof(text), "%d", (int)lroundf(fminf(m.motorPercent, 999)));
     else snprintf(text, sizeof(text), "--");
   }
-  // Clear of the horizon bar. Only a temperature can need a smaller size, as motor power stops at 999.
-  const Font &font = x + Canvas::textWidth(text, fontBig) <= 127 ? fontBig : fontMiddle;
+  // The horizon bar is midway between two digits of motor power and the heading, so three are smaller
+  const int middle = noDpv ? 167 : (x + Canvas::textWidth("00", fontBig) + 313 - Canvas::textWidth("000", fontHero)) / 2;
+  const Font &font = x + Canvas::textWidth(text, fontBig) <= middle - 40 ? fontBig : fontMiddle;
   c.text(x, figures - font.capHeight, text, font, INK_WHITE);
 
-  horizonBar(c, 167, row + 42, m, _lean);
+  horizonBar(c, middle, row + 47, m, _lean);
 
   if (_lockedHeading < 0) {
     c.text(312, row, "HEADING \x7f", fontBody, INK_LABEL, AlignRight);

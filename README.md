@@ -188,8 +188,8 @@ mounted as it will be used.
 The DPV power page shows range, water temperature, volts, amps, watts, Wh left and used, and range at full speed.
 Single or Doubles, which range depends on, is in settings only.
 
-On the main page a thick bar shows the horizon. It tilts with roll and moves with pitch behind an amber dot, a pixel a
-degree up to 30. It is white within 5 degrees of level, red when rolled left and green when rolled right.
+On the main page a thick bar shows the horizon. It tilts with roll and moves with pitch behind an amber dot,
+up to 30 degrees. It is white within 5 degrees of level, red when rolled left and green when rolled right.
 
 Settings > Handset > Attitude zero makes the way the handset is held now read as level. Hold the DPV level and still for
 2 seconds. It fails if the handset moves more than 10 degrees. It corrects roll, pitch and the heading's tilt
