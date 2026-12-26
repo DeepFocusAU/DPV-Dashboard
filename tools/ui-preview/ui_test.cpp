@@ -1759,7 +1759,7 @@ static void screenshots() {
   m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87; m.signalBars = 4;
   shot("1-main", ui, m, s);
   {
-    // The horizon bar: its colour, and never outside its own area
+    // The roll and pitch bar: its colour, and never outside its own area
     DpvUi u;
     DpvModel a = m;
     Ink colour = INK_WHITE;
@@ -1781,6 +1781,17 @@ static void screenshots() {
     CHECK(look(4.9f, 0) == INK_WHITE && look(5.1f, 0) == INK_GREEN && look(4.1f, 0) == INK_GREEN && look(3.9f, 0) == INK_WHITE);
     CHECK(look(-4.9f, 0) == INK_WHITE && look(-5.1f, 0) == INK_RED && look(-4.1f, 0) == INK_RED && look(-3.9f, 0) == INK_WHITE);
     CHECK(look(-20, 0) == INK_RED && look(20, 0) == INK_GREEN && look(179, 0) == INK_GREEN && look(-179, 0) == INK_GREEN);
+    // It leans with the DPV: rolled right, the right half is lower than the left
+    auto lower = [&](float roll) {
+      const Ink ink = look(roll, 0);
+      long y[2] = {}, n[2] = {};
+      for (int py = 147; py <= 211; py++) for (int px = 112; px <= 190; px++) {
+        if (pixels[py * Canvas::WIDTH + px] != ink) continue;
+        y[px > 151] += py; n[px > 151]++;
+      }
+      return (float)y[1] / n[1] - (float)y[0] / n[0];
+    };
+    CHECK(lower(20) > 5 && lower(-20) < -5);
     for (int roll = -180; roll <= 180; roll += 5) for (int pitch = -90; pitch <= 90; pitch += 10) look(roll, pitch);
     const struct { const char *name; float roll, pitch; } LOOKS[] = {
         {"zw-level", 1, 0}, {"zw-left", -20, 0}, {"zw-right", 20, 0}, {"zw-up", 2, 18}, {"zw-down", 0, -18}, {"zw-extreme", -65, 70}, {"zw-steep", 10, 40}};

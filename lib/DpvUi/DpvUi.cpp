@@ -729,17 +729,19 @@ static void topFigures(Canvas &c, int top, int baseline, const char *left, const
   drawFigure(c, 313, baseline - size[1]->capHeight, right, *size[1], rightInk, AlignRight);
 }
 
-// Roll and pitch only: a thick bar for the horizon, that moves behind an amber dot for the
-// DPV. White near level, red rolled left and green rolled right. It stays within WIDE and
-// HIGH of the middle.
-static void horizonBar(Canvas &c, float cx, float cy, const DpvModel &m, int lean) {
+// Roll and pitch only: a thick bar that leans with the DPV, so the right end is down when it is
+// rolled right. That is the opposite of the attitude page, which shows the horizon as a plane
+// does (Damien, 2026-12-26). With pitch it moves as the horizon does, behind an amber dot for
+// level. White near level, red rolled left and green rolled right. It stays within WIDE and HIGH
+// of the middle.
+static void leanBar(Canvas &c, float cx, float cy, const DpvModel &m, int lean) {
   static const float WIDE = 38, HIGH = 31, THICK = 10;
   static const float MOST_PITCH = 30, PIXELS_PER_DEGREE = 0.85f;
   if (!m.attitudeValid) {
     c.text((int)cx, (int)cy - fontCardinal.capHeight / 2, "--", fontCardinal, INK_WHITE, AlignCentre);
     return;
   }
-  const float a = -m.roll * 0.01745329f, ux = cosf(a), uy = sinf(a);
+  const float a = m.roll * 0.01745329f, ux = cosf(a), uy = sinf(a);
   const float offset = fmaxf(-MOST_PITCH, fminf(MOST_PITCH, m.pitch)) * PIXELS_PER_DEGREE;
   const float dx = -uy * offset, dy = ux * offset;  // The middle of the bar
   // Each end stops at the side of the area
@@ -799,7 +801,7 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   const Font &font = x + Canvas::textWidth(text, fontBig) <= middle - 40 ? fontBig : fontMiddle;
   c.text(x, figures - font.capHeight, text, font, INK_WHITE);
 
-  horizonBar(c, middle, row + 47, m, _lean);
+  leanBar(c, middle, row + 47, m, _lean);
 
   if (_lockedHeading < 0) {
     c.text(312, row, "HEADING \x7f", fontBody, INK_LABEL, AlignRight);
