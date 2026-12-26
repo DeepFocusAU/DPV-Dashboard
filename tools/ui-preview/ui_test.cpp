@@ -1991,7 +1991,7 @@ static void screenshots() {
       select(z, DpvUi::ItemZero, named, m); shot("zv-zero", z, h, named);
       z.handle(UiSelect, named, h, 0); shot("zv-zero-choose", z, h, named);
       z.handle(UiSelect, named, h, 0); h.zeroing = h.bannerGuides = true; h.banner = "HOLD DPV LEVEL"; shot("zv-zero-hold", z, h, named);
-      h.zeroLift = true; h.banner = "LIFT NOSE 30\x7f AND HOLD"; shot("zv-zero-lift", z, h, named);
+      h.zeroLift = true; h.banner = "LIFT NOSE AND HOLD"; shot("zv-zero-lift", z, h, named);
       { DpvUi page; shot("zv-zero-lift-main", page, h, named); h.banner = "ZERO: NOSE NOT LIFTED"; shot("zv-zero-no-lift", page, h, named); }
       h.banner = nullptr; h.bannerGuides = false;
       h.zeroing = h.zeroLift = false; h.attitudeZeroed = h.attitudeForward = true; shot("zv-zero-done", z, h, named);

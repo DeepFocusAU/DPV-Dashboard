@@ -240,7 +240,10 @@ static void stepMotion(SensorData &data, uint32_t now) {
   auto toLevel = [&](Vec3 v) { return levelling.apply(turned(v, y)); };
   attitude.update(toLevel(accel), toLevel(toHandset(gyro)), toLevel(calibration.apply(mag)), (now - lastAt) / 1000.0f);
   lastAt = now;
-  data.roll = attitude.roll();
+  // Seen on the prototype on 2026-12-26: rolled right, this read left, with pitch right. References
+  // disagree on whether the accelerometer's x arrow is to the left or right of its y arrow. Turned
+  // round here, saved zeros and compass calibrations stay valid.
+  data.roll = -attitude.roll();
   data.pitch = attitude.pitch();
   data.heading = attitude.heading();
   data.motionValid = true;

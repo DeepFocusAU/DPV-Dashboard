@@ -354,7 +354,7 @@ static void updateApp(uint32_t now) {
   if (zeroing) {
     zeroEndedAt = 0;
     app.model().bannerGuides = true;
-    app.model().banner = app.model().zeroLift ? "LIFT NOSE 30\x7f AND HOLD" : "HOLD DPV LEVEL";
+    app.model().banner = app.model().zeroLift ? "LIFT NOSE AND HOLD" : "HOLD DPV LEVEL";
   } else if (zeroEndedAt) {
     app.model().bannerGuides = !zeroFailed && attitudeForward;
     app.model().banner = zeroFailed ? "ZERO FAILED, IT MOVED" : attitudeForward ? "ATTITUDE ZERO DONE" : "ZERO: NOSE NOT LIFTED";
@@ -409,13 +409,6 @@ void setup() {
   const AttitudeZero zero = zeroLoad();
   attitudeZeroed = zero.valid;
   attitudeForward = zero.knowsForward();
-  // Damien's handset had Sensor Y arrow set to Left to correct the heading, which swapped roll
-  // and pitch. This swaps them back once, if no nose lift has shown where forward really is.
-  if (arrowCheckOnce() && attitudeZeroed && !attitudeForward && settings.sensorDirection == SensorYLeft) {
-    settings.sensorDirection = SensorYForward;
-    settingsSave(settings);
-    Serial.println("Sensor Y arrow changed from Left to Forward");
-  }
   sensorsSetDirection((SensorDirection)settings.sensorDirection);
   sensorsSetZero(zero);
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
