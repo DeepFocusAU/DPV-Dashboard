@@ -43,7 +43,8 @@ A smaller LOLIN32 Lite type board with an MSP2008 2.0" screen can take the place
 [docs/lolin32-lite.md](docs/lolin32-lite.md). It has not been tried on hardware yet.
 
 A Bar02 needs `DEPTH_MODEL` changed in `src/Sensors.cpp`. A Bar100 is not supported. How the LSM9DS1
-is mounted is set in the same file.
+lies in the housing is set with Settings > Handset > Sensor Y arrow: Forward if its printed Y arrow points away
+from the driver, or Right, Back or Left. The chip side must face up. Any other mounting is set in the same file.
 
 ## Load the firmware
 

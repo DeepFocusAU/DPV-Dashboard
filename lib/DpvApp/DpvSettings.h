@@ -63,6 +63,7 @@ struct DpvSettings : DpvProfile {
   uint8_t screenTimeout = 0;       // Index into SCREEN_TIMEOUT_MINUTES
   uint8_t sleepAfter = 3;          // Index into SLEEP_MINUTES
   bool flipScreen = false;
+  uint8_t sensorDirection = 0;     // A SensorDirection: which way the motion sensor's Y arrow points
   uint16_t pairedSender = 0;       // 0 = not paired
   bool longRange = false;          // Of the LoRa radio, see DpvLoraRange.h
 
@@ -75,5 +76,6 @@ static const uint8_t SCREEN_TIMEOUT_COUNT = 6;
 // Deep sleep after this long without movement or a button press. 0 = never.
 static const uint8_t SLEEP_MINUTES[] = {0, 1, 2, 5, 10, 30};
 static const uint8_t SLEEP_COUNT = 6;
+static const uint8_t SENSOR_DIRECTIONS = 4;
 
 #endif

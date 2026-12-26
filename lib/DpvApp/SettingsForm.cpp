@@ -84,6 +84,8 @@ static const Choice CHOICES[] = {
      [](const DpvSettings &s) { return (int)s.sleepAfter; }, [](DpvSettings &s, int v) { s.sleepAfter = v; }},
     {HANDSET, "flip", "Flip screen", [] { return named({"No", "Yes"}); },
      [](const DpvSettings &s) { return (int)s.flipScreen; }, [](DpvSettings &s, int v) { s.flipScreen = v; }},
+    {HANDSET, "sensor", "Motion sensor Y arrow", [] { return named({"Forward", "Right", "Back", "Left"}); },
+     [](const DpvSettings &s) { return (int)s.sensorDirection; }, [](DpvSettings &s, int v) { s.sensorDirection = v; }},
 };
 
 static const Choice RANGE = {DPV, "range", "Radio range", [] { return named({"Normal", "Long"}); },

@@ -23,7 +23,9 @@ static const int QUICK_RETRIES = 3;
   How the motion sensor is mounted: the chip axis that points forward, and the
   one that points right, when the handset is level. The frame is Lsm9ds1.h's: z is
   out of the top of the chip, and x is opposite to the accelerometer's x arrow.
-  The defaults are for a board lying flat, components up, y forward.
+  The defaults are for a board lying flat, components up, y forward. Settings >
+  Handset > Sensor Y arrow turns it from there. The compass calibration is from
+  before that turn, so it stays right when the setting is changed.
 */
 static const Vec3 CHIP_FORWARD = {0, 1, 0};
 static const Vec3 CHIP_RIGHT = {1, 0, 0};
@@ -31,6 +33,7 @@ static const Vec3 CHIP_RIGHT = {1, 0, 0};
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static SensorData shared;
 static volatile float density = DENSITY_SALT;
+static volatile SensorDirection direction = SensorYForward;
 static volatile bool startCalibration = false;
 static volatile bool sleepWanted = false;
 static volatile bool asleep = false;
@@ -190,7 +193,11 @@ static void stepMotion(SensorData &data, uint32_t now) {
     portEXIT_CRITICAL(&lock);
   }
 
-  attitude.update(toHandset(accel), toHandset(gyro), calibration.apply(mag), (now - lastAt) / 1000.0f);
+  static SensorDirection used = SensorYForward;
+  SensorDirection y = direction;
+  if (y != used) attitude.reset();  // What it has settled on is for the old direction
+  used = y;
+  attitude.update(turned(toHandset(accel), y), turned(toHandset(gyro), y), turned(calibration.apply(mag), y), (now - lastAt) / 1000.0f);
   lastAt = now;
   data.roll = attitude.roll();
   data.pitch = attitude.pitch();
@@ -219,6 +226,8 @@ static void sensorTask(void *) {
 }
 
 void sensorsSetWater(bool freshWater) { density = freshWater ? DENSITY_FRESH : DENSITY_SALT; }
+
+void sensorsSetDirection(SensorDirection yArrow) { direction = yArrow; }
 
 void sensorsBegin(bool freshWater, const CompassCalibration &compass, float savedSurface) {
   sensorsSetWater(freshWater);

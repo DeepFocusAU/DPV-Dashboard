@@ -36,7 +36,7 @@ class DpvUi {
       ItemDpvMenu, ItemHandsetMenu,
       ItemDiveMode, ItemSimulator, ItemPair, ItemResetCharge, ItemDefault, ItemCapacity, ItemCells, ItemSingleMenu, ItemDoublesMenu, ItemRange, ItemSenderWifi,
       ItemSingle, ItemCruiseSingle, ItemMaxSingle, ItemDoubles, ItemCruiseDoubles, ItemMaxDoubles,
-      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemWifi, ItemBack, ItemCount
+      ItemWater, ItemUnits, ItemCompass, ItemBrightness, ItemTimeout, ItemSleep, ItemFlip, ItemSensor, ItemWifi, ItemBack, ItemCount
     };
 
     // The settings are split up so everything is a few presses away

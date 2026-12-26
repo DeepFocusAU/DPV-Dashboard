@@ -1168,7 +1168,7 @@ static void testSettingsForm() {
   // Everything a menu has is on the page
   std::string json = settingsForm(s, sim, true);
   for (const char *key : {"default", "battery", "capacity", "range", "use", "cruise", "max", "use2", "cruise2", "max2", "mode",
-                          "water", "units", "bright", "timeout", "sleep", "flip", "simulator"}) {
+                          "water", "units", "bright", "timeout", "sleep", "flip", "sensor", "simulator"}) {
     CHECK(json.find(std::string("\"key\":\"") + key + "\"") != std::string::npos);
   }
   CHECK(settingsForm(s, sim, false).find("\"range\"") == std::string::npos);

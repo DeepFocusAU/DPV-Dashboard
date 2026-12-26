@@ -12,6 +12,15 @@ Vec3 normalised(Vec3 v) {
   return l > 1e-6f ? v * (1 / l) : v;
 }
 
+Vec3 turned(Vec3 v, SensorDirection y) {
+  switch (y) {
+    case SensorYRight: return {-v.y, v.x, v.z};
+    case SensorYBack: return {-v.x, -v.y, v.z};
+    case SensorYLeft: return {v.y, -v.x, v.z};
+    default: return v;
+  }
+}
+
 Vec3 CompassCalibration::apply(Vec3 raw) const {
   Vec3 v = raw - offset;
   return {v.x * scale.x, v.y * scale.y, v.z * scale.z};

@@ -23,6 +23,12 @@ inline Vec3 cross(Vec3 a, Vec3 b) {
 float length(Vec3 v);
 Vec3 normalised(Vec3 v);
 
+// Which way the motion sensor's printed Y arrow points in the housing, seen from
+// above with the chip side up. In quarter turns clockwise.
+enum SensorDirection : uint8_t { SensorYForward, SensorYRight, SensorYBack, SensorYLeft, SensorDirectionCount };
+// From the frame of a sensor with Y forward to the handset's
+Vec3 turned(Vec3 v, SensorDirection y);
+
 struct CompassCalibration {
   bool valid = false;
   Vec3 offset;            // Steady field of the handset itself, in milligauss

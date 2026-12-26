@@ -28,6 +28,7 @@ struct SensorData {
 // savedSurface is the last surface pressure measured, for starting under water
 void sensorsBegin(bool freshWater, const CompassCalibration &compass, float savedSurface);
 void sensorsSetWater(bool freshWater);
+void sensorsSetDirection(SensorDirection yArrow);  // Of the motion sensor. Keeps the compass calibration.
 void sensorsStartCompassCalibration();
 // True once when a calibration ends. result.valid is false if it failed, and the
 // previous calibration is then still in use.

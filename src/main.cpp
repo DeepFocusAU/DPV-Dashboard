@@ -84,6 +84,7 @@ static void setScreenOn(bool on) {
 static void save() {
   if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
   sensorsSetWater(settings.freshWater);
+  sensorsSetDirection((SensorDirection)settings.sensorDirection);
 #ifdef DPV_RADIO_LORA
   radio.setLongRange(settings.longRange);
 #endif
@@ -355,6 +356,7 @@ void setup() {
 
   buttonsBegin();
   savedSurface = surfaceLoad();
+  sensorsSetDirection((SensorDirection)settings.sensorDirection);
   sensorsBegin(settings.freshWater, compassLoad(), savedSurface);
   radio.setPaired(settings.pairedSender);
 #ifdef DPV_RADIO_LORA

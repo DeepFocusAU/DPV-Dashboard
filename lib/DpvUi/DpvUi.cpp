@@ -12,7 +12,7 @@ static const char *const ITEM_NAMES[DpvUi::ItemCount] = {
     "DPV", "Handset",
     "Dive mode", "Simulator", "Pair DPV", "Reset charge count", "Default", "Battery capacity", "Battery cells", "Single", "Doubles", "Radio range", "DPV sender Wi-Fi",
     "Single, use", "Single, cruise", "Single, max", "Doubles, use", "Doubles, cruise", "Doubles, max",
-    "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Wi-Fi", "Back"};
+    "Water", "Units", "Compass", "Brightness", "Screen off after", "Sleep when still", "Flip screen", "Sensor Y arrow", "Wi-Fi", "Back"};
 
 static const float METRES_PER_MILE = 1609.344f, FEET_PER_METRE = 3.28084f;
 
@@ -281,6 +281,7 @@ void DpvUi::step(const DpvSettings &settings) {
     case ItemTimeout: _draft.screenTimeout = (_draft.screenTimeout + 1) % SCREEN_TIMEOUT_COUNT; break;
     case ItemSleep: _draft.sleepAfter = (_draft.sleepAfter + 1) % SLEEP_COUNT; break;
     case ItemFlip: _draft.flipScreen = !_draft.flipScreen; break;
+    case ItemSensor: _draft.sensorDirection = (_draft.sensorDirection + 1) % SENSOR_DIRECTIONS; break;
     default: break;
   }
 }
@@ -288,6 +289,7 @@ void DpvUi::step(const DpvSettings &settings) {
 void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, char *out, size_t size) const {
   static const char *const MODE_NAMES[] = {"Single", "Doubles", "Compass"};
   static const char *const SIMULATOR_NAMES[] = {"Off", "Handset only", "Sender only", "Both", "Full"};
+  static const char *const SENSOR_NAMES[SENSOR_DIRECTIONS] = {"Forward", "Right", "Back", "Left"};
   bool edited = _editing && item == _item;
   const DpvSettings &s = edited ? _draft : saved;
   const char *text = "";
@@ -390,6 +392,7 @@ void DpvUi::valueText(Item item, const DpvModel &m, const DpvSettings &saved, ch
       text = "Never";
       break;
     case ItemFlip: text = s.flipScreen ? "Yes" : "No"; break;
+    case ItemSensor: text = SENSOR_NAMES[s.sensorDirection % SENSOR_DIRECTIONS]; break;
     default: break;
   }
   snprintf(out, size, "%s", text);
