@@ -261,7 +261,9 @@ static void sensorTask(void *) {
     portEXIT_CRITICAL(&lock);
     vTaskDelayUntil(&wake, pdMS_TO_TICKS(STEP_MS));
   }
-  lsm9ds1Sleep();  // The depth sensor sleeps by itself between readings
+  // The depth sensor sleeps by itself between readings. The motion sensor has to be told, and would
+  // keep running for all of the sleep if a poor contact lost that.
+  for (int i = 0; i < 3 && !lsm9ds1Sleep(); i++) startBus(Wire, PIN_SDA, PIN_SCL);
   asleep = true;
   vTaskDelete(nullptr);
 }
@@ -319,5 +321,5 @@ SensorData sensorsRead() {
 
 void sensorsSleep() {
   sleepWanted = true;
-  for (int i = 0; i < 50 && !asleep; i++) delay(10);
+  for (int i = 0; i < 100 && !asleep; i++) delay(10);
 }
