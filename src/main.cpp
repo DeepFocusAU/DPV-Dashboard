@@ -5,13 +5,17 @@
   lib/DpvApp, and the radio is in lib/DpvBle. This file connects them to the
   hardware. Over USB, "n" and "s" act as the NEXT and SELECT buttons.
 */
-#include <Adafruit_ILI9341.h>
 #include <Arduino.h>
 #include <DpvApp.h>
 #include <DpvBle.h>
 #include <DpvPanel.h>
 #include <DpvUi.h>
 #include <SPI.h>
+#ifdef DPV_SCREEN_ST7789
+#include <Adafruit_ST7789.h>
+#else
+#include <Adafruit_ILI9341.h>
+#endif
 #include "Buttons.h"
 #include "Pins.h"
 #include "Sensors.h"
@@ -20,7 +24,12 @@
 static const uint32_t FRAME_MS = 50;
 static const int BACKLIGHT_CHANNEL = 0;
 
+// The two libraries take CS and DC in a different order
+#ifdef DPV_SCREEN_ST7789
+static Adafruit_ST7789 tft(&SPI, TFT_CS, TFT_DC, TFT_RST);
+#else
 static Adafruit_ILI9341 tft(&SPI, TFT_DC, TFT_CS, TFT_RST);
+#endif
 static DpvPanel panel(tft, Canvas::WIDTH, Canvas::HEIGHT);
 static const int STRIP_ROWS = 40;  // The page is drawn in strips to save memory
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
@@ -47,6 +56,15 @@ static void applyScreenSettings() {
   ledcWrite(BACKLIGHT_CHANNEL, screenOn ? settings.brightness * 255 / 4 : 0);
 }
 
+static void setScreenOn(bool on) {
+  screenOn = on;
+  if (!on) {  // Also blanked, so old readings don't stay up if the backlight isn't wired
+    tft.fillScreen(0);
+    panel.redrawAll();
+  }
+  applyScreenSettings();
+}
+
 static void save() {
   if (!settingsSave(settings)) Serial.println("ERROR: settings not saved");
   sensorsSetWater(settings.freshWater);
@@ -63,8 +81,7 @@ static void saveSimulator(SimulatorMode mode) {
 static void press(UiEvent event, uint32_t now) {
   lastPressAt = now;
   if (!screenOn) {  // The first press only wakes the screen
-    screenOn = true;
-    applyScreenSettings();
+    setScreenOn(true);
     return;
   }
   UiActions actions = ui.handle(event, settings, app.model(), now);
@@ -161,7 +178,11 @@ void setup() {
   settings = settingsLoad();
   ledcSetup(BACKLIGHT_CHANNEL, 5000, 8);
   ledcAttachPin(TFT_LED, BACKLIGHT_CHANNEL);
+#ifdef DPV_SCREEN_ST7789
+  tft.init(240, 320);
+#else
   tft.begin(40000000);
+#endif
   tft.fillScreen(0);
   applyScreenSettings();
 
@@ -207,10 +228,7 @@ void loop() {
       }
     }
     uint32_t timeout = SCREEN_TIMEOUT_MINUTES[settings.screenTimeout] * 60000UL;
-    if (screenOn && timeout && now - lastPressAt > timeout) {
-      screenOn = false;
-      applyScreenSettings();
-    }
+    if (screenOn && timeout && now - lastPressAt > timeout) setScreenOn(false);
     if (screenOn) {
       for (int top = 0; top < Canvas::HEIGHT; top += STRIP_ROWS) {
         Canvas strip(pixels, top, STRIP_ROWS);
