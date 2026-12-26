@@ -1,5 +1,9 @@
 # DPV Dashboard
 
+**[Info page: screens, simulated dive, features, architecture and backlog](docs/info.md)**
+
+[![A simulated dive](docs/info/simulated-dive.gif)](docs/info.md)
+
 A sender unit inside the DPV broadcasts battery data to a handset, which adds depth, dive time,
 heading and attitude. Bluetooth stands in for the final underwater radio during bench testing. A 433 MHz
 LoRa link can take its place, as a proof of concept: see [docs/lora.md](docs/lora.md) for its boards,
@@ -12,6 +16,8 @@ wiring and range test.
 | `lib/` | Code shared by both, and the interface |
 | `tools/web-page/` | Runs the boards' web page on a PC |
 | `tools/ble-range-test/` | Logs Bluetooth range under water |
+| `tools/info-page/` | Makes the info page's pictures from the handset's screen code |
+| `hardware/` | Printed parts: hull mount and bezel |
 | `tools/ui-preview/` | Runs the interface on a PC: checks and screenshots |
 | `tools/dpv-list/` | Makes the DPV default list from the Excel file, at each build |
 | `docs/DPV-Defaults-Master.xlsx` | The DPV default list. Add a DPV or change one here, then build |
@@ -37,8 +43,8 @@ Where the pins are on the board, and which ribbon wires to use:
 
 Every wire runs from a pin to a pin. The Bar30 has no pull-ups of its own, so it uses the two on GPIO 19 and 4 that
 the D32 Pro has for its microSD slot. **Leave the slot empty.** The firmware holds GPIO 13 and 15 high for the
-buttons, also in deep sleep, and a button wired to 3.3 V instead still works. This wiring has not been tried on
-hardware yet.
+buttons, also in deep sleep, and a button wired to 3.3 V instead still works. This wiring works on the
+prototype handset.
 
 Without the BACKLIGHT wire the Adafruit screen works, but at full brightness only, and turning the screen
 off blanks the picture and leaves the backlight on.
@@ -225,6 +231,6 @@ Wi-Fi does the same for the sender. Wi-Fi is off otherwise. See [docs/wifi.md](d
 
 ## Not finished
 
-- Wi-Fi has been tested on a PC and in an emulator, not on hardware.
-- Real voltage and current sensing has only been tested against a pretend sensor on a PC, not on hardware.
+- Firmware updates over Wi-Fi work on the prototype handset. They have not been tried on a sender.
+- Voltage and current sensing works on the 12S sender (`cuda_12s`). `heltec_v2_sensor` has only been tested against a pretend sensor on a PC.
 - The Bluetooth company id 0xFFFF is for testing only.
