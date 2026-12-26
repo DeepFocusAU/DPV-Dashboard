@@ -1,8 +1,21 @@
 # DPV Dashboard
 
-**[Info page: screens, simulated dive, features, architecture and backlog](docs/info.md)**
+**A digital compass, and live battery and power readings from your DPV, on one screen in front of you.**
 
-[![A simulated dive](docs/info/simulated-dive.gif)](docs/info.md)
+[![The handset showing the horizon, heading and DPV battery](docs/info/photo-attitude.jpg)](docs/info.md)
+
+- **Compass** with heading lock, plus roll and pitch
+- **DPV battery**: charge, volts, amps, watts and estimated range
+- **Dive**: depth, time and water temperature
+- **Alarms** for low battery, lost signal and failed sensors
+
+### [See photos, screens and features on the info page](docs/info.md)
+
+**This is a prototype. Don't rely on it for depth, time or range: dive with your own computer and plan.**
+
+The rest of this page is the build and setup guide. See also the [technical notes](docs/technical.md).
+
+## What's in this repo
 
 A sender unit inside the DPV broadcasts battery data to a handset, which adds depth, dive time,
 heading and attitude. Bluetooth stands in for the final underwater radio during bench testing. A 433 MHz
