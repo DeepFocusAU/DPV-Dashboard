@@ -21,6 +21,7 @@ struct DpvModel {
   uint32_t diveSeconds = 0;
 
   bool signalLost = false;  // Nothing heard from the DPV
+  int signalBars = -1;      // 0 to 4, or -1 when there is no DPV to hear
   bool dpvValid = false;
   float volts = 0;
   float amps = 0;
@@ -76,6 +77,7 @@ struct DpvInputs {
   float pressure = 0;  // Millibar
   float waterTemperature = 0;
   bool linkFresh = false;
+  float signalLevel = 0;  // Of the latest reading. 0 is the weakest that can be heard, and each 1 is another bar.
   uint32_t dpvLostMs = 5000;  // How long to wait for a first reading before saying there is no signal
   bool severalDpvs = false;  // Heard while not paired, so it is not known whose telemetry this is
   DpvTelemetry telemetry = {};
@@ -105,6 +107,16 @@ class DiveTimer {
     uint32_t _totalMs = 0;
     uint32_t _lastAt = 0;
     uint32_t _surfacedAt = 0;
+};
+
+// The strength of the DPV's signal, as on a phone. 1 is close to being lost.
+class SignalBars {
+  public:
+    static const int MOST = 4;
+    int update(bool heard, float level);
+
+  private:
+    int _bars = 0;
 };
 
 // Decides when to go into deep sleep. Uses the real sensors only, so it works the
@@ -157,6 +169,7 @@ class DpvApp {
     bool _newAlarm = false;
     bool _chargeLow = false;  // When last known, so a lost signal doesn't repeat the alarm
     DiveTimer _timer;
+    SignalBars _signal;
     DpvDiveSim _dive;
     DpvBatterySim _battery;
     uint32_t _fullMs = 0;           // Time in SimulatorFull

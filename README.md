@@ -85,6 +85,10 @@ or 15 seconds during a dive. On the compass page SELECT locks the current headin
 other pages with a compass strip mark it in yellow, with an arrow at the end of the strip when it is out of view. With no
 buttons wired, type `n` and `s` in the serial monitor.
 
+The bars beside the handset battery are the strength of the DPV's signal, as on a phone. With LoRa each is 5 dB, see
+[docs/lora.md](docs/lora.md). With Bluetooth each is 10 dB, and four is -65 dBm or better. Full makes them up, and Compass
+mode has none, as its radio is off.
+
 The handset goes into deep sleep after 5 minutes without movement or a button press. Change the time or
 turn it off with Settings > Handset > Sleep when still. To wake it, press NEXT and SELECT together: both within
 half a second, in either order, so piezo buttons that only pulse work. It then restarts on the main page.

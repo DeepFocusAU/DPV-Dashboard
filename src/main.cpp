@@ -199,6 +199,7 @@ static void updateApp(uint32_t now) {
   in.headingValid = sensors.motionValid && sensors.compassCalibrated;
   in.heading = sensors.heading;
   in.linkFresh = radio.read(in.telemetry, now);
+  in.signalLevel = radio.signalLevel();
 #ifdef DPV_RADIO_LORA
   in.severalDpvs = radio.several(now);
   in.dpvLostMs = radio.lostMs();

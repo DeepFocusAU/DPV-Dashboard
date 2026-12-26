@@ -31,6 +31,7 @@ class DpvBleDisplay {
     void update(uint32_t now);  // Call often from loop()
     // Latest reading. False if there has been no new one for 5 seconds.
     bool read(DpvTelemetry &reading, uint32_t now);
+    float signalLevel();  // For the signal bars, see DpvInputs
     // Off saves power. Nothing is heard or sent until it is turned on again.
     void setListening(bool on) { _listening = on; }
     // Both repeat until the sender reports that it worked

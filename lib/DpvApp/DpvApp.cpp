@@ -13,6 +13,7 @@ static const float SIM_MBAR_PER_METRE = 101;
 // can be watched, and stops by itself in case it is forgotten
 static const float FULL_BATTERY_SPEED = 10;
 static const uint32_t FULL_HANDSET_BATTERY_MS = 10 * 60 * 1000;
+static const uint32_t FULL_SIGNAL_STEP_MS = 15 * 1000;  // Shows each number of bars in turn
 static const uint32_t FULL_LIMIT_MS = 30 * 60 * 1000;
 
 // A sender is normally heard within a second or two, so before that nothing is wrong
@@ -36,6 +37,15 @@ void DiveTimer::update(float depth, uint32_t now) {
     _submerged = true;
   }
   _lastAt = now;
+}
+
+int SignalBars::update(bool heard, float level) {
+  static const float SLACK = 0.2f;  // Either way, or it would flicker between two
+  if (!heard) return _bars = 0;
+  if (!_bars) _bars = 1 + (int)fmaxf(0, fminf(level, MOST - 1));
+  while (_bars < MOST && level >= _bars + SLACK) _bars++;
+  while (_bars > 1 && level < _bars - 1 - SLACK) _bars--;
+  return _bars;
 }
 
 bool DpvAutoSleep::due(const DpvInputs &in, uint8_t minutes) {
@@ -72,6 +82,7 @@ void DpvApp::simulateEverything(DpvInputs &in, uint32_t elapsed, const DpvSettin
   _dive.step(elapsed);
   in.depthValid = in.attitudeValid = in.headingValid = in.linkFresh = true;
   in.severalDpvs = false;
+  in.signalLevel = 3.5f - _fullMs / FULL_SIGNAL_STEP_MS % SignalBars::MOST;
   in.depth = _dive.depth;
   in.pressure = SIM_SURFACE_MBAR + _dive.depth * SIM_MBAR_PER_METRE;
   in.waterTemperature = _dive.temperatureC;
@@ -157,6 +168,8 @@ void DpvApp::update(const DpvInputs &real, const DpvSettings &settings) {
   const bool noVoltage = valid && dpvNoVoltage(t);  // The volts still show, but say nothing about the charge
 
   _model.signalLost = !settings.compassOnly() && !in.linkFresh;
+  int bars = _signal.update(in.linkFresh, in.signalLevel);
+  _model.signalBars = settings.compassOnly() ? -1 : bars;
   _model.dpvValid = valid;
   _model.volts = t.centivolts / 100.0f;
   _model.amps = t.deciamps / 10.0f;
