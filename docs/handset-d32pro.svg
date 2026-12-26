@@ -26,9 +26,9 @@
 <path d="M1140 320 L1440 320" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
 <path d="M1140 320 L1440 320" fill="none" stroke="#0f8a6a" stroke-width="4.5" stroke-linejoin="round"/>
 <path d="M1140 360 L1440 360" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
-<path d="M1140 360 L1440 360" fill="none" stroke="#1f3fc4" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 360 L1440 360" fill="none" stroke="#7b2d8b" stroke-width="4.5" stroke-linejoin="round"/>
 <path d="M1140 400 L1440 400" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
-<path d="M1140 400 L1440 400" fill="none" stroke="#7b2d8b" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 400 L1440 400" fill="none" stroke="#1f3fc4" stroke-width="4.5" stroke-linejoin="round"/>
 <path d="M1140 540 L1440 540" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
 <path d="M1140 540 L1440 540" fill="none" stroke="#d0261f" stroke-width="4.5" stroke-linejoin="round"/>
 <path d="M1140 580 L1440 580" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
@@ -230,10 +230,10 @@
 <text x="1290" y="286" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">yellow</text>
 <rect x="1257" y="308" width="66" height="24" rx="4" fill="#f6f8fa"/>
 <text x="1290" y="326" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">green</text>
-<rect x="1262" y="348" width="56" height="24" rx="4" fill="#f6f8fa"/>
-<text x="1290" y="366" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">blue</text>
-<rect x="1252" y="388" width="76" height="24" rx="4" fill="#f6f8fa"/>
-<text x="1290" y="406" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">purple</text>
+<rect x="1252" y="348" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="366" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">purple</text>
+<rect x="1262" y="388" width="56" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="406" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">blue</text>
 <rect x="1267" y="748" width="46" height="24" rx="4" fill="#f6f8fa"/>
 <text x="1290" y="766" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">red</text>
 <rect x="1257" y="788" width="66" height="24" rx="4" fill="#f6f8fa"/>

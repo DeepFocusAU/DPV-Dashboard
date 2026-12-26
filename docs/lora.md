@@ -44,8 +44,8 @@ all the DIO pins stay unconnected, as the handset asks it over SPI whether anyth
 | GND | GND | Grey | Any one of them |
 | SCK | 18 | Yellow | Shared with the screen |
 | MISO | 34 | Green | Was 19, which the depth sensor now uses. On a LOLIN32 Lite it is still 19 |
-| MOSI | 23 | Blue | Shared with the screen |
-| NSS | 26 | Purple | |
+| MOSI | 23 | Purple | Shared with the screen |
+| NSS | 26 | Blue | |
 
 Leave the D32 Pro's microSD slot empty, as it uses the same wires as the screen, LoRa module and depth sensor.
 
