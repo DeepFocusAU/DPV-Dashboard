@@ -23,6 +23,8 @@ network until a home network is set on its page.
 
 The board joins the home network. If it can't within 15 seconds, it makes its own, called DPV-handset- or DPV-sender-
 and its id. Its screen shows the network, the address to open in a browser, and the page password.
+"Wrong password?" there means the home network refused the saved password. Join the board's own network and correct it
+on the page.
 
 The page password is needed to change anything, and to join the board's own network. Each board makes its own at first.
 **Write down the sender's before closing its housing**, or set one for all boards as `page_password` in `secrets.ini`.

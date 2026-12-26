@@ -1,6 +1,7 @@
 /*
   Runs the boards' web page on a PC, with the same code as on the board and a pretend network, flash
-  and DPV. See run.sh. Usage: server <port> handset|sender [away]     away: the home network is out of range
+  and DPV. See run.sh. Usage: server <port> handset|sender [away|refused]
+  away: the home network is out of range. refused: it refuses the password. Both take 15 seconds to start.
 */
 #include <DpvDefaults.h>
 #include <DpvWifi.h>
@@ -22,7 +23,7 @@ FakeWiFi WiFi;
 FakeMdns MDNS;
 FakeUpdate Update;
 std::map<std::string, std::string> saved;
-bool homeInRange = true;
+bool homeInRange = true, homeRefuses = false;
 static int port;
 static bool restarting = false;
 
@@ -160,14 +161,15 @@ struct Sender : DpvWifiHost {
 int main(int argc, char **argv) {
   if (argc < 3) return 1;
   port = atoi(argv[1]);
-  homeInRange = argc < 4;
+  homeInRange = argc < 4 || strcmp(argv[3], "away");
+  homeRefuses = argc > 3 && !strcmp(argv[3], "refused");
   Handset handset;
   Sender sender;
   bool isSender = !strcmp(argv[2], "sender");
   DpvWifi wifi(isSender ? (DpvWifiHost &)sender : handset, argv[2]);
   wifi.start();
   while (wifi.active() && !restarting) {
-    wifi.loop(homeInRange ? millis() : millis() + 20000);
+    wifi.loop();
     if (wifi.status().phase == WifiJoining) delay(10);
     static bool told = false;
     if (!told && wifi.status().phase == WifiOn) {

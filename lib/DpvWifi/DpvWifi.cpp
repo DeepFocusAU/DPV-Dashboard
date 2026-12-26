@@ -27,6 +27,14 @@ static const uint32_t FASTER_MHZ = 160;
 
 static WebServer server(80);
 static DpvMarkFinder finder;
+static volatile bool passwordRefused = false;  // Set by the Wi-Fi library's own task
+
+static void onDisconnected(arduino_event_id_t, arduino_event_info_t info) {
+  // How the ESP32 reports a wrong password. A very weak signal can look the same.
+  uint8_t reason = info.wifi_sta_disconnected.reason;
+  if (reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || reason == WIFI_REASON_HANDSHAKE_TIMEOUT ||
+      reason == WIFI_REASON_AUTH_FAIL) passwordRefused = true;
+}
 
 const char *dpvFirmwareBuild() { return DPV_BUILD; }
 const char *dpvFirmwareVersion() { return DPV_VERSION; }
@@ -105,6 +113,10 @@ void DpvWifi::start() {
 }
 
 void DpvWifi::joinHome() {
+  static bool listening = false;
+  if (!listening) WiFi.onEvent(onDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  listening = true;
+  passwordRefused = false;
   _status.phase = WifiJoining;
   copy(_status.network, _homeName.c_str());
   std::string host = std::string("dpv-") + _kind;
@@ -167,13 +179,16 @@ void DpvWifi::stop() {
   Serial.println("Wi-Fi: off");
 }
 
-void DpvWifi::loop(uint32_t now) {
+void DpvWifi::loop() {
   if (!active()) return;
   if (_status.phase == WifiJoining) {
     if (WiFi.status() == WL_CONNECTED) serve();
-    else if (millis() - _startedAt > JOIN_MS) {  // start() may have been called after now was read
+    else if (millis() - _startedAt > JOIN_MS) {
       char why[sizeof(_status.message)];
-      snprintf(why, sizeof(why), WiFi.status() == WL_NO_SSID_AVAIL ? "%.20s not found" : "Could not join %.20s", _homeName.c_str());
+      const char *text = passwordRefused                     ? "Wrong password? %.20s"
+                         : WiFi.status() == WL_NO_SSID_AVAIL ? "%.20s not found"
+                                                             : "Could not join %.20s";
+      snprintf(why, sizeof(why), text, _homeName.c_str());
       makeOwn(why);
     }
     return;

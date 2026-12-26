@@ -41,7 +41,7 @@ class DpvWifi {
     DpvWifi(DpvWifiHost &host, const char *kind) : _host(host), _kind(kind) {}
     void start();
     void stop();
-    void loop(uint32_t now);  // Call often
+    void loop();  // Call often
     bool active() const { return _status.phase != WifiOff; }
     const DpvWifiStatus &status();
 

@@ -1220,7 +1220,9 @@ static void testWifiUi() {
   w.own = true;
   strcpy(w.network, "DPV-handset-1CED");
   strcpy(w.address, "http://192.168.4.1");
-  strcpy(w.message, "WWWWWWWWWWWWWWWWWWWW not found");
+  strcpy(w.message, "Wrong password? HomeNetwork");
+  wifiShot("w-own-password", w);
+  strcpy(w.message, "Wrong password? WWWWWWWWWWWWWWWWWWWW");
   wifiShot("w-own", w);
   w.phase = WifiLoading;
   w.percent = 45;

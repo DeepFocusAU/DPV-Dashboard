@@ -390,7 +390,7 @@ void loop() {
   }
 
   radio.update(now);
-  wifi.loop(now);
+  wifi.loop();
   dpvFirmwareRunning(now);
   if (pressed || now - frameAt >= FRAME_MS) {
     frameAt = now;

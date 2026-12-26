@@ -372,7 +372,7 @@ void loop() {
 #endif
 
   uint32_t now = millis();
-  wifi.loop(now);
+  wifi.loop();
   dpvFirmwareRunning(now);
 #ifdef DPV_HAS_SCREEN
   static DpvWifiPhase shownPhase = WifiOff;
