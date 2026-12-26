@@ -14,17 +14,20 @@ DPV_FN float dpvTriangle(uint32_t t, uint32_t period) {
   return p < half ? (float)p / half : (float)(period - p) / (period - half);
 }
 
-// 12S pack: 60 s on the trigger, 20 s off, until the pack is empty
+// 12S pack: 60 s on the trigger, 20 s off, until the pack is empty. Two minutes later it starts again full.
 class DpvBatterySim {
   public:
     static constexpr float CAPACITY_WH = 1000.0f;
+    static constexpr uint32_t EMPTY_MS = 120000;
 
     DPV_FN void reset() { *this = DpvBatterySim(); }
 
     DPV_FN void step(uint32_t elapsedMs) {
+      if (_emptyMs >= EMPTY_MS) reset();
       _ms += elapsedMs;
       uint32_t seconds = _ms / 1000;
       bool empty = wattHours >= CAPACITY_WH;
+      if (empty) _emptyMs += elapsedMs;
       motorOn = !empty && (seconds % 80) < 60;
       amps = motorOn ? 10.0f + 4.0f * dpvTriangle(seconds, 20) : (empty ? 0.0f : 0.1f);
       volts = 50.4f - 8.4f * (wattHours / CAPACITY_WH) - 0.05f * amps;
@@ -50,6 +53,7 @@ class DpvBatterySim {
 
   private:
     uint32_t _ms = 0;
+    uint32_t _emptyMs = 0;
 };
 
 // Repeating 6 minute dive: 10 s surface, descent to 18 m, bottom, ascent, 20 s surface

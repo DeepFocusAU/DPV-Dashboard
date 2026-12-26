@@ -37,7 +37,8 @@ enum DpvFlags : uint8_t {
   DPV_FLAG_SIMULATED = 0x01,  // Not real sensor data
   DPV_FLAG_MOTOR_ON = 0x02,
   DPV_FLAG_FAULT = 0x04,
-  DPV_FLAG_NO_SENSOR = 0x08   // Nothing is measuring the battery, values are not valid
+  DPV_FLAG_NO_SENSOR = 0x08,  // Nothing is measuring the battery, values are not valid
+  DPV_FLAG_WIFI = 0x10        // The sender's Wi-Fi is on
 };
 
 struct DpvTelemetry {
@@ -49,6 +50,14 @@ struct DpvTelemetry {
   int8_t temperatureC;
   uint8_t flags;
 };
+
+// Below this the pack is not connected, or its volts wire is loose
+static const uint16_t DPV_LEAST_CENTIVOLTS = 1000;
+
+// The sensor works, but there is no pack on it
+DPV_FN bool dpvNoVoltage(const DpvTelemetry &t) {
+  return !(t.flags & DPV_FLAG_NO_SENSOR) && t.centivolts < DPV_LEAST_CENTIVOLTS;
+}
 
 struct DpvFrame {
   uint8_t bytes[DPV_FRAME_SIZE];
@@ -115,7 +124,9 @@ static const size_t DPV_COMMAND_SIZE = 8;
 
 enum DpvCommandType : uint8_t {
   DPV_COMMAND_SIMULATOR = 1,    // value 1 = on, 0 = off
-  DPV_COMMAND_RESET_ENERGY = 2  // value = token, 1-255
+  DPV_COMMAND_RESET_ENERGY = 2,  // value = token, 1-255
+  DPV_COMMAND_LONG_RANGE = 3,    // value 1 = on, 0 = off. The sender changes its radio at once. LoRa only.
+  DPV_COMMAND_WIFI = 4           // value 1 = on, 0 = off
 };
 
 struct DpvCommand {

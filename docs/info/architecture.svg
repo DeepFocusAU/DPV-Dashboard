@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 1150" width="1640" height="1150" role="img" aria-label="Architecture of the DPV Dashboard: sender in the DPV, radio link, and handset">
+<style>text{font-family:Inter,"Segoe UI",Helvetica,Arial,sans-serif;fill:#e6edf3}
+.t{font-size:18px;font-weight:600;fill:#fff}.d{font-size:15.5px;fill:#b6c2cf}.l{font-size:15px;fill:#d5dde5}.w{font-size:18px;font-weight:600;fill:#ffb000}.a{font-size:15px;fill:#ffcf66}
+.h{font-size:22px;font-weight:700;fill:#fff}.s{font-size:16px;fill:#b6c2cf}
+.panel{fill:#1c232c;stroke-width:2}.ps{stroke:#38e070}.pr{stroke:#68b8ff}.part{fill:#29323d;stroke:#4a5765;stroke-width:1.5}
+.chip{fill:#151a21;stroke:#4a5765;stroke-width:1.5}.code{fill:#1b3047;stroke:#345a80;stroke-width:1.5}
+.later{fill:#1a1f26;stroke:#8b98a5;stroke-width:1.5;stroke-dasharray:7 5}.water{fill:#12324f}
+.ok{fill:#38e070}.part_{fill:#ffb000}polyline{fill:none;stroke-width:2.5}
+.flow{stroke:#8b98a5}.power{stroke:#ff6a5e}.radio{stroke:#ffb000}.radio2{stroke:#ffb000}.plan{stroke:#8b98a5}.wifi{stroke:#68b8ff}.plan{stroke-dasharray:7 5}.wifi{stroke-dasharray:3 4}</style>
+<defs><marker id="flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b98a5"/></marker><marker id="power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6a5e"/></marker><marker id="radio" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb000"/></marker><marker id="radio2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb000"/></marker><marker id="plan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b98a5"/></marker><marker id="wifi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#68b8ff"/></marker></defs>
+<rect width="1640" height="1150" fill="#161b22"/>
+<rect class="panel ps" x="24" y="24" width="600" height="930" rx="16"/>
+<text class="h" x="46" y="62">SENDER</text><text class="s" x="46" y="88">Inside the DPV hull. Measures the battery.</text>
+<rect class="panel pr" x="1016" y="24" width="600" height="930" rx="16"/>
+<text class="h" x="1038" y="62">RECEIVER: THE HANDSET</text><text class="s" x="1038" y="88">On the DPV, in front of the driver. Adds depth, time and heading.</text>
+<rect class="part" x="48" y="110" width="176" height="104" rx="10"/>
+<text class="t" x="64" y="139">DPV battery</text>
+<text class="d" x="64" y="164">24 V lead acid</text>
+<text class="d" x="64" y="186">up to 14S lithium</text>
+<circle class="ok" cx="206" cy="132" r="8"/>
+<rect class="part" x="258" y="110" width="166" height="104" rx="10"/>
+<text class="t" x="274" y="139">ACS758</text>
+<text class="d" x="274" y="164">Current sensor</text>
+<text class="d" x="274" y="186">50 A, both ways</text>
+<circle class="ok" cx="406" cy="132" r="8"/>
+<rect class="part" x="458" y="110" width="142" height="104" rx="10"/>
+<text class="t" x="474" y="139">Motor</text>
+<text class="d" x="474" y="164">and controller</text>
+<polyline class="power" points="224,150 256,150" marker-end="url(#power)"/>
+<polyline class="power" points="424,150 456,150" marker-end="url(#power)"/>
+<rect class="part" x="48" y="256" width="176" height="82" rx="10"/>
+<text class="t" x="64" y="285">Divider</text>
+<text class="d" x="64" y="310">100k and 5.5k, volts</text>
+<circle class="ok" cx="206" cy="278" r="8"/>
+<rect class="part" x="258" y="256" width="166" height="82" rx="10"/>
+<text class="t" x="274" y="285">ADS1115</text>
+<text class="d" x="274" y="310">Converter, I2C</text>
+<circle class="ok" cx="406" cy="278" r="8"/>
+<rect class="part" x="458" y="256" width="142" height="104" rx="10"/>
+<text class="t" x="474" y="285">18650 cell</text>
+<text class="d" x="474" y="310">Runs the ESP32.</text>
+<text class="d" x="474" y="332">5 V for ACS758</text>
+<circle class="ok" cx="582" cy="278" r="8"/>
+<polyline class="flow" points="136,214 136,254" marker-end="url(#flow)"/>
+<polyline class="flow" points="341,214 341,254" marker-end="url(#flow)"/>
+<polyline class="flow" points="224,297 256,297" marker-end="url(#flow)"/>
+<rect class="chip" x="48" y="392" width="552" height="376" rx="12"/><text class="t" x="66" y="422">ESP32 LoRa32 board, 433 MHz (SX1276 or SX1278)</text>
+<polyline class="flow" points="341,338 341,390" marker-end="url(#flow)"/>
+<text class="l" text-anchor="end" x="333" y="370">SDA 4, SCL 15</text>
+<polyline class="power" points="529,360 529,390" marker-end="url(#power)"/>
+<rect class="code" x="68" y="440" width="250" height="104" rx="10"/>
+<text class="t" x="84" y="469">BatterySource</text>
+<text class="d" x="84" y="494">Zero, volts, amps calibration,</text>
+<text class="d" x="84" y="516">saved on the sender</text>
+<rect class="code" x="330" y="440" width="250" height="104" rx="10"/>
+<text class="t" x="346" y="469">BatteryMeter</text>
+<text class="d" x="346" y="494">Volts, amps, watts,</text>
+<text class="d" x="346" y="516">Wh used (kept when off)</text>
+<rect class="code" x="330" y="570" width="250" height="82" rx="10"/>
+<text class="t" x="346" y="599">DpvTelemetry</text>
+<text class="d" x="346" y="624">16 byte reading with CRC</text>
+<rect class="code" x="330" y="674" width="250" height="78" rx="10"/>
+<text class="t" x="346" y="703">DpvLora sender</text>
+<text class="d" x="346" y="728">One a second. Radio on SPI</text>
+<circle class="part_" cx="562" cy="696" r="8"/>
+<rect class="code" x="68" y="570" width="250" height="82" rx="10"/>
+<text class="t" x="84" y="599">OLED and PRG button</text>
+<text class="d" x="84" y="624">Readings, radio and Wi-Fi state</text>
+<circle class="ok" cx="300" cy="592" r="8"/>
+<rect class="code" x="68" y="674" width="250" height="78" rx="10"/>
+<text class="t" x="84" y="703">DpvWifi</text>
+<text class="d" x="84" y="728">Web page and updates</text>
+<polyline class="flow" points="318,492 328,492" marker-end="url(#flow)"/>
+<polyline class="flow" points="455,544 455,568" marker-end="url(#flow)"/>
+<polyline class="flow" points="455,652 455,672" marker-end="url(#flow)"/>
+<rect class="later" x="48" y="806" width="552" height="124" rx="10"/>
+<text class="t" x="64" y="835">Arduino Nano: trigger and motor speed</text>
+<text class="d" x="64" y="860">Separate, with no wire to the sender. Motor power % comes from</text>
+<text class="d" x="64" y="882">volts and amps instead. Reading the gear is on the backlog.</text>
+<rect class="part" x="1040" y="110" width="176" height="104" rx="10"/>
+<text class="t" x="1056" y="139">Bar30</text>
+<text class="d" x="1056" y="164">Depth, pressure,</text>
+<text class="d" x="1056" y="186">water temperature</text>
+<circle class="ok" cx="1198" cy="132" r="8"/>
+<rect class="part" x="1232" y="110" width="176" height="104" rx="10"/>
+<text class="t" x="1248" y="139">LSM9DS1</text>
+<text class="d" x="1248" y="164">Motion sensor and</text>
+<text class="d" x="1248" y="186">compass, 9 axes</text>
+<circle class="ok" cx="1390" cy="132" r="8"/>
+<rect class="part" x="1424" y="110" width="168" height="104" rx="10"/>
+<text class="t" x="1440" y="139">Two buttons</text>
+<text class="d" x="1440" y="164">NEXT, SELECT.</text>
+<text class="d" x="1440" y="186">Together: wake</text>
+<circle class="ok" cx="1574" cy="132" r="8"/>
+<rect class="chip" x="1040" y="256" width="552" height="512" rx="12"/><text class="t" x="1100" y="286">LOLIN D32 Pro (ESP32)</text>
+<polyline class="flow" points="1080,214 1080,302" marker-end="url(#flow)"/>
+<text class="l" text-anchor="start" x="1088" y="240">I2C 19, 4</text>
+<polyline class="flow" points="1320,214 1320,302" marker-end="url(#flow)"/>
+<text class="l" text-anchor="start" x="1328" y="240">I2C 21, 22</text>
+<polyline class="flow" points="1508,214 1508,302" marker-end="url(#flow)"/>
+<text class="l" text-anchor="end" x="1500" y="240">GPIO 2, 25</text>
+<rect class="code" x="1060" y="304" width="166" height="104" rx="10"/>
+<text class="t" x="1076" y="333">Sensors</text>
+<text class="d" x="1076" y="358">Surface zero,</text>
+<text class="d" x="1076" y="380">fault checks</text>
+<rect class="code" x="1238" y="304" width="166" height="104" rx="10"/>
+<text class="t" x="1254" y="333">DpvAttitude</text>
+<text class="d" x="1254" y="358">Heading, roll,</text>
+<text class="d" x="1254" y="380">pitch, tilt fix</text>
+<rect class="code" x="1416" y="304" width="158" height="104" rx="10"/>
+<text class="t" x="1432" y="333">DpvUi</text>
+<text class="d" x="1432" y="358">Pages, menus,</text>
+<text class="d" x="1432" y="380">heading lock</text>
+<rect class="code" x="1060" y="440" width="344" height="126" rx="10"/>
+<text class="t" x="1076" y="469">DpvApp</text>
+<text class="d" x="1076" y="494">Dive time and surface time, DPV charge,</text>
+<text class="d" x="1076" y="516">range, motor %, alarms, simulator.</text>
+<text class="d" x="1076" y="538">Lost or faulty data is never shown as good.</text>
+<rect class="code" x="1416" y="440" width="158" height="126" rx="10"/>
+<text class="t" x="1432" y="469">Settings</text>
+<text class="d" x="1432" y="494">Kept in flash,</text>
+<text class="d" x="1432" y="516">one set for</text>
+<text class="d" x="1432" y="538">each DPV</text>
+<polyline class="flow" points="1143,408 1143,438" marker-end="url(#flow)"/>
+<polyline class="flow" points="1321,408 1321,438" marker-end="url(#flow)"/>
+<polyline class="flow" points="1404,470 1410,470 1410,424 1495,424 1495,410" marker-end="url(#flow)"/>
+<polyline class="flow" points="1416,520 1406,520" marker-end="url(#flow)"/>
+<rect class="code" x="1060" y="674" width="344" height="78" rx="10"/>
+<text class="t" x="1076" y="703">DpvLora receiver, Ra-02 module</text>
+<text class="d" x="1076" y="728">SX1278 on SPI 18, 23, 34, select 26</text>
+<circle class="part_" cx="1386" cy="696" r="8"/>
+<rect class="code" x="1060" y="588" width="344" height="66" rx="10"/>
+<text class="t" x="1076" y="617">DpvTelemetry</text>
+<text class="d" x="1076" y="642">Checks CRC and sender id, signal bars</text>
+<rect class="code" x="1416" y="588" width="158" height="164" rx="10"/>
+<text class="t" x="1432" y="617">DpvWifi</text>
+<text class="d" x="1432" y="642">Web page and</text>
+<text class="d" x="1432" y="664">firmware updates.</text>
+<text class="d" x="1432" y="686">Off under water</text>
+<circle class="ok" cx="1556" cy="610" r="8"/>
+<polyline class="flow" points="1232,674 1232,656" marker-end="url(#flow)"/>
+<polyline class="flow" points="1232,588 1232,568" marker-end="url(#flow)"/>
+<rect class="part" x="1040" y="806" width="272" height="124" rx="10"/>
+<text class="t" x="1056" y="835">2.0&quot; IPS screen</text>
+<text class="d" x="1056" y="860">320 x 240, about 19 frames/s</text>
+<text class="d" x="1056" y="882">SPI, on the board&#x27;s TFT socket</text>
+<circle class="ok" cx="1294" cy="828" r="8"/>
+<rect class="part" x="1328" y="806" width="264" height="124" rx="10"/>
+<text class="t" x="1344" y="835">Handset battery</text>
+<text class="d" x="1344" y="860">On the D32 Pro battery plug.</text>
+<text class="d" x="1344" y="882">GPIO 35 reads its volts</text>
+<circle class="ok" cx="1574" cy="828" r="8"/>
+<polyline class="flow" points="1574,340 1604,340 1604,787 1176,787 1176,804" marker-end="url(#flow)"/>
+<polyline class="power" points="1460,806 1460,770" marker-end="url(#power)"/>
+<path class="water" d="M640 560 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V880 H640 Z"/>
+<text class="h" text-anchor="middle" x="820" y="600">RADIO LINK</text>
+<polyline class="radio" points="580,700 1058,700" marker-end="url(#radio)"/>
+<polyline class="radio2" points="1058,738 582,738" marker-end="url(#radio2)"/>
+<text class="w" text-anchor="middle" x="820" y="632">LoRa 433.92 MHz, for testing only</text>
+<text class="l" text-anchor="middle" x="820" y="686">Readings: volts, amps, Wh, state</text>
+<text class="l" text-anchor="middle" x="820" y="762">Commands: range, simulator,</text>
+<text class="l" text-anchor="middle" x="820" y="782">reset charge, Wi-Fi</text>
+<text class="a" text-anchor="middle" x="820" y="822">Salt water stops 433 MHz within</text>
+<text class="a" text-anchor="middle" x="820" y="842">about 10 to 20 cm (calculated)</text>
+<rect class="later" x="652" y="110" width="336" height="146" rx="10"/>
+<text class="t" x="668" y="139">Backlog: low frequency radio</text>
+<text class="d" x="668" y="164">Magnetic link in place of LoRa, which</text>
+<text class="d" x="668" y="186">sea water weakens far less. 125 kHz</text>
+<text class="d" x="668" y="208">designed, about 1 m calculated.</text>
+<text class="d" x="668" y="230">Same 16 byte reading, so the rest stays.</text>
+<polyline class="plan" points="970,256 970,546" marker-end="url(#plan)"/>
+<text class="l" text-anchor="start" x="860" y="350">would replace</text>
+<rect class="part" x="652" y="420" width="296" height="82" rx="10"/>
+<text class="t" x="668" y="449">Bluetooth LE</text>
+<text class="d" x="668" y="474">Same readings, for bench tests</text>
+<circle class="ok" cx="930" cy="442" r="8"/>
+<rect class="part" x="560" y="1000" width="520" height="120" rx="10"/>
+<text class="t" x="576" y="1029">Phone or PC browser, at the surface</text>
+<text class="d" x="576" y="1054">Load firmware, change every setting, calibrate the sender.</text>
+<text class="d" x="576" y="1076">Wi-Fi is off until turned on, and needs the page password.</text>
+<polyline class="wifi" points="193,752 193,784 34,784 34,1060 558,1060" marker-end="url(#wifi)" marker-start="url(#wifi)"/>
+<polyline class="wifi" points="1574,730 1610,730 1610,1060 1082,1060" marker-end="url(#wifi)" marker-start="url(#wifi)"/>
+<text class="l" text-anchor="middle" x="296" y="1046">Wi-Fi</text>
+<text class="l" text-anchor="middle" x="1344" y="1046">Wi-Fi</text>
+<circle class="ok" cx="44" cy="1100" r="8"/><text class="d" x="60" y="1106">Works on real hardware</text>
+<circle class="part_" cx="270" cy="1100" r="8"/><text class="d" x="286" y="1106">Works in air, drops in water</text>
+<rect class="later" x="1130" y="1090" width="26" height="18" rx="4"/><text class="d" x="1166" y="1106">Not connected or backlog</text>
+<rect class="code" x="1396" y="1090" width="26" height="18" rx="4"/><text class="d" x="1432" y="1106">Firmware module</text>
+</svg>

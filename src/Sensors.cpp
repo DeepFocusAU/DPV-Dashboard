@@ -15,12 +15,17 @@ static const float GRAVITY = 9.80665f;
 
 static const uint32_t STEP_MS = 20;
 static const uint32_t RETRY_MS = 1000;
+// A single failed motion reading is usually over by the next try
+static const uint32_t QUICK_RETRY_MS = 100;
+static const int QUICK_RETRIES = 3;
 
 /*
   How the motion sensor is mounted: the chip axis that points forward, and the
   one that points right, when the handset is level. The frame is Lsm9ds1.h's: z is
   out of the top of the chip, and x is opposite to the accelerometer's x arrow.
-  The defaults are for a board lying flat, components up, y forward.
+  The defaults are for a board lying flat, components up, y forward. Settings >
+  Handset > Sensor Y arrow turns it from there. The compass calibration is from
+  before that turn, so it stays right when the setting is changed.
 */
 static const Vec3 CHIP_FORWARD = {0, 1, 0};
 static const Vec3 CHIP_RIGHT = {1, 0, 0};
@@ -28,11 +33,44 @@ static const Vec3 CHIP_RIGHT = {1, 0, 0};
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static SensorData shared;
 static volatile float density = DENSITY_SALT;
+static volatile SensorDirection direction = SensorYForward;
 static volatile bool startCalibration = false;
+static volatile bool sleepWanted = false;
+static volatile bool asleep = false;
 static CompassCalibration calibration;
 static CompassCalibration finishedCalibration;
 static bool calibrationFinished = false;
+static AttitudeZero zero;
+static bool zeroChanged = true;
+static volatile bool startZero = false;
+static volatile ZeroCapture::Step zeroStep = ZeroCapture::Off;
+static AttitudeZero finishedZero;
+static bool zeroFinished = false;
 static SurfacePressure surface;
+
+// A restart in the middle of a reading leaves a sensor waiting to send the rest,
+// and it then answers nothing else. Clock pulses let it finish.
+static void startBus(TwoWire &wire, int sda, int scl) {
+  wire.end();
+  pinMode(sda, INPUT_PULLUP);
+  pinMode(scl, OUTPUT_OPEN_DRAIN);
+  for (int i = 0; i < 18; i++) {
+    digitalWrite(scl, LOW);
+    delayMicroseconds(10);
+    digitalWrite(scl, HIGH);
+    delayMicroseconds(10);
+  }
+  wire.begin(sda, scl);
+}
+
+static const bool DEPTH_HAS_OWN_BUS = PIN_DEPTH_SDA != PIN_SDA;
+static TwoWire &depthWire = DEPTH_HAS_OWN_BUS ? Wire1 : Wire;
+
+static void startDepthBus() {
+  if (!DEPTH_HAS_OWN_BUS) return;  // Restarted for the motion sensor instead
+  startBus(depthWire, PIN_DEPTH_SDA, PIN_DEPTH_SCL);
+  depthWire.setTimeOut(10);  // A faulty wire must not hold up the motion sensor. The longest message takes 1 ms.
+}
 
 static Vec3 toHandset(Vec3 v) {
   static const Vec3 chipDown = cross(CHIP_FORWARD, CHIP_RIGHT);
@@ -40,8 +78,8 @@ static Vec3 toHandset(Vec3 v) {
 }
 
 static bool depthAnswers() {
-  Wire.beginTransmission(DEPTH_ADDRESS);
-  return Wire.endTransmission() == 0;
+  depthWire.beginTransmission(DEPTH_ADDRESS);
+  return depthWire.endTransmission() == 0;
 }
 
 // One failed depth reading is usually over by the next try, so it isn't an alarm yet
@@ -50,7 +88,7 @@ static const int DEPTH_RETRIES = 3;
 
 // One short step at a time, as each conversion takes 20 ms
 static void stepDepth(SensorData &data, uint32_t now) {
-  static MS5837 sensor;
+  static MS5837 sensor(depthWire);
   static PressureCheck check;
   static enum { Missing, StartPressure, StartTemperature, Finish } state = Missing;
   static int failures = 0;  // In a row
@@ -98,6 +136,7 @@ static void stepDepth(SensorData &data, uint32_t now) {
     data.depthValid = false;
     check.lost();
     surface.lost();
+    startDepthBus();
     nextAt = now + RETRY_MS;
     return;
   }
@@ -111,10 +150,33 @@ static void stepDepth(SensorData &data, uint32_t now) {
   data.depthValid = true;
 }
 
+static void endZero(const AttitudeZero &result) {
+  portENTER_CRITICAL(&lock);
+  if (result.valid) {
+    zero = result;
+    zeroChanged = true;
+  }
+  finishedZero = result;
+  zeroFinished = true;
+  portEXIT_CRITICAL(&lock);
+}
+
 static void stepMotion(SensorData &data, uint32_t now) {
+  static ZeroCapture capture;
+  if (startZero) {
+    startZero = false;
+    capture.start(now);
+  }
+  if (capture.step() != ZeroCapture::Off && !data.motionValid) {  // Nothing to measure with
+    capture.stop();
+    endZero(AttitudeZero());
+  }
+  zeroStep = capture.step();
   static DpvAttitude attitude;
   static CompassCalibrator calibrator;
+  static MovementDetector movement;
   static bool found = false;
+  static int failures = 0;  // Readings in a row
   static uint32_t nextAt = 0;
   static uint32_t lastAt = 0;
   if ((int32_t)(now - nextAt) < 0) return;
@@ -123,21 +185,26 @@ static void stepMotion(SensorData &data, uint32_t now) {
   if (!found) {
     found = lsm9ds1Begin();
     if (!found) {
+      startBus(Wire, PIN_SDA, PIN_SCL);
       nextAt = now + RETRY_MS;
       return;
     }
     Serial.println("Motion sensor found");
+    failures = 0;
     attitude.reset();
     lastAt = now;
     return;
   }
   if (!lsm9ds1Read(accel, gyro, mag)) {
+    nextAt = now + QUICK_RETRY_MS;
+    if (failures++ < QUICK_RETRIES) return;  // The last values stay up meanwhile
     Serial.println("Motion sensor stopped answering");
     found = data.motionValid = false;
-    nextAt = now + RETRY_MS;
     return;
   }
+  failures = 0;
 
+  if (movement.moved(accel, gyro)) data.movements++;
   mag = toHandset(mag);
   if (startCalibration) {
     startCalibration = false;
@@ -153,7 +220,25 @@ static void stepMotion(SensorData &data, uint32_t now) {
     portEXIT_CRITICAL(&lock);
   }
 
-  attitude.update(toHandset(accel), toHandset(gyro), calibration.apply(mag), (now - lastAt) / 1000.0f);
+  accel = toHandset(accel);
+  AttitudeZero captured;
+  if (capture.add(accel, now, captured)) endZero(captured);
+
+  static SensorDirection used = SensorYForward;
+  static Levelling levelling;
+  SensorDirection y = direction;
+  portENTER_CRITICAL(&lock);
+  const bool changed = zeroChanged || y != used;
+  const AttitudeZero wanted = zero;
+  zeroChanged = false;
+  portEXIT_CRITICAL(&lock);
+  if (changed) {
+    levelling = Levelling(wanted, y);
+    attitude.reset();  // What it has settled on is for the old frame
+    used = y;
+  }
+  auto toLevel = [&](Vec3 v) { return levelling.apply(turned(v, y)); };
+  attitude.update(toLevel(accel), toLevel(toHandset(gyro)), toLevel(calibration.apply(mag)), (now - lastAt) / 1000.0f);
   lastAt = now;
   data.roll = attitude.roll();
   data.pitch = attitude.pitch();
@@ -167,7 +252,7 @@ static void stepMotion(SensorData &data, uint32_t now) {
 static void sensorTask(void *) {
   SensorData data;
   TickType_t wake = xTaskGetTickCount();
-  for (;;) {
+  while (!sleepWanted) {
     uint32_t now = millis();
     stepMotion(data, now);
     stepDepth(data, now);
@@ -176,15 +261,41 @@ static void sensorTask(void *) {
     portEXIT_CRITICAL(&lock);
     vTaskDelayUntil(&wake, pdMS_TO_TICKS(STEP_MS));
   }
+  lsm9ds1Sleep();  // The depth sensor sleeps by itself between readings
+  asleep = true;
+  vTaskDelete(nullptr);
 }
 
 void sensorsSetWater(bool freshWater) { density = freshWater ? DENSITY_FRESH : DENSITY_SALT; }
+
+void sensorsSetDirection(SensorDirection yArrow) { direction = yArrow; }
+
+void sensorsSetZero(const AttitudeZero &wanted) {
+  portENTER_CRITICAL(&lock);
+  zero = wanted;
+  zeroChanged = true;
+  portEXIT_CRITICAL(&lock);
+}
+
+void sensorsStartZero() { startZero = true; }
+
+ZeroCapture::Step sensorsZeroStep() { return zeroStep; }
+
+bool sensorsTakeZero(AttitudeZero &result) {
+  portENTER_CRITICAL(&lock);
+  bool taken = zeroFinished;
+  if (taken) result = finishedZero;
+  zeroFinished = false;
+  portEXIT_CRITICAL(&lock);
+  return taken;
+}
 
 void sensorsBegin(bool freshWater, const CompassCalibration &compass, float savedSurface) {
   sensorsSetWater(freshWater);
   calibration = compass;
   surface = SurfacePressure(savedSurface);
-  Wire.begin(PIN_SDA, PIN_SCL);
+  startBus(Wire, PIN_SDA, PIN_SCL);
+  startDepthBus();
   xTaskCreatePinnedToCore(sensorTask, "sensors", 4096, nullptr, 2, nullptr, 0);
 }
 
@@ -204,4 +315,9 @@ SensorData sensorsRead() {
   SensorData copy = shared;
   portEXIT_CRITICAL(&lock);
   return copy;
+}
+
+void sensorsSleep() {
+  sleepWanted = true;
+  for (int i = 0; i < 50 && !asleep; i++) delay(10);
 }

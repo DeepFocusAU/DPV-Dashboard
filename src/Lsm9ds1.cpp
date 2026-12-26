@@ -26,11 +26,18 @@ static bool readRegisters(uint8_t address, uint8_t reg, uint8_t *out, uint8_t co
   return true;
 }
 
+// readRegisters() makes the Wire library log an error when nothing is connected
+static bool answers(uint8_t address) {
+  Wire.beginTransmission(address);
+  return Wire.endTransmission() == 0;
+}
+
 static Vec3 vector(const uint8_t *b, float scale) {
   return {(int16_t)(b[0] | b[1] << 8) * scale, (int16_t)(b[2] | b[3] << 8) * scale, (int16_t)(b[4] | b[5] << 8) * scale};
 }
 
 bool lsm9ds1Begin() {
+  if (!answers(ADDRESS_AG) || !answers(ADDRESS_MAG)) return false;
   uint8_t id = 0;
   if (!readRegisters(ADDRESS_AG, WHO_AM_I, &id, 1) || id != 0x68) return false;
   if (!readRegisters(ADDRESS_MAG, WHO_AM_I, &id, 1) || id != 0x3D) return false;
@@ -43,6 +50,12 @@ bool lsm9ds1Begin() {
   ok = writeRegister(ADDRESS_MAG, 0x23, 0x0C) && ok;        // CTRL_REG4_M: best z
   ok = writeRegister(ADDRESS_MAG, 0x24, 0x40) && ok;        // CTRL_REG5_M: whole samples only
   return ok;
+}
+
+void lsm9ds1Sleep() {
+  writeRegister(ADDRESS_AG, 0x20, 0x00);   // CTRL_REG6_XL: off
+  writeRegister(ADDRESS_AG, 0x10, 0x00);   // CTRL_REG1_G: off
+  writeRegister(ADDRESS_MAG, 0x22, 0x03);  // CTRL_REG3_M: off
 }
 
 bool lsm9ds1Read(Vec3 &accel, Vec3 &gyro, Vec3 &mag) {

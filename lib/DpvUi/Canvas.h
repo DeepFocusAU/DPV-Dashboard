@@ -29,16 +29,27 @@ struct Font {
   uint8_t capHeight;
 };
 
-extern const Font fontHero;  // Digits only
+// From the largest: capitals 57, 44, 39, 35, 31, 28, 24, 19, 14 and 10 high. The first six
+// are bold and only have digits and . : -
+extern const Font fontGiant;
+extern const Font fontHero;
+extern const Font fontBig;
+extern const Font fontTall;
+extern const Font fontMiddle;
+extern const Font fontFigure;
 extern const Font fontLarge;
+extern const Font fontTitle;  // Bold
 extern const Font fontBody;
 extern const Font fontSmall;
 extern const Font fontHeading;  // Bold, only the letters N, E, S and W
+extern const Font fontCardinal;  // Bold too, as large as fontLarge, for figures, the same letters, C, F and degrees
+extern const Font fontRose;      // Bold digits and %, the size of fontBody
 
 typedef uint16_t Ink;  // RGB565, as sent to the panel
 constexpr Ink rgb(int r, int g, int b) { return (Ink)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3); }
 static const Ink INK_BLACK = 0;
 static const Ink INK_WHITE = 0xFFFF;             // Values
+static const Ink INK_GREY = rgb(170, 170, 170);  // The smaller marks of the compass
 static const Ink INK_LABEL = rgb(104, 184, 255); // Labels
 static const Ink INK_DIM = rgb(48, 58, 70);      // Lines and empty bars
 static const Ink INK_GREEN = rgb(56, 224, 112);  // Good
@@ -65,6 +76,8 @@ class Canvas {
     // Limits drawing to columns from left up to right
     void clipColumns(int left, int right) { _left = left; _right = right; }
     void clipNone() { clipColumns(0, WIDTH); }
+    // Whether any of these rows are in this strip. Worth asking before working out what to draw.
+    bool shows(int from, int to) const { return to >= _top && from < _bottom; }
     void fillRect(int x, int y, int w, int h, Ink ink);
     void roundRect(int x, int y, int w, int h, float radius, Ink ink);
     void line(float x0, float y0, float x1, float y1, float width, Ink ink);
@@ -79,7 +92,9 @@ class Canvas {
     uint16_t *row(int y) { return _pixels + (y - _top) * WIDTH; }
 
   private:
-    void blend(int x, int y, Ink ink, float coverage);
+    void blend(int x, int y, Ink ink, float coverage) { mix(x, y, ink, (int)(coverage * 32 + 0.5f)); }
+    static void mixInto(uint16_t &p, Ink ink, int a);  // a of 32
+    void mix(int x, int y, Ink ink, int amount);  // Of 32
     uint16_t *_pixels;
     int _top;
     int _bottom;
