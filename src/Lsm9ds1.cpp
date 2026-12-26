@@ -26,11 +26,18 @@ static bool readRegisters(uint8_t address, uint8_t reg, uint8_t *out, uint8_t co
   return true;
 }
 
+// readRegisters() makes the Wire library log an error when nothing is connected
+static bool answers(uint8_t address) {
+  Wire.beginTransmission(address);
+  return Wire.endTransmission() == 0;
+}
+
 static Vec3 vector(const uint8_t *b, float scale) {
   return {(int16_t)(b[0] | b[1] << 8) * scale, (int16_t)(b[2] | b[3] << 8) * scale, (int16_t)(b[4] | b[5] << 8) * scale};
 }
 
 bool lsm9ds1Begin() {
+  if (!answers(ADDRESS_AG) || !answers(ADDRESS_MAG)) return false;
   uint8_t id = 0;
   if (!readRegisters(ADDRESS_AG, WHO_AM_I, &id, 1) || id != 0x68) return false;
   if (!readRegisters(ADDRESS_MAG, WHO_AM_I, &id, 1) || id != 0x3D) return false;
