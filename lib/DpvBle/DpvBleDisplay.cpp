@@ -5,11 +5,13 @@ static const uint32_t SIGNAL_TIMEOUT_MS = 5000;
 static const uint32_t CHECK_INTERVAL_MS = 250;
 static const uint32_t PAIRING_MS = 5000;
 static const uint32_t RESET_TIMEOUT_MS = 10000;
+static const float WEAKEST_DBM = -95, DB_PER_BAR = 10;
 
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static DpvTelemetry latest = {};
 static uint32_t heardAt = 0;
 static bool heard = false;
+static float averageRssi = 0;  // Of the latest sender, as it jumps about between repeats
 static uint16_t pairedId = 0;
 static bool pairingActive = false;
 static uint16_t strongestId = 0;
@@ -31,6 +33,8 @@ class TelemetryCallbacks : public NimBLEScanCallbacks {
     if (wanted) {
       // Repeats don't count: the sender's radio keeps sending the last reading if its program stops
       if (!heard || t.senderId != latest.senderId || t.sequence != latest.sequence) heardAt = millis();
+      bool same = heard && t.senderId == latest.senderId;
+      averageRssi = same ? averageRssi * 0.8f + device->getRSSI() * 0.2f : device->getRSSI();
       latest = t;
       heard = true;
     }
@@ -73,6 +77,13 @@ bool DpvBleDisplay::read(DpvTelemetry &reading, uint32_t now) {
   bool fresh = heard && (int32_t)(now - heardAt) < (int32_t)SIGNAL_TIMEOUT_MS;
   portEXIT_CRITICAL(&lock);
   return fresh;
+}
+
+float DpvBleDisplay::signalLevel() {
+  portENTER_CRITICAL(&lock);
+  float rssi = averageRssi;
+  portEXIT_CRITICAL(&lock);
+  return (rssi - WEAKEST_DBM) / DB_PER_BAR;
 }
 
 void DpvBleDisplay::requestSimulator(bool on) {

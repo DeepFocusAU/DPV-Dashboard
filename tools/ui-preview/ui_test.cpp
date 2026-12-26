@@ -199,6 +199,23 @@ static void testDiveTimer() {
   CHECK(w.seconds() == 10);
 }
 
+static void testSignalBars() {
+  SignalBars b;
+  CHECK(b.update(false, 9) == 0);
+  CHECK(b.update(true, -2) == 1);  // Heard, so never none
+  CHECK(b.update(true, 1.1f) == 1 && b.update(true, 1.3f) == 2 && b.update(true, 0.9f) == 2 && b.update(true, 0.7f) == 1);
+  CHECK(b.update(true, 9) == 4 && b.update(true, 2.9f) == 4 && b.update(true, 0) == 1);
+  CHECK(b.update(false, 9) == 0 && b.update(true, 1.1f) == 2);  // No slack for a first reading
+
+  DpvApp app; DpvSettings s; DpvInputs in;
+  in.signalLevel = 2.5f;
+  app.update(in, s); CHECK(app.model().signalBars == 0);
+  in.linkFresh = true;
+  app.update(in, s); CHECK(app.model().signalBars == 3);
+  s.diveMode = DiveCompass;
+  app.update(in, s); CHECK(app.model().signalBars == -1);
+}
+
 static void testSurfacePressure() {
   uint32_t now = 0xFFFFFFFF - 30000;  // millis() wraps during the test
   // Readings 8 times a second. swing is how far they move either way.
@@ -809,10 +826,12 @@ class FakeRadio : public DpvPacketRadio {
     int begins = 0, sends = 0;
     bool isLong = false;
     DpvCommand command = {};
+    float snr = 9;
     void hear(uint16_t sender, uint16_t sequence, int rssi, uint8_t flags = 0, uint16_t energy = 50) {
       DpvTelemetry t = {sender, sequence, 4800, 100, energy, 20, flags};
       _frame = dpvEncode(t);
       _signal.rssi = rssi;
+      _signal.snr = snr;
       _waiting = !asleep;
     }
     void damage() { _frame.bytes[7] ^= 4; }
@@ -896,6 +915,10 @@ static void testLora() {
   for (int i = 0; i < 25; i++) second();
   CHECK(link.read(t, now) && t.senderId == 0xA001 && t.sequence == 25 && link.signal().rssi == -90);
   CHECK(link.percentHeard(now) == 100 && link.silentMs(now) == 990 && r.sends == 0);
+  CHECK(link.signalLevel() > 4);
+  second(0xA001, -121); CHECK(link.signalLevel() == 2);
+  r.snr = -7.5f; second(); CHECK(link.signalLevel() == 1);  // Strong, but so is the noise
+  r.snr = 9; sequence = 24; second();
   CHECK(!link.several(now));
   second(0xB002, -30);  // Another DPV is left alone, but it can't tell which one is wanted
   CHECK(link.read(t, now) && t.senderId == 0xA001 && link.several(now));
@@ -1521,8 +1544,17 @@ static void screenshots() {
   m.chargePercent = 68; m.wattHoursLeft = 680; m.wattHoursUsed = 320; m.rangeMetres = 3400;
   m.maxRangeValid = true; m.maxRangeMetres = 2130;
   m.motorValid = true; m.motorPercent = 60;
-  m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87;
+  m.heading = 262; m.roll = 12; m.pitch = 6; m.handsetPercent = 87; m.signalBars = 4;
   shot("1-main", ui, m, s);
+  for (int bars = 0; bars < 4; bars++) {
+    DpvModel weak = m;
+    weak.signalBars = bars;
+    if (!bars) {
+      weak.dpvValid = weak.chargeValid = weak.motorValid = false;
+      weak.signalLost = weak.dpvAlarm = true; weak.dpvMessage = "NO DPV SIGNAL";
+    }
+    shot(("zs-signal-" + std::to_string(bars)).c_str(), ui, weak, s);
+  }
   {
     DpvUi u = ui;
     DpvModel r = m;
@@ -1609,7 +1641,7 @@ static void screenshots() {
   DpvModel low = m; low.chargePercent = 8; low.wattHoursLeft = 80; low.rangeMetres = 400;
   low.depth = 102.8f; low.diveSeconds = 5999;
   shot("6-main-low-battery", ui, low, s);
-  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.leftValid = lost.rangeValid = lost.maxRangeValid = lost.motorValid = false; lost.handsetPercent = 15;
+  DpvModel lost = m; lost.dpvValid = lost.chargeValid = lost.leftValid = lost.rangeValid = lost.maxRangeValid = lost.motorValid = false; lost.handsetPercent = 15; lost.signalBars = 0;
   lost.signalLost = lost.dpvAlarm = true; lost.dpvMessage = "NO DPV SIGNAL";
   shot("b-main-no-signal", ui, lost, s);
   DpvUi second;
@@ -1770,8 +1802,10 @@ static void screenshots() {
     shot("zs-main", u, top, p);
     shot("zs-main-after", u, after, p);
     p.diveMode = DiveCompass;
+    int bars = top.signalBars;
+    top.signalBars = -1;
     shot("zs-main-compass-mode", u, top, p);
-    p.diveMode = DiveSingle;
+    p.diveMode = DiveSingle; top.signalBars = bars;
     u.handle(UiNext, p, top, 0);
     shot("zs-compass", u, top, p);
     shot("zs-compass-after", u, after, p);
@@ -1782,6 +1816,7 @@ static void screenshots() {
 
   s.diveMode = DiveCompass;
   m.compass = CompassReady;
+  m.signalBars = wide.signalBars = -1;
   DpvModel alarm = wide;
   alarm.banner = "NO DEPTH SENSOR";
   ui = DpvUi();
@@ -1806,6 +1841,7 @@ int main(int argc, char **argv) {
   testSurfacePressure();
   testAttitude();
   testCalibration();
+  testSignalBars();
   testFullSimulator();
   testExpectedDepthSensor();
   testApp();

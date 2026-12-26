@@ -5,6 +5,7 @@ static const uint32_t RESET_READINGS = 10;  // An energy reset has failed if it 
 // to the next one, and the answer must be over by then.
 static const uint32_t ANSWER_AFTER_MS = 30, ANSWER_BEFORE_MS = 150;
 static const uint32_t FEWEST_READINGS = 5;
+static const float DB_PER_BAR = 5;  // Under 1 cm of sea water
 
 bool DpvLoraDisplay::begin() {
   _tunedLong = _long;
@@ -43,6 +44,12 @@ void DpvLoraDisplay::restart(uint32_t now) {
 bool DpvLoraDisplay::read(DpvTelemetry &reading, uint32_t now) const {
   reading = _latest;
   return _heard && now - _heardAt < lostMs();
+}
+
+float DpvLoraDisplay::signalLevel() const {
+  const DpvLoraRange &range = dpvLoraRange(_long);
+  float strength = _signal.rssi - range.weakestDbm, clearance = _signal.snr - range.weakestSnr;
+  return (strength < clearance ? strength : clearance) / DB_PER_BAR;
 }
 
 int DpvLoraDisplay::percentHeard(uint32_t now) const {

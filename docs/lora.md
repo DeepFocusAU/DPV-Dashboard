@@ -60,6 +60,10 @@ Bluetooth.
 | SILENT FOR | Time since the last reading |
 | Normal range | The range in use, and in yellow why it is not the one in settings |
 
+The bars beside the handset battery show the same signal on the main, compass and power pages. They go by
+whichever of dBm and SNR is nearer its limit: each bar is 5 dB, so one bar is within 5 dB of losing the DPV and four is at least
+15 dB clear of it. In sea water 5 dB is under 1 cm. No lit bars means nothing has been heard for 5 s, or 16 s on long range.
+
 NO RADIO means the module does not answer: check its wires. While this page is open the handset does not
 sleep or turn its screen off, so change page after a test. The same figures go to USB.
 

@@ -446,43 +446,77 @@ static long temperatureShown(const DpvModel &m, const DpvSettings &s) {
   return lroundf(s.imperial ? m.waterTemperature * 1.8f + 32 : m.waterTemperature);
 }
 
-// Water temperature and the handset's own battery, between the labels at the top
-// of the main, compass and power pages. y is the top of those labels.
-static void topRow(Canvas &c, int y, const DpvModel &m, const DpvSettings &s, bool temperature = true) {
-  char text[16];
-  if (!temperature) {
-    text[0] = 0;
-  } else if (m.depthValid) {
-    snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
-  } else {
-    snprintf(text, sizeof(text), "--");
-  }
-  c.text(122, y - 2, text, fontBody, INK_WHITE, AlignCentre);
+static const int BATTERY_WIDTH = 45, ICON_HEIGHT = 16;  // The width includes the tip
+static const int BAR_WIDTH = 4, BAR_PITCH = 6, SIGNAL_WIDTH = SignalBars::MOST * BAR_PITCH - (BAR_PITCH - BAR_WIDTH);
 
-  int percent = m.handsetPercent;
-  if (percent < 0) return;  // Running from USB
-  y -= 3;
-  const int left = temperature ? 176 : 138, width = 42;
+// The handset's own battery. x and y are its top left corner.
+static void handsetBattery(Canvas &c, int x, int y, int percent) {
+  const int width = BATTERY_WIDTH - 3;
+  char text[16];
   if (percent > 100) percent = 100;
-  c.roundRect(left + width + 1, y + 5, 2, 6, 1, INK_LABEL);
+  c.roundRect(x + width + 1, y + 5, 2, 6, 1, INK_LABEL);
   int w = width * percent / 100;
   if (w < 4) w = 4;
   snprintf(text, sizeof(text), "%d%%", percent);
   Ink ink = chargeInk(percent);
   if (batteryLow(percent)) {  // Red text, on black as it can't be read on a red fill
-    c.roundRect(left, y, width, 16, 5, INK_RED);
-    c.roundRect(left + 1, y + 1, width - 2, 14, 4, INK_BLACK);
-    c.text(left + width / 2, y + 3, text, fontSmall, INK_RED, AlignCentre);
+    c.roundRect(x, y, width, ICON_HEIGHT, 5, INK_RED);
+    c.roundRect(x + 1, y + 1, width - 2, ICON_HEIGHT - 2, 4, INK_BLACK);
+    c.text(x + width / 2, y + 3, text, fontSmall, INK_RED, AlignCentre);
     return;
   }
-  c.roundRect(left, y, width, 16, 5, INK_DIM);
+  c.roundRect(x, y, width, ICON_HEIGHT, 5, INK_DIM);
   // Green and amber need black text, and red and the empty part white
-  c.clipColumns(left, left + w);
-  c.roundRect(left, y, width, 16, 5, ink);
-  c.text(left + width / 2, y + 3, text, fontSmall, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
-  c.clipColumns(left + w, left + width);
-  c.text(left + width / 2, y + 3, text, fontSmall, INK_WHITE, AlignCentre);
+  c.clipColumns(x, x + w);
+  c.roundRect(x, y, width, ICON_HEIGHT, 5, ink);
+  c.text(x + width / 2, y + 3, text, fontSmall, ink == INK_RED ? INK_WHITE : INK_BLACK, AlignCentre);
+  c.clipColumns(x + w, x + width);
+  c.text(x + width / 2, y + 3, text, fontSmall, INK_WHITE, AlignCentre);
   c.clipNone();
+}
+
+// How well the DPV is heard: rising bars, as on a phone
+static void signalBars(Canvas &c, int x, int y, int bars) {
+  for (int i = 0; i < SignalBars::MOST; i++) {
+    int height = ICON_HEIGHT - 3 * (SignalBars::MOST - 1 - i);
+    c.roundRect(x + i * BAR_PITCH, y + ICON_HEIGHT - height, BAR_WIDTH, height, 1, i < bars ? INK_WHITE : INK_DIM);
+  }
+}
+
+// The top of the main, compass and power pages: a label at each end and, with equal gaps
+// between them, water temperature, the DPV's signal and the handset's battery. y is the
+// top of the labels.
+static void topRow(Canvas &c, int y, const char *left, const char *right, const DpvModel &m, const DpvSettings &s,
+                   bool temperature = true) {
+  char text[16] = "";
+  if (temperature && m.depthValid) {
+    snprintf(text, sizeof(text), "%ld\x7f%c", temperatureShown(m, s), s.imperial ? 'F' : 'C');
+  } else if (temperature) {
+    snprintf(text, sizeof(text), "--");
+  }
+  const bool signal = m.signalBars >= 0, battery = m.handsetPercent >= 0;  // No battery when running from USB
+  const int textWidth = Canvas::textWidth(text, fontBody);
+
+  int x = 10 + c.text(10, y, left, fontSmall, INK_LABEL);
+  int space = 310 - c.text(310, y, right, fontSmall, INK_LABEL, AlignRight) - x;
+  int gaps = 1;
+  if (temperature) { space -= textWidth; gaps++; }
+  if (signal) { space -= SIGNAL_WIDTH; gaps++; }
+  if (battery) { space -= BATTERY_WIDTH; gaps++; }
+  // The next gap, so that what doesn't divide evenly is spread over them
+  auto gap = [&] { int g = space / gaps; space -= g; gaps--; return g; };
+
+  if (temperature) {
+    x += gap();
+    c.text(x, y - 2, text, fontBody, INK_WHITE);
+    x += textWidth;
+  }
+  if (signal) {
+    x += gap();
+    signalBars(c, x, y - 3, m.signalBars);
+    x += SIGNAL_WIDTH;
+  }
+  if (battery) handsetBattery(c, x + gap(), y - 3, m.handsetPercent);
 }
 
 static void formatTime(uint32_t seconds, char *out, size_t size) {
@@ -610,11 +644,9 @@ void DpvUi::renderMain(Canvas &c, const DpvModel &m, const DpvSettings &s) const
   }
 
   // Depth and time
-  topRow(c, at.top, m, s, !noDpv);
-  c.text(10, at.top, depthLabel(m, s), fontSmall, INK_LABEL);
+  topRow(c, at.top, depthLabel(m, s), "TIME", m, s, !noDpv);
   formatDepth(m, s, text, sizeof(text));
   int depthWidth = c.text(8, at.hero, text, fontHero, INK_WHITE);
-  c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
   // Use a smaller size when both would not fit side by side
@@ -671,11 +703,9 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
     c.text(x, y + 17, text, fontLarge, ink, align);
   };
 
-  topRow(c, at.top, m, s);
-  c.text(10, at.top, s.imperial ? "RANGE mi" : "RANGE km", fontSmall, INK_LABEL);
+  topRow(c, at.top, s.imperial ? "RANGE mi" : "RANGE km", "DPV MODE", m, s);
   formatRange(m.rangeValid, m.rangeMetres, s, text, sizeof(text));
   c.text(8, at.hero, text, fontHero, INK_WHITE);
-  c.text(310, at.top, "DPV MODE", fontSmall, INK_LABEL, AlignRight);
   c.text(310, at.hero + 10, s.doubles() ? "Doubles" : "Single", fontLarge, INK_WHITE, AlignRight);
 
   snprintf(text, sizeof(text), m.dpvValid ? "%.1f" : "--", m.volts);
@@ -730,7 +760,7 @@ void DpvUi::renderRadio(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
 void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
   static const char *const CARDINALS[] = {"N", "E", "S", "W"};
   struct Layout { int top, value, cy, radius; };
-  static const Layout FULL = {8, 24, 132, 106}, BELOW_BANNER = {30, 45, 139, 94};
+  static const Layout FULL = {8, 24, 132, 106}, BELOW_BANNER = {30, 45, 139, 91};
   Layout at = m.banner ? BELOW_BANNER : FULL;
   const int extra = s.compassOnly() ? 20 : 0;
   if (extra) {
@@ -740,11 +770,9 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
   const int cx = 160, cy = at.cy, r = at.radius, bottom = 216 + extra;
   char text[24];
 
-  topRow(c, at.top, m, s);
-  c.text(10, at.top, depthLabel(m, s), fontSmall, INK_LABEL);
+  topRow(c, at.top, depthLabel(m, s), "TIME", m, s);
   formatDepth(m, s, text, sizeof(text));
   c.text(10, at.value, text, fontLarge, INK_WHITE);
-  c.text(310, at.top, "TIME", fontSmall, INK_LABEL, AlignRight);
   formatTime(m.diveSeconds, text, sizeof(text));
   if (!timeKnown(m)) snprintf(text, sizeof(text), "--");
   // Three digit minutes only clear the dial in the smaller size

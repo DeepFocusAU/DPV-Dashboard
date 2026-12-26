@@ -56,6 +56,8 @@ class DpvLoraDisplay {
     bool working() const { return _working; }  // The radio itself answers
     bool heard() const { return _heard; }      // This sender, at any time
     const DpvSignal &signal() const { return _signal; }  // Of the latest reading
+    // For the signal bars, see DpvInputs. Goes by whichever of strength and noise is nearer its limit.
+    float signalLevel() const;
     uint32_t silentMs(uint32_t now) const { return now - _heardAt; }
     // Readings that arrived out of those sent in the last windowSeconds().
     // -1 until 5 were due.

@@ -26,11 +26,12 @@ struct DpvLoraRange {
   uint16_t retryMs;    // Without one for this long, the handset sets its radio up again
   uint16_t pairingMs;  // To hear every sender at least once
   uint8_t windowReadings;  // For the percentage heard
+  float weakestDbm, weakestSnr;  // The limits of the SX1278, from its datasheet
 };
 
-static const DpvLoraRange DPV_RANGE_NORMAL = {125, 9, 10, 165, 124, 1000, 100, 5000, 10000, 5000, 20};
+static const DpvLoraRange DPV_RANGE_NORMAL = {125, 9, 10, 165, 124, 1000, 100, 5000, 10000, 5000, 20, -131, -12.5f};
 // A bandwidth under 62.5 kHz needs a more accurate crystal than these modules have
-static const DpvLoraRange DPV_RANGE_LONG = {62.5f, 11, 12, 1319, 992, 5000, 500, 16000, 16000, 11000, 12};
+static const DpvLoraRange DPV_RANGE_LONG = {62.5f, 11, 12, 1319, 992, 5000, 500, 16000, 16000, 11000, 12, -137, -17.5f};
 
 static inline const DpvLoraRange &dpvLoraRange(bool isLong) { return isLong ? DPV_RANGE_LONG : DPV_RANGE_NORMAL; }
 
