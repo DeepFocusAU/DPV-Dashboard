@@ -73,6 +73,8 @@ class Canvas {
     // Limits drawing to columns from left up to right
     void clipColumns(int left, int right) { _left = left; _right = right; }
     void clipNone() { clipColumns(0, WIDTH); }
+    // Whether any of these rows are in this strip. Worth asking before working out what to draw.
+    bool shows(int from, int to) const { return to >= _top && from < _bottom; }
     void fillRect(int x, int y, int w, int h, Ink ink);
     void roundRect(int x, int y, int w, int h, float radius, Ink ink);
     void line(float x0, float y0, float x1, float y1, float width, Ink ink);
@@ -88,6 +90,7 @@ class Canvas {
 
   private:
     void blend(int x, int y, Ink ink, float coverage) { mix(x, y, ink, (int)(coverage * 32 + 0.5f)); }
+    static void mixInto(uint16_t &p, Ink ink, int a);  // a of 32
     void mix(int x, int y, Ink ink, int amount);  // Of 32
     uint16_t *_pixels;
     int _top;

@@ -895,9 +895,15 @@ void DpvUi::renderCompass(Canvas &c, const DpvModel &m, const DpvSettings &s) co
   const bool showDpv = !s.compassOnly() && (m.dpvMessage || (m.chargeValid && batteryLow(m.chargePercent)));
 
   const float heading = m.headingValid ? m.heading : 0;
+  // Each mark is the one before turned by 5 degrees, as sines are slow on the ESP32
+  static const float STEP_COS = 0.99619470f, STEP_SIN = 0.08715574f;
+  float ux = cosf((-heading - 95) * 0.01745329f), uy = sinf((-heading - 95) * 0.01745329f);
   for (int mark = 0; mark < 360; mark += 5) {
-    float p = (mark - heading - 90) * 0.01745329f;
-    float ux = cosf(p), uy = sinf(p);
+    const float before = ux;
+    ux = ux * STEP_COS - uy * STEP_SIN;
+    uy = uy * STEP_COS + before * STEP_SIN;
+    if (!c.shows((int)(cy + uy * (r - 30)) - 16, (int)(cy + uy * (r - 30)) + 16) &&
+        !c.shows((int)(cy + uy * r) - 16, (int)(cy + uy * r) + 16)) continue;
     const bool major = mark % 30 == 0;
     int length = major ? 13 : (mark % 10 == 0 ? 10 : 6);
     c.line(cx + ux * (r - length), cy + uy * (r - length), cx + ux * (r - 2), cy + uy * (r - 2),

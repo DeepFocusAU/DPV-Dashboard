@@ -11,9 +11,7 @@ static int minInt(int a, int b) { return a < b ? a : b; }
 
 void Canvas::clear() { memset(_pixels, 0, (_bottom - _top) * WIDTH * sizeof(uint16_t)); }
 
-void Canvas::mix(int x, int y, Ink ink, int a) {
-  if (x < _left || y < _top || x >= _right || y >= _bottom || a <= 0) return;
-  uint16_t &p = _pixels[(y - _top) * WIDTH + x];
+inline void Canvas::mixInto(uint16_t &p, Ink ink, int a) {
   if (a >= 32) {
     p = ink;
     return;
@@ -23,6 +21,11 @@ void Canvas::mix(int x, int y, Ink ink, int a) {
   g += (((ink >> 5) & 63) - g) * a / 32;
   b += ((ink & 31) - b) * a / 32;
   p = (uint16_t)(r << 11 | g << 5 | b);
+}
+
+void Canvas::mix(int x, int y, Ink ink, int a) {
+  if (x < _left || y < _top || x >= _right || y >= _bottom || a <= 0) return;
+  mixInto(_pixels[(y - _top) * WIDTH + x], ink, a);
 }
 
 void Canvas::fillRect(int x, int y, int w, int h, Ink ink) {
@@ -56,30 +59,39 @@ void Canvas::roundRect(int x, int y, int w, int h, float radius, Ink ink) {
 }
 
 void Canvas::line(float x0, float y0, float x1, float y1, float width, Ink ink) {
-  float dx = x1 - x0, dy = y1 - y0;
-  float lengthSq = dx * dx + dy * dy;
-  float half = width / 2;
-  int left = maxInt((int)floorf(fminf(x0, x1) - half - 1), 0);
-  int right = minInt((int)ceilf(fmaxf(x0, x1) + half + 1), WIDTH - 1);
-  int top = maxInt((int)floorf(fminf(y0, y1) - half - 1), _top);
-  int bottom = minInt((int)ceilf(fmaxf(y0, y1) + half + 1), _bottom - 1);
-  const float reach = (half + 1.5f) * sqrtf(lengthSq);  // A pixel more than needed
-  const float scale = lengthSq > 0 ? 1 / lengthSq : 0;
-  const float solid = half > 0.5f ? (half - 0.5f) * (half - 0.5f) : 0;
+  const float half = width / 2;
+  const int top = maxInt((int)floorf((y0 < y1 ? y0 : y1) - half - 1), _top);
+  const int bottom = minInt((int)ceilf((y0 < y1 ? y1 : y0) + half + 1), _bottom - 1);
+  if (top > bottom) return;  // Most lines, as each is asked for again in every strip
+  const int left = maxInt((int)floorf((x0 < x1 ? x0 : x1) - half - 1), 0);
+  const int right = minInt((int)ceilf((x0 < x1 ? x1 : x0) + half + 1), WIDTH - 1);
+
+  float ux = x1 - x0, uy = y1 - y0;
+  const float length = sqrtf(ux * ux + uy * uy);
+  if (length > 0) { ux /= length; uy /= length; }
+  const bool slanted = fabsf(uy) > 0.001f;
+  const float slope = slanted ? ux / uy : 0, side = slanted ? (half + 1.5f) / fabsf(uy) : 0;  // A pixel more than needed
   for (int y = top; y <= bottom; y++) {
+    const float py = y + 0.5f - y0;
     int from = left, to = right;
-    if (fabsf(dy) > 0.01f) {  // Where the line crosses this row
-      float middle = (y + 0.5f - y0) * dx / dy + x0, side = reach / fabsf(dy);
-      from = (int)fmaxf(from, floorf(middle - side));
-      to = (int)fminf(to, ceilf(middle + side));
+    if (slanted) {  // Where the line crosses this row
+      const float middle = py * slope + x0;
+      if (middle - side > from) from = (int)(middle - side);
+      if (middle + side < to) to = (int)(middle + side) + 1;
     }
     for (int x = from; x <= to; x++) {
-      float px = x + 0.5f - x0, py = y + 0.5f - y0;
-      float t = clamp01((px * dx + py * dy) * scale);
-      float ex = px - t * dx, ey = py - t * dy;
-      float distSq = ex * ex + ey * ey;
-      if (distSq < solid) mix(x, y, ink, 32);
-      else if (distSq < (half + 0.5f) * (half + 0.5f)) blend(x, y, ink, clamp01(half + 0.5f - sqrtf(distSq)));
+      const float px = x + 0.5f - x0;
+      const float along = px * ux + py * uy;
+      float distance;
+      if (along >= 0 && along <= length && length > 0) {
+        distance = fabsf(px * uy - py * ux);
+      } else {  // Round ends. The root is slow on the ESP32, and only they need it.
+        const float ex = along > 0 ? px - ux * length : px, ey = along > 0 ? py - uy * length : py;
+        const float squared = ex * ex + ey * ey;
+        if (squared >= (half + 0.5f) * (half + 0.5f)) continue;
+        distance = sqrtf(squared);
+      }
+      if (distance < half + 0.5f) blend(x, y, ink, clamp01(half + 0.5f - distance));
     }
   }
 }
@@ -145,11 +157,15 @@ int Canvas::text(int x, int y, const char *s, const Font &font, Ink ink, Align a
     const Glyph &g = font.glyphs[c - 32];
     const uint8_t *data = font.data + g.offset;
     int first = maxInt(_top - (baseline + g.top), 0), last = minInt(_bottom - (baseline + g.top), g.height);
-    int i = first * g.width;
+    const int left = x + g.left;
+    const int from = maxInt(_left - left, 0), to = minInt(_right - left, g.width);
     for (int gy = first; gy < last; gy++) {
-      for (int gx = 0; gx < g.width; gx++, i++) {
-        uint8_t v = (i & 1) ? (data[i >> 1] & 15) : (data[i >> 1] >> 4);
-        if (v) mix(x + g.left + gx, baseline + g.top + gy, ink, SHADES[v]);
+      uint16_t *p = row(baseline + g.top + gy) + left + from;
+      int i = gy * g.width + from;
+      for (int gx = from; gx < to; gx++, i++, p++) {
+        const uint8_t v = (i & 1) ? (data[i >> 1] & 15) : (data[i >> 1] >> 4);
+        if (v == 15) *p = ink;
+        else if (v) mixInto(*p, ink, SHADES[v]);
       }
     }
     x += g.advance;
