@@ -171,7 +171,7 @@ void DpvWifi::loop(uint32_t now) {
   if (!active()) return;
   if (_status.phase == WifiJoining) {
     if (WiFi.status() == WL_CONNECTED) serve();
-    else if (now - _startedAt > JOIN_MS) {
+    else if (millis() - _startedAt > JOIN_MS) {  // start() may have been called after now was read
       char why[sizeof(_status.message)];
       snprintf(why, sizeof(why), WiFi.status() == WL_NO_SSID_AVAIL ? "%.20s not found" : "Could not join %.20s", _homeName.c_str());
       makeOwn(why);
