@@ -1,50 +1,100 @@
 # DPV Dashboard
 
-A dive display for underwater scooters (DPVs). A **sender** inside the DPV measures its battery. A **handset** on the DPV shows
-charge, motor power and range, together with depth, dive time, heading and attitude.
+**Your DPV's battery, power and range, with a compass, depth and dive time, on one screen in front of you.**
 
-**This is a prototype. Don't rely on it for depth, time or range: dive with your own computer and plan.**
+## Summary
 
-[Simulated dive](#simulated-dive) · [Screens](#screens) · [Features](#features) · [Architecture](#architecture) ·
-[LoRa workaround](#lora-is-a-workaround-for-testing) · [Range figures](#range-figures) · [Display](#display) ·
-[Test status](#test-status) · [Backlog](#backlog)
+- **What it is:** a small sender inside the DPV (underwater scooter) measures its battery and radios the readings to a handset
+  mounted on the DPV. The handset adds its own compass, depth and dive time.
+- **What it shows:** charge, estimated range, motor power, heading, roll and pitch, depth, time and temperature.
+- **Where it's up to:** a working prototype, tested on the bench and once in the water.
+- **Main limit:** the radio only crosses a short gap in sea water, so the signal can drop out. A longer reaching radio is planned.
 
-## Simulated dive
+> **Don't rely on it for depth, time or range.** Dive with your own computer and plan.
 
-![A simulated dive through every page](info/simulated-dive.gif)
+<img src="info/photo-attitude.jpg" width="420" alt="The handset showing the horizon, heading and DPV battery"> <img src="info/handset-moving.gif" width="332" alt="The handset being tilted, with its heading and level bar following">
 
-Drawn by the handset's own screen code, with its Full simulator. Every figure is made up, and time runs up to 6 times faster.
-To see it on a handset, choose Settings > Handset > Simulator > Full, **never in the water**.
+*The prototype. Right: the heading and level bar follow the handset as it turns and tilts.*
 
-## Screens
+**Jump to:** [What it tells you](#what-it-tells-you) · [The four pages](#the-four-pages) · [How it works](#how-it-works) ·
+[Good to know](#good-to-know) · [Photos](#more-photos) · [Guides](#guides)
 
-Drawn on a PC by the handset's own screen code, with example values.
+## What it tells you
 
-### Main
+| Question | On the screen |
+|---|---|
+| **Which way am I going?** | Digital compass, corrected for tilt. Lock a heading and an arrow shows the way back to it |
+| **How much battery is left?** | DPV charge as a bar and a percentage |
+| **How far can I still go?** | Estimated range at cruise and at full speed |
+| **How hard is the motor working?** | Motor power %, volts, amps and watts |
+| **Am I level?** | Roll and pitch, with an aircraft style horizon |
+| **How deep, and how long?** | Depth, dive time and water temperature |
+| **Is something wrong?** | Clear messages for low battery, lost signal or a failed sensor |
+
+## The four pages
+
+Press **MOVE** to change page and **ENTER** to choose. These pictures are drawn by the handset's own screen code, with example values.
+
+### Main: everything at a glance
 
 ![Main page with callouts](info/main.png)
 
-### Compass
+### Compass: hold a heading
 
 ![Compass page with callouts](info/compass.png)
 
-### Attitude
+### Attitude: stay level
 
 ![Attitude page with callouts](info/attitude.png)
 
-### DPV power
+### DPV power: battery and range
 
 ![DPV power page with callouts](info/power.png)
 
-### Settings and radio
-
-![Settings, radio and Wi-Fi screens](info/settings.png)
-
-### Alarms and messages
+<details>
+<summary><b>Alarms and messages</b></summary>
 
 ![Alarm screens](info/alarms.png)
 
-## Features
+</details>
+
+<details>
+<summary><b>Settings, radio and Wi-Fi screens</b></summary>
+
+![Settings, radio and Wi-Fi screens](info/settings.png)
+
+</details>
+
+<details>
+<summary><b>Watch a simulated dive</b></summary>
+
+![A simulated dive through every page](info/simulated-dive.gif)
+
+Every figure is made up, and time runs up to 6 times faster. To see it on a handset, choose
+Settings > Handset > Simulator > Full, **never in the water**.
+
+</details>
+
+## How it works
+
+![Sender, radio link and handset](info/architecture.svg)
+
+1. The **sender** measures the DPV's volts and amps, and counts the energy used.
+2. It **radios** a reading to the handset, normally once a second.
+3. The **handset** works out charge, range and motor power, and shows them with its own compass and depth readings.
+
+The dashboard is separate from the DPV's trigger and motor control, and can't affect them.
+
+## Good to know
+
+- **The radio only crosses a short gap in sea water**, about 10 to 20 cm by calculation, so the handset is mounted on the DPV
+  close to the sender. In the first water test the signal came and went. A longer reaching radio is [planned](technical.md#backlog).
+- **Range is a guide** until you enter your own figures. A list of 36 DPVs gives you a starting point.
+- **The screen is hard to read in full sun.** A brighter one is planned.
+- **It works without a DPV too.** Compass mode hides the DPV readings.
+
+<details>
+<summary><b>Full feature list</b></summary>
 
 **Dive**
 
@@ -83,112 +133,26 @@ Drawn on a PC by the handset's own screen code, with example values.
 - Keeps the energy count when it is turned off
 - Its own small screen for readings, radio and Wi-Fi
 
-How to use and set up each of these is in the [README](../README.md).
+</details>
 
-## Architecture
+## More photos
 
-![Sender, radio link and handset](info/architecture.svg)
+<img src="info/photo-beside-computer.jpg" width="640" alt="The handset's main page next to a Shearwater dive computer">
 
-- **Sender:** the current sensor and voltage divider go through a converter to the ESP32, which counts the energy and sends a 16 byte
-  reading once a second. This is the 12S version for the Cuda. A simpler version uses the ESP32's own inputs, see
-  [sender sensing](sender-sensing/README.md).
-- **Handset:** checks each reading, then combines it with its own depth and motion sensors. Charge, range, motor power and alarms are all
-  worked out here, so the sender stays simple.
-- **Separate sensor wires:** the depth and motion sensors have an I2C bus each, so a fault on one can't take down the other.
-- **Radio:** the reading is the same over LoRa and Bluetooth, and is small enough for a slow low frequency link later.
-- **Motor control:** the DPV's trigger and motor speed run on their own Arduino Nano. The dashboard can't affect them.
+*Beside a Shearwater dive computer. At the surface the handset shows air pressure in millibars, here 1012, and changes to depth
+when a dive starts. Taken on earlier firmware, which labelled it PRESS instead of SURFACE.*
 
-Wiring: [handset](handset-d32pro.svg), [real pin positions](handset-d32pro-pins.svg), [12S sender](sender-sensing/cuda-12s.md),
-[LoRa](lora.md). Printed parts: [hull mount](../hardware/hull-mount/README.md), [bezel](../hardware/bezel/README.md).
+<img src="info/photo-firmware.jpg" width="400" alt="The handset showing firmware loading at 91%">
 
-## LoRa is a workaround for testing
+*Loading new firmware. After the first load by USB, updates go over [Wi-Fi](wifi.md), so the housing stays closed.*
 
-**LoRa at 433 MHz is not the final radio.** It was chosen to test the whole system with parts already owned, before paying for
-a custom board. Salt water absorbs it, so it can only cross a short gap.
+## Guides
 
-| | |
+| Guide | What is in it |
 |---|---|
-| Calculated range in the sea | About 10 to 20 cm |
-| In air, closed alloy Cuda hull, 60 cm away | 95 to 100% of readings heard, on Normal range |
-| First water test, Normal range | Some signal, with drops that came and went |
-| Long range | 100% heard on the bench in air. Not tested in water |
-
-What that means for now:
-
-- Use it with the handset mounted on the DPV, close to the sender's antenna. It is not suitable for a wrist handset.
-- Aluminium blocks 433 MHz. What gets out of an alloy hull comes through its gaps and plastic parts, so a plastic hull should do better.
-- Long range (Settings > DPV > Radio range) gains only about 1.5 cm in the sea, and updates every 5 seconds instead of 1.
-- When the signal goes, DPV figures are replaced by NO DPV SIGNAL: after 5 seconds on Normal, or 16 on Long.
-
-**On the backlog:** a lower frequency magnetic link, which sea water weakens far less. A 125 kHz board has been drawn, calculated to
-reach about 1 m, and is paused on the branch
-[`claude/project-thread-v0cnc4`](https://github.com/DeepFocusAU/DPV-Dashboard/tree/claude/project-thread-v0cnc4/hardware/dive-module).
-38 kHz is to be compared again. An alloy hull also weakens these, so its coil would go outside.
-
-## Range figures
-
-Range is the energy left divided by the Wh used per 100 m. Those Wh per 100 m depend on the diver, equipment and speed, so
-**the range shown is only a guide until they are your own**.
-
-| | |
-|---|---|
-| **Now** | Choosing a DPV loads a benchmark diver's figures. 22 of the 36 are from the Tahoe Benchmark (2009 and 2011 tests, 2011 report), 6 are estimated from it, and 8 use the maker's figures. |
-| **Now, by hand** | You can type in your own Wh per 100 m, cruise watts and max watts, for single and doubles: Settings > DPV > Single or Doubles, or the web page. They are saved for each DPV. This has not been checked against a real swim. |
-| **Backlog** | Range calibration: the handset measures your figures on a timed or measured run and saves them, so you don't have to work them out. |
-
-To work them out by hand: note USED Wh on the DPV power page, swim a measured distance at cruise, and divide the Wh used by the
-distance in hundreds of metres. The figures and their sources are in [DPV-Defaults-Master.xlsx](DPV-Defaults-Master.xlsx), which also has a
-range calculator.
-
-## Display
-
-A 2.0" IPS screen (MSP2008), brighter than the Shearwater Petrel 2's but with a smaller area.
-
-| | This handset | Shearwater Petrel 2 |
-|---|---|---|
-| Type | [2.0" IPS LCD](https://www.lcdwiki.com/2.0inch_IPS_Module) | [2.4" LCD](https://www.sublub.nl/files/Perdix-vs-Petrel-2-comparison_6301260719079.pdf) |
-| Pixels | 320 x 240 | 320 x 240 (QVGA) |
-| Picture area | 40.8 x 30.6 mm | About 49 x 37 mm, worked out from 2.4" |
-| Rated brightness | 340 cd/m² | No published figure found |
-
-- The area is about 30% smaller than the Petrel 2's.
-- "Brighter" is Damien's own comparison, not a measurement, as no brightness figure was found for the Petrel 2.
-- **It is still hard to read in full sun.** In the first water test it was not bright enough there, and small for ageing eyes. The figures
-  have been made larger since. A brighter screen is on the backlog.
-
-## Power saving: remove the motion sensor's LED
-
-The power LED on the handset's LSM9DS1 (9-DOF) board stays lit in deep sleep. The D32 Pro keeps its 3.3 V
-supply on while asleep, and the LED runs straight from that supply, so the firmware can't switch it off. The
-sensor itself is powered down by the firmware before sleep.
-
-To save the battery, remove the LED or the resistor in series with it. Disconnect the battery and USB first.
-The saving has not been measured.
-
-## Test status
-
-As of 26 December 2026.
-
-| | |
-|---|---|
-| On real boards | All pages at about 19 frames a second, buttons, sleep and wake, depth and motion sensors, attitude zero, dive timing, LoRa and Bluetooth in air, and earlier firmware loaded over Wi-Fi. The newest firmware, 02c3b89, passed on the breadboard handset |
-| Sender | Volts and amps checked against a multimeter and an ammeter: 16.2 to 16.4 A against 16.2 A |
-| In water | One test, with LoRa on Normal range: drops, but some signal |
-| Still to do | Long range in water, range against a real swim, heading after an attitude zero, the web page's new messages after a firmware load, sender updates over Wi-Fi, the 7S sender, hull mount strength |
-
-## Backlog
-
-| | |
-|---|---|
-| Low frequency radio | To replace LoRa, see [above](#lora-is-a-workaround-for-testing) |
-| Range calibration | Measures each diver's own figures, see [above](#range-figures) |
-| Brighter, larger screen | A 2.4" LCD of about 1000 to 1200 cd/m² is the largest that fits the housing |
-| DPV gear on the handset | Read from the Nano, listening only. On the branch `claude/project-thread-jyjhku` |
-| One board in the DPV | The sender's ESP32 takes over from the Nano |
-
-## Remake the pictures
-
-    pip install ziglang pillow
-    python tools/info-page/make.py
-
-This redraws the screens and the simulated dive from the current firmware. The architecture diagram is edited by hand.
+| [Build and setup guide](../README.md) | Wiring, loading firmware, and how every setting works |
+| [Technical notes](technical.md) | Architecture, radio, range figures, test status and backlog |
+| [Wi-Fi](wifi.md) | Updates and settings from a browser |
+| [LoRa radio](lora.md) | Boards, wiring and range test |
+| [Battery sensing](sender-sensing/README.md) | Wiring the sender to the DPV's battery |
+| Printed parts | [Hull mount](../hardware/hull-mount/README.md) and [bezel](../hardware/bezel/README.md) |
