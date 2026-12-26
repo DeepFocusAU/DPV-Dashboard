@@ -156,6 +156,15 @@ A 2.0" IPS screen (MSP2008), brighter than the Shearwater Petrel 2's but with a 
 - **It is still hard to read in full sun.** In the first water test it was not bright enough there, and small for ageing eyes. The figures
   have been made larger since. A brighter screen is on the backlog.
 
+## Power saving: remove the motion sensor's LED
+
+The power LED on the handset's LSM9DS1 (9-DOF) board stays lit in deep sleep. The D32 Pro keeps its 3.3 V
+supply on while asleep, and the LED runs straight from that supply, so the firmware can't switch it off. The
+sensor itself is powered down by the firmware before sleep.
+
+To save the battery, remove the LED or the resistor in series with it. Disconnect the battery and USB first.
+The saving has not been measured.
+
 ## Test status
 
 As of 26 December 2026.
