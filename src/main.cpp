@@ -266,6 +266,7 @@ static void updateRadioTest(uint32_t now) {
   m.radioTest = true;
   m.radioWorking = radio.working();
   m.radioHeard = radio.heard();
+  m.radioStrength = radio.signalPercent(now);
   m.radioRssi = radio.signal().rssi;
   m.radioSnr = radio.signal().snr;
   m.radioLong = radio.longRange();

@@ -880,14 +880,28 @@ void DpvUi::renderPower(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
 
 // How well the DPV is heard. Large, to be read through a housing during a range test.
 void DpvUi::renderRadio(Canvas &c, const DpvModel &m, const DpvSettings &s) const {
-  const int top = m.banner ? 30 : 8;
+  struct Layout { int bar, height, top; };
+  static const Layout FULL = {8, 30, 48}, BELOW_BANNER = {28, 20, 56};
+  const Layout &at = m.banner ? BELOW_BANNER : FULL;
+  const int top = at.top, second = top + 80;
   char text[24];
-  c.text(10, top, "SIGNAL dBm", fontSmall, INK_LABEL);
   if (!m.radioWorking) {
-    c.text(160, top + 70, "NO RADIO", fontLarge, INK_RED, AlignCentre);
-    c.text(160, top + 105, "Check the LoRa module's wires", fontBody, INK_WHITE, AlignCentre);
+    c.text(160, 85, "NO RADIO", fontLarge, INK_RED, AlignCentre);
+    c.text(160, 120, "Check the LoRa module's wires", fontBody, INK_WHITE, AlignCentre);
     return;
   }
+
+  // Red, amber or green, and longer when stronger
+  const int width = Canvas::WIDTH - 20;
+  c.roundRect(10, at.bar, width, at.height, 6, INK_DIM);
+  if (m.radioStrength < 0) {
+    c.text(160, at.bar + at.height / 2 - fontBody.capHeight / 2, "NO SIGNAL", fontBody, INK_WHITE, AlignCentre);
+  } else {
+    int w = width * m.radioStrength / 100;
+    c.roundRect(10, at.bar, w < 12 ? 12 : w, at.height, 6, chargeInk(m.radioStrength));
+  }
+
+  c.text(10, top, "SIGNAL dBm", fontSmall, INK_LABEL);
   snprintf(text, sizeof(text), m.radioHeard ? "%d" : "--", m.radioRssi);
   c.text(8, top + 18, text, fontHero, INK_WHITE);
   c.text(310, top, "SNR dB", fontSmall, INK_LABEL, AlignRight);
@@ -895,17 +909,17 @@ void DpvUi::renderRadio(Canvas &c, const DpvModel &m, const DpvSettings &s) cons
   c.text(310, top + 28, text, fontLarge, INK_WHITE, AlignRight);
 
   snprintf(text, sizeof(text), "HEARD, LAST %d s", m.radioWindowSeconds);
-  c.text(10, top + 88, text, fontSmall, INK_LABEL);
+  c.text(10, second, text, fontSmall, INK_LABEL);
   snprintf(text, sizeof(text), m.radioPercent >= 0 ? "%d%%" : "--", m.radioPercent);
-  c.text(10, top + 106, text, fontLarge, m.radioPercent < 0 ? INK_WHITE : chargeInk(m.radioPercent));
-  c.text(310, top + 88, "SILENT FOR", fontSmall, INK_LABEL, AlignRight);
+  c.text(10, second + 18, text, fontLarge, m.radioPercent < 0 ? INK_WHITE : chargeInk(m.radioPercent));
+  c.text(310, second, "SILENT FOR", fontSmall, INK_LABEL, AlignRight);
   snprintf(text, sizeof(text), m.radioHeard ? "%lu s" : "--", (unsigned long)m.radioSilentSeconds);
-  c.text(310, top + 106, text, fontLarge, INK_WHITE, AlignRight);
+  c.text(310, second + 18, text, fontLarge, INK_WHITE, AlignRight);
 
   // The range in use, and why it is not the one in settings
-  int width = c.text(10, top + 158, m.radioLong ? "Long range" : "Normal range", fontBody, INK_WHITE);
+  int rangeWidth = c.text(10, second + 61, m.radioLong ? "Long range" : "Normal range", fontBody, INK_WHITE);
   if (m.radioLong != s.longRange) {
-    c.text(20 + width, top + 158, !s.pairedSender ? "DPV not paired" : m.radioRefused ? "Sender didn't change" : "Changing...", fontBody, INK_AMBER);
+    c.text(20 + rangeWidth, second + 61, !s.pairedSender ? "DPV not paired" : m.radioRefused ? "Sender didn't change" : "Changing...", fontBody, INK_AMBER);
   }
 }
 
