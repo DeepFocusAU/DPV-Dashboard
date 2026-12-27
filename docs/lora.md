@@ -54,6 +54,7 @@ Bluetooth.
 
 | | |
 |---|---|
+| Bar at the top | Red, amber or green, and longer when stronger. Goes by whichever of dBm and SNR below is nearer its limit |
 | SIGNAL dBm | Strength of the last reading. Nearer 0 is stronger. The limit is about -130, or -137 on long range |
 | SNR dB | Strength above the noise. The limit is about -12, or -17 on long range |
 | HEARD, LAST 20 s | Readings that arrived, out of those sent. The rest were lost. 60 s on long range |
@@ -63,6 +64,10 @@ Bluetooth.
 The bars beside the handset battery show the same signal on the main, compass and power pages. They go by
 whichever of dBm and SNR is nearer its limit: each bar is 5 dB, so one bar is within 5 dB of losing the DPV and four is at least
 15 dB clear of it. In sea water 5 dB is under 1 cm. No lit bars means nothing has been heard for 5 s, or 16 s on long range.
+
+The bar on the radio page counts from the same limits, 7 dB for each colour. On normal range with a noisy background it is red
+below an SNR of about -5.5 dB and green above 1.5, or -10.5 and -3.5 on long range. Readings start getting lost at about
+-7 dB on normal range (measured in air with the hull closed), so red means that they are being lost or about to be. Long range has not been measured.
 
 NO RADIO means the module does not answer: check its wires. While this page is open the handset does not
 sleep or turn its screen off, so change page after a test. The same figures go to USB.

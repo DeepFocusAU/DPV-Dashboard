@@ -1079,8 +1079,13 @@ static void testLora() {
   CHECK(link.read(t, now) && t.senderId == 0xA001 && t.sequence == 25 && link.signal().rssi == -90);
   CHECK(link.percentHeard(now) == 100 && link.silentMs(now) == 990 && r.sends == 0);
   CHECK(link.signalLevel() > 4);
-  second(0xA001, -121); CHECK(link.signalLevel() == 2);
+  CHECK(link.signalPercent(now) == 100);
+  second(0xA001, -121); CHECK(link.signalLevel() == 2 && link.signalPercent(now) == 47);
+  second(0xA001, -140); CHECK(link.signalPercent(now) == 0);
+  sequence--;
   r.snr = -7.5f; second(); CHECK(link.signalLevel() == 1);  // Strong, but so is the noise
+  CHECK(link.signalPercent(now) == 23);  // Red, as readings get lost at this level
+  CHECK(link.signalPercent(now + 5000) == -1);
   r.snr = 9; sequence = 24; second();
   CHECK(!link.several(now));
   second(0xB002, -30);  // Another DPV is left alone, but it can't tell which one is wanted
@@ -1811,15 +1816,23 @@ static void screenshots() {
     DpvUi u = ui;
     DpvModel r = m;
     r.radioTest = r.radioWorking = r.radioHeard = true;
-    r.radioRssi = -87; r.radioSnr = 9.5f; r.radioPercent = 95; r.radioSilentSeconds = 0;
+    r.radioStrength = 100; r.radioRssi = -87; r.radioSnr = 9.5f; r.radioPercent = 95; r.radioSilentSeconds = 0;
     while (u.page() != DpvUi::PageRadio) u.handle(UiNext, s, r, 0);
     shot("zr-radio", u, r, s);
+    DpvModel fair = r;
+    fair.radioStrength = 57; fair.radioRssi = -99; fair.radioSnr = -0.5f;
+    shot("zr-radio-amber", u, fair, s);
+    fair.radioStrength = 19; fair.radioRssi = -110; fair.radioSnr = -8.5f; fair.radioPercent = 55; fair.radioSilentSeconds = 2;
+    shot("zr-radio-red", u, fair, s);
+    fair.radioStrength = -1; fair.radioPercent = 15; fair.radioSilentSeconds = 9;
+    fair.signalLost = fair.dpvAlarm = true; fair.dpvMessage = "NO DPV SIGNAL"; fair.dpvValid = fair.chargeValid = false;
+    shot("zr-radio-lost", u, fair, s);
     DpvSettings l = s;
     l.longRange = true;
     r.radioRefused = true;
     shot("zr-radio-refused", u, r, l);
     r.radioRefused = false; r.radioLong = true; r.radioWindowSeconds = 60;
-    r.radioRssi = -128; r.radioSnr = -11.5f; r.radioPercent = 40; r.radioSilentSeconds = 3; r.banner = "NO DEPTH SENSOR";
+    r.radioStrength = 28; r.radioRssi = -128; r.radioSnr = -11.5f; r.radioPercent = 40; r.radioSilentSeconds = 3; r.banner = "NO DEPTH SENSOR";
     shot("zr-radio-weak", u, r, l);
     r.radioWorking = false; r.radioHeard = false;
     shot("zr-radio-none", u, r, s);

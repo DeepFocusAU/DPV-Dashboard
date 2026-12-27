@@ -6,6 +6,9 @@ static const uint32_t RESET_READINGS = 10;  // An energy reset has failed if it 
 static const uint32_t ANSWER_AFTER_MS = 30, ANSWER_BEFORE_MS = 150;
 static const uint32_t FEWEST_READINGS = 5;
 static const float DB_PER_BAR = 5;  // Under 1 cm of sea water
+// Readings start getting lost about 5.5 dB before the datasheet's limit, measured with the DPV's hull closed. With
+// 7 dB for each colour that is in the red, with 1.5 dB to spare.
+static const float DB_FULL_SCALE = 21;
 
 bool DpvLoraDisplay::begin() {
   _tunedLong = _long;
@@ -50,6 +53,12 @@ float DpvLoraDisplay::signalLevel() const {
   const DpvLoraRange &range = dpvLoraRange(_long);
   float strength = _signal.rssi - range.weakestDbm, clearance = _signal.snr - range.weakestSnr;
   return (strength < clearance ? strength : clearance) / DB_PER_BAR;
+}
+
+int DpvLoraDisplay::signalPercent(uint32_t now) const {
+  if (!_heard || now - _heardAt >= lostMs()) return -1;
+  float percent = signalLevel() * DB_PER_BAR * 100 / DB_FULL_SCALE;
+  return percent < 0 ? 0 : percent > 100 ? 100 : (int)percent;
 }
 
 int DpvLoraDisplay::percentHeard(uint32_t now) const {

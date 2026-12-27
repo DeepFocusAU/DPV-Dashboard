@@ -58,6 +58,8 @@ class DpvLoraDisplay {
     const DpvSignal &signal() const { return _signal; }  // Of the latest reading
     // For the signal bars, see DpvInputs. Goes by whichever of strength and noise is nearer its limit.
     float signalLevel() const;
+    // The same for the bar on the radio page, 0 to 100. Red, amber and green are a third each. -1 without a signal.
+    int signalPercent(uint32_t now) const;
     uint32_t silentMs(uint32_t now) const { return now - _heardAt; }
     // Readings that arrived out of those sent in the last windowSeconds().
     // -1 until 5 were due.

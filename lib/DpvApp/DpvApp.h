@@ -68,6 +68,7 @@ struct DpvModel {
   bool radioTest = false;     // Show the page
   bool radioWorking = false;  // The radio in the handset answers
   bool radioHeard = false;    // Since it started looking for this DPV
+  int radioStrength = -1;     // Percent, for the bar. -1 without a signal.
   int radioRssi = 0;          // dBm
   float radioSnr = 0;
   bool radioLong = false;     // Long range is in use
