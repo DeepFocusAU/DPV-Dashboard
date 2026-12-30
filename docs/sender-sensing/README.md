@@ -1,5 +1,7 @@
 # DPV sender voltage and current sensing
 
+For a clamp-on current sensor, 16S packs and no 18650, see [all-packs.md](all-packs.md).
+
 Reads any pack from 24 V lead acid to 14S lithium (58.8 V full), up to about 56 A. Not yet tried on real hardware.
 
 ![Circuit](schematic.svg)

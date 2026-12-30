@@ -86,6 +86,7 @@ For LoRa, both ends need the LoRa firmware. **Fit the antennas before powering e
     pio run -d sender -e heltec_v3 -t upload  (sender, Heltec V3 and clones)
 
     pio run -d sender -e heltec_v2_sensor -t upload  (the same, reading the DPV battery)
+    pio run -d sender -e all_packs -t upload         (clamp-on current sensor, powered by any pack from 24 V to 16S)
     pio run -d sender -e cuda_12s -t upload          (the 12S rig with an ADS1115, for the DiveX Cuda)
     pio run -d sender -e cuda_12s_ble -t upload      (the same rig over Bluetooth, for a handset without LoRa)
 
@@ -95,6 +96,7 @@ for the volts, on any pack from 24 V lead acid to 14S lithium. Wiring is in `doc
 negative with the motor running. The energy count is saved, charging takes energy off it, and it is not counted
 while the simulator is on. Less than 1 A counts as none. Pins, resistors and limits are build flags in
 `sender/src/BatterySource.h`. Test the code on a PC with `tools/battery-meter-test/run.sh`.
+`all_packs` is wired as in `docs/sender-sensing/all-packs.md`.
 `cuda_12s` works the same way through an ADS1115 module: see `docs/sender-sensing/cuda-12s.md`.
 
 The ESP32-C3 test sender starts with its simulator on. Its screen shows the state and sender id, volts and

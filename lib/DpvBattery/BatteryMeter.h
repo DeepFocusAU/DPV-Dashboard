@@ -88,7 +88,7 @@ class BatteryMeter {
         // slowly, but not far from where it was calibrated.
         float share = elapsedMs / 60000.0f;
         _tracked += (currentMv - _tracked) * (share < 1 ? share : 1);
-        float most = _config.zeroMv * MAX_TRACK;
+        float most = _config.zeroMv * MAX_TRACK_AMPS / _config.ampsPerZero;
         _tracked = fminf(fmaxf(_tracked, _zero - most), _zero + most);
         _amps = 0;
       }
@@ -117,7 +117,7 @@ class BatteryMeter {
     }
 
   private:
-    static constexpr float MAX_TRACK = 0.036f;  // Share of the zero. A bit over 2 A
+    static constexpr float MAX_TRACK_AMPS = 2.25f;
 
     BatteryMeterConfig _config;
     float _zero, _tracked, _voltsScale = 1, _ampsScale = 1;
