@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0") (uuid "1eb40564-e0ba-5c5a-81bd-192484cae8e8") (paper "A3") (title_block (title "DPV pack sensor") (date "2027-01-01") (rev "B") (comment 1 "Pack volts and amps, 0 to 100 V, 50 A. Plugs into a Waveshare ESP32-S3-LCD-1.47B."))
+(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0") (uuid "1eb40564-e0ba-5c5a-81bd-192484cae8e8") (paper "A3") (title_block (title "DPV pack sensor") (date "2027-01-01") (rev "D") (comment 1 "Pack volts and amps, 0 to 100 V, 50 A. Plugs into a Waveshare ESP32-S3-LCD-1.47B."))
 (lib_symbols (symbol "Connector_Generic:Conn_01x02"
 		(pin_names
 			(offset 1.016)
@@ -1985,31 +1985,45 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "Connector_Generic:Conn_01x05"
-		(pin_names
-			(offset 1.016)
-			(hide yes)
-		)
+(symbol "pack-sensor:Ra-02"
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(property "Reference" "J"
-			(at 0 7.62 0)
+		(property "Reference" "U"
+			(at 2.54 17.78 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "Conn_01x05"
-			(at 0 -7.62 0)
+		(property "Value" "Ra-02"
+			(at 13.97 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "RF_Module:Ra-02-LoRa"
+			(at 25.4 -10.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "http://wiki.ai-thinker.com/_media/lora/docs/c047ps01a1_ra-01_product_specification_v1.1.pdf"
+			(at 2.54 17.78 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Ai-Thinker Ra-01 410-525 MHz LoRa Module, SPI interface, external antenna"
 			(at 0 0 0)
 			(effects
 				(font
@@ -2018,7 +2032,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "~"
+		(property "ki_keywords" "Ra-01 LoRa"
 			(at 0 0 0)
 			(effects
 				(font
@@ -2027,7 +2041,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+		(property "ki_fp_filters" "Ai?Thinker?Ra?01*"
 			(at 0 0 0)
 			(effects
 				(font
@@ -2036,28 +2050,10 @@
 				(hide yes)
 			)
 		)
-		(property "ki_keywords" "connector"
-			(at 0 0 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "ki_fp_filters" "Connector*:*_1x??_*"
-			(at 0 0 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(symbol "Conn_01x05_1_1"
+		(symbol "Ra-02_0_1"
 			(rectangle
-				(start -1.27 6.35)
-				(end 1.27 -6.35)
+				(start -7.62 12.7)
+				(end 7.62 -12.7)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -2066,72 +2062,19 @@
 					(type background)
 				)
 			)
-			(rectangle
-				(start -1.27 5.207)
-				(end 0 4.953)
-				(stroke
-					(width 0.1524)
-					(type default)
-				)
-				(fill
-					(type none)
-				)
-			)
-			(rectangle
-				(start -1.27 2.667)
-				(end 0 2.413)
-				(stroke
-					(width 0.1524)
-					(type default)
-				)
-				(fill
-					(type none)
-				)
-			)
-			(rectangle
-				(start -1.27 0.127)
-				(end 0 -0.127)
-				(stroke
-					(width 0.1524)
-					(type default)
-				)
-				(fill
-					(type none)
-				)
-			)
-			(rectangle
-				(start -1.27 -2.413)
-				(end 0 -2.667)
-				(stroke
-					(width 0.1524)
-					(type default)
-				)
-				(fill
-					(type none)
-				)
-			)
-			(rectangle
-				(start -1.27 -4.953)
-				(end 0 -5.207)
-				(stroke
-					(width 0.1524)
-					(type default)
-				)
-				(fill
-					(type none)
-				)
-			)
-			(pin passive line
-				(at -5.08 5.08 0)
-				(length 3.81)
-				(name "Pin_1"
+		)
+		(symbol "Ra-02_1_1"
+			(pin input line
+				(at -10.16 5.08 0)
+				(length 2.54)
+				(name "MOSI"
 					(effects
 						(font
 							(size 1.27 1.27)
 						)
 					)
 				)
-				(number "1"
+				(number "14"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2139,17 +2082,17 @@
 					)
 				)
 			)
-			(pin passive line
-				(at -5.08 2.54 0)
-				(length 3.81)
-				(name "Pin_2"
+			(pin output line
+				(at -10.16 2.54 0)
+				(length 2.54)
+				(name "MISO"
 					(effects
 						(font
 							(size 1.27 1.27)
 						)
 					)
 				)
-				(number "2"
+				(number "13"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2157,10 +2100,64 @@
 					)
 				)
 			)
-			(pin passive line
-				(at -5.08 0 0)
-				(length 3.81)
-				(name "Pin_3"
+			(pin input line
+				(at -10.16 0 0)
+				(length 2.54)
+				(name "SCK"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "12"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -10.16 -2.54 0)
+				(length 2.54)
+				(name "~{NSS}"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "15"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -10.16 -7.62 0)
+				(length 2.54)
+				(name "~{RESET}"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "4"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at 0 15.24 270)
+				(length 2.54)
+				(name "VDD"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2176,16 +2173,35 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -2.54 0)
-				(length 3.81)
-				(name "Pin_4"
+				(at 0 -15.24 90)
+				(length 2.54)
+				(hide yes)
+				(name "GND"
 					(effects
 						(font
 							(size 1.27 1.27)
 						)
 					)
 				)
-				(number "4"
+				(number "16"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at 0 -15.24 90)
+				(length 2.54)
+				(name "GND"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2194,9 +2210,46 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -5.08 0)
-				(length 3.81)
-				(name "Pin_5"
+				(at 0 -15.24 90)
+				(length 2.54)
+				(hide yes)
+				(name "GND"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "9"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 10.16 10.16 180)
+				(length 2.54)
+				(name "GND"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at 10.16 5.08 180)
+				(length 2.54)
+				(name "DIO0"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2204,6 +2257,96 @@
 					)
 				)
 				(number "5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at 10.16 2.54 180)
+				(length 2.54)
+				(name "DIO1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "6"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at 10.16 0 180)
+				(length 2.54)
+				(name "DIO2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "7"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at 10.16 -2.54 180)
+				(length 2.54)
+				(name "DIO3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "8"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at 10.16 -5.08 180)
+				(length 2.54)
+				(name "DIO4"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "10"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at 10.16 -7.62 180)
+				(length 2.54)
+				(name "DIO5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "11"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2315,12 +2458,12 @@
 		)
 		(embedded_fonts no)
 	))
-(symbol (lib_id "Connector_Generic:Conn_01x02") (at 38.1 60.96 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "80593536-b7c0-53ac-a1c7-4408f8ddf4c5") (property "Reference" "J1" (at 38.1 58.76 0) (effects (font (size 1.1 1.1)) (justify right) )) (property "Value" "XT60PW-M PACK" (at 36.8 60.96 0) (effects (font (size 1 1)) (justify right) )) (property "Footprint" "pack-sensor:XT60_Pack_M" (at 38.1 60.96 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "C98732" (at 38.1 60.96 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "45846451-778c-50d5-b427-b1e57c228efd")) (pin "2" (uuid "e9b579ed-9d52-55e0-889f-e3a6af808e4a")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J1") (unit 1)))))
+(symbol (lib_id "Connector_Generic:Conn_01x02") (at 38.1 60.96 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "80593536-b7c0-53ac-a1c7-4408f8ddf4c5") (property "Reference" "J1" (at 40.1 60.76 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "PACK WIRES" (at 40.1 62.56 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "pack-sensor:Wire_Pack_50A" (at 38.1 60.96 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 38.1 60.96 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "45846451-778c-50d5-b427-b1e57c228efd")) (pin "2" (uuid "e9b579ed-9d52-55e0-889f-e3a6af808e4a")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J1") (unit 1)))))
 (wire (pts (xy 33.02 60.96) (xy 31.75 60.96)) (stroke (width 0) (type default)) (uuid "6514c147-e687-50ac-9ac9-5a9b7360efb0"))
 (global_label "GND" (shape bidirectional) (at 31.75 60.96 180) (effects (font (size 1 1)) (justify right)) (uuid "9b8f2136-44e7-5fb0-8571-f812577f0165") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 31.75 60.96 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 33.02 63.5) (xy 31.75 63.5)) (stroke (width 0) (type default)) (uuid "c5a767df-623d-5557-83ca-f500d802f23f"))
 (global_label "VPACK" (shape bidirectional) (at 31.75 63.5 180) (effects (font (size 1 1)) (justify right)) (uuid "e6d5616d-5347-5db0-81eb-282ab070112a") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 31.75 63.5 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "Connector_Generic:Conn_01x02") (at 38.1 85.09 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "a1c5421e-8455-53f6-9858-e77559519359") (property "Reference" "J2" (at 38.1 82.89 0) (effects (font (size 1.1 1.1)) (justify right) )) (property "Value" "XT60PW-F MOTOR" (at 36.8 85.09 0) (effects (font (size 1 1)) (justify right) )) (property "Footprint" "pack-sensor:XT60_Motor_F" (at 38.1 85.09 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "C428722" (at 38.1 85.09 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "b9c605fb-bc69-5874-8aec-ab89528e85c7")) (pin "2" (uuid "21348a20-fb6d-5c6c-aca6-b310eceb9951")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J2") (unit 1)))))
+(symbol (lib_id "Connector_Generic:Conn_01x02") (at 38.1 85.09 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "a1c5421e-8455-53f6-9858-e77559519359") (property "Reference" "J2" (at 40.1 84.89 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "MOTOR WIRES" (at 40.1 86.69 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "pack-sensor:Wire_Motor_50A" (at 38.1 85.09 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 38.1 85.09 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "b9c605fb-bc69-5874-8aec-ab89528e85c7")) (pin "2" (uuid "21348a20-fb6d-5c6c-aca6-b310eceb9951")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J2") (unit 1)))))
 (wire (pts (xy 33.02 85.09) (xy 31.75 85.09)) (stroke (width 0) (type default)) (uuid "596b62f4-e36c-5861-b80d-86a50a637ef9"))
 (global_label "LOAD_N" (shape bidirectional) (at 31.75 85.09 180) (effects (font (size 1 1)) (justify right)) (uuid "b8e0b07c-c27e-5805-84d0-335af0dd6a02") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 31.75 85.09 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 33.02 87.63) (xy 31.75 87.63)) (stroke (width 0) (type default)) (uuid "c8702a62-3e2b-5131-841d-d054d6eb396b"))
@@ -2380,7 +2523,7 @@
 (no_connect (at 317.5 119.38) (uuid "315e59fc-1d95-50e8-8095-e6197f5d7b3e"))
 (wire (pts (xy 317.5 124.46) (xy 318.77 124.46)) (stroke (width 0) (type default)) (uuid "8811068d-37b8-537e-9b23-d95bdc1f206a"))
 (global_label "GND" (shape bidirectional) (at 318.77 124.46 0) (effects (font (size 1 1)) (justify left)) (uuid "a58cdf0e-fee1-5990-81b6-60d7162dade1") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 318.77 124.46 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "Connector_Generic:Conn_01x02") (at 285.75 121.92 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "73dfe29d-0d7d-5afc-bfdb-e6ee44143342") (property "Reference" "J7" (at 285.75 119.72 0) (effects (font (size 1.1 1.1)) (justify right) )) (property "Value" "link = off" (at 284.45 121.92 0) (effects (font (size 1 1)) (justify right) )) (property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical" (at 285.75 121.92 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 285.75 121.92 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "453f4fd8-939c-58f1-b684-3e1a83844cf2")) (pin "2" (uuid "7fef3790-83d8-5d91-9fc1-68147f6d81f4")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J7") (unit 1)))))
+(symbol (lib_id "Connector_Generic:Conn_01x02") (at 285.75 121.92 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "73dfe29d-0d7d-5afc-bfdb-e6ee44143342") (property "Reference" "J7" (at 287.75 121.72 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "link = off" (at 287.75 123.52 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical" (at 285.75 121.92 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 285.75 121.92 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "453f4fd8-939c-58f1-b684-3e1a83844cf2")) (pin "2" (uuid "7fef3790-83d8-5d91-9fc1-68147f6d81f4")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J7") (unit 1)))))
 (wire (pts (xy 280.67 121.92) (xy 279.4 121.92)) (stroke (width 0) (type default)) (uuid "eb6e1165-a622-57e7-9bae-38147222c650"))
 (global_label "EN" (shape bidirectional) (at 279.4 121.92 180) (effects (font (size 1 1)) (justify right)) (uuid "85ebe784-4981-5ea9-b132-6a33c135ec91") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 279.4 121.92 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 280.67 124.46) (xy 279.4 124.46)) (stroke (width 0) (type default)) (uuid "05238dc3-3587-5b95-8a2f-e72ca010ef32"))
@@ -2541,7 +2684,8 @@
 (wire (pts (xy 204.47 187.96) (xy 203.2 187.96)) (stroke (width 0) (type default)) (uuid "4f827cee-cef2-5466-b336-07742a8f9803"))
 (global_label "SCL" (shape bidirectional) (at 203.2 187.96 180) (effects (font (size 1 1)) (justify right)) (uuid "d78b349d-9293-5318-8501-d6c92e1c3468") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 203.2 187.96 0) (effects (font (size 1 1)) (hide yes))))
 (no_connect (at 204.47 190.5) (uuid "775e3451-fdeb-510c-804c-7ab960266a75"))
-(no_connect (at 204.47 193.04) (uuid "eb93614a-16c6-5aa2-bc76-db20caeb15c6"))
+(wire (pts (xy 204.47 193.04) (xy 203.2 193.04)) (stroke (width 0) (type default)) (uuid "346f36b1-6ba1-5575-aec0-46c029698f63"))
+(global_label "LORA_RST" (shape bidirectional) (at 203.2 193.04 180) (effects (font (size 1 1)) (justify right)) (uuid "8ae573ef-c69c-5b69-b6c8-7ab9ecc51d25") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 203.2 193.04 0) (effects (font (size 1 1)) (hide yes))))
 (symbol (lib_id "Connector_Generic:Conn_01x09") (at 247.65 182.88 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "da5ec853-21a0-5ac1-b67e-29b29efa09be") (property "Reference" "J4" (at 253.15 171.12 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "TX RX BAT G 11 10 9 8 7" (at 253.15 194.84 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x09_P2.54mm_Vertical" (at 247.65 182.88 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "C5224028" (at 247.65 182.88 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "49ee1d8f-51b4-5241-9f36-fdbaf0bef9ee")) (pin "2" (uuid "20563518-19de-5151-92b4-b821761ec43d")) (pin "3" (uuid "adba6bf6-3ab2-5595-979a-9c2450fc8561")) (pin "4" (uuid "1e37401f-08fa-532f-8784-e7c9ca8c6f7a")) (pin "5" (uuid "3122cbf9-eb0b-5a53-afec-eac430bcfc27")) (pin "6" (uuid "3a2dc440-224b-518f-bfba-f9213678a7c9")) (pin "7" (uuid "38a89f60-3637-5df5-8fd4-9fa6b4ba09fa")) (pin "8" (uuid "b3ea9a75-ba6b-5582-886c-10f10c6cafd2")) (pin "9" (uuid "b3b9adb2-8d80-55d7-887f-bcdba94fe9e8")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J4") (unit 1)))))
 (no_connect (at 242.57 172.72) (uuid "0ea6ca4e-65ab-5e9a-902b-8e8e303c60e4"))
 (no_connect (at 242.57 175.26) (uuid "d1f1e347-3368-5f34-a46d-92115e03c0f3"))
@@ -2550,56 +2694,65 @@
 (wire (pts (xy 242.57 180.34) (xy 241.3 180.34)) (stroke (width 0) (type default)) (uuid "b181eab1-a240-5ed6-b06a-1918b65c8b60"))
 (global_label "GND" (shape bidirectional) (at 241.3 180.34 180) (effects (font (size 1 1)) (justify right)) (uuid "65c31ab3-048d-52c4-a7d3-fd2787efaeba") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 180.34 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 242.57 182.88) (xy 241.3 182.88)) (stroke (width 0) (type default)) (uuid "cbb9f742-997f-591a-862c-1da692726a5e"))
-(global_label "TX_A" (shape bidirectional) (at 241.3 182.88 180) (effects (font (size 1 1)) (justify right)) (uuid "75a118c2-eb69-5677-b6fb-3647d401b0f1") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 182.88 0) (effects (font (size 1 1)) (hide yes))))
+(global_label "LORA_NSS" (shape bidirectional) (at 241.3 182.88 180) (effects (font (size 1 1)) (justify right)) (uuid "75a118c2-eb69-5677-b6fb-3647d401b0f1") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 182.88 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 242.57 185.42) (xy 241.3 185.42)) (stroke (width 0) (type default)) (uuid "8d46f9e3-958f-5310-8998-b5f21602b691"))
-(global_label "TX_B" (shape bidirectional) (at 241.3 185.42 180) (effects (font (size 1 1)) (justify right)) (uuid "393f3dd6-990b-5462-bbc6-7f49e92f4b2d") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 185.42 0) (effects (font (size 1 1)) (hide yes))))
+(global_label "LORA_MOSI" (shape bidirectional) (at 241.3 185.42 180) (effects (font (size 1 1)) (justify right)) (uuid "393f3dd6-990b-5462-bbc6-7f49e92f4b2d") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 185.42 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 242.57 187.96) (xy 241.3 187.96)) (stroke (width 0) (type default)) (uuid "5cf2e9d7-9bcd-5cb6-80ff-7ad644034b46"))
-(global_label "TX_EN" (shape bidirectional) (at 241.3 187.96 180) (effects (font (size 1 1)) (justify right)) (uuid "1cab3116-92aa-5f69-9d11-d25f1921d451") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 187.96 0) (effects (font (size 1 1)) (hide yes))))
-(no_connect (at 242.57 190.5) (uuid "72b39e74-4e51-58ac-b152-f155dd8c78c0"))
-(no_connect (at 242.57 193.04) (uuid "6d83a164-6631-518a-ac0d-efc0f340b484"))
-(symbol (lib_id "Connector_Generic:Conn_01x05") (at 285.75 182.88 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "db473234-979e-53a5-8f1e-9e56dd983348") (property "Reference" "J5" (at 291.25 176.2 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "5V 3V3 G SDA SCL" (at 291.25 189.76 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical" (at 285.75 182.88 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 285.75 182.88 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "5868baa1-79b3-57e0-898f-dc15efeb0001")) (pin "2" (uuid "0f8b195b-510c-5b97-86ce-04c448053f6d")) (pin "3" (uuid "5aea4803-d743-5077-9043-995c196c17d1")) (pin "4" (uuid "47aa5e62-d97f-5967-bc90-cf789f10739f")) (pin "5" (uuid "d4a857ae-b6a4-51a5-a0b3-86be4196a4af")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J5") (unit 1)))))
-(wire (pts (xy 280.67 177.8) (xy 279.4 177.8)) (stroke (width 0) (type default)) (uuid "d00634da-0edc-5da0-9401-2afbf3cd2263"))
-(global_label "+5V" (shape bidirectional) (at 279.4 177.8 180) (effects (font (size 1 1)) (justify right)) (uuid "7606e2ca-6023-58f7-9695-c2f373cad9a0") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 279.4 177.8 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 280.67 180.34) (xy 279.4 180.34)) (stroke (width 0) (type default)) (uuid "1239958a-517d-5e10-936b-2ce8fb0834b4"))
-(global_label "+3V3" (shape bidirectional) (at 279.4 180.34 180) (effects (font (size 1 1)) (justify right)) (uuid "7ffaec42-1afc-5ed3-b18e-ba36a1a97530") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 279.4 180.34 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 280.67 182.88) (xy 279.4 182.88)) (stroke (width 0) (type default)) (uuid "69705815-e35b-5302-ba9f-91709c01cfcd"))
-(global_label "GND" (shape bidirectional) (at 279.4 182.88 180) (effects (font (size 1 1)) (justify right)) (uuid "c4899015-ff34-52d4-a1f2-fbd0fbf100c6") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 279.4 182.88 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 280.67 185.42) (xy 279.4 185.42)) (stroke (width 0) (type default)) (uuid "1c44aa37-e313-5199-8e0d-17b57f5731e7"))
-(global_label "SDA" (shape bidirectional) (at 279.4 185.42 180) (effects (font (size 1 1)) (justify right)) (uuid "931f227e-a75e-5b0f-b596-3386f35421cf") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 279.4 185.42 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 280.67 187.96) (xy 279.4 187.96)) (stroke (width 0) (type default)) (uuid "c53e02be-df34-5937-b84c-fd3d20f73e1a"))
-(global_label "SCL" (shape bidirectional) (at 279.4 187.96 180) (effects (font (size 1 1)) (justify right)) (uuid "fa597879-8c72-5606-b56f-98909b2b6fb5") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 279.4 187.96 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "Connector_Generic:Conn_01x05") (at 323.85 182.88 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "b9d68535-b81a-599c-99da-3bdfe9d8a1b1") (property "Reference" "J6" (at 329.35 176.2 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "JST PH 5V G TXA TXB EN" (at 329.35 189.76 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical" (at 323.85 182.88 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 323.85 182.88 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "f9d5878d-dfef-5aa6-840f-542ab7275bb4")) (pin "2" (uuid "5c2d5aad-8971-559d-88f5-a154f8b0716b")) (pin "3" (uuid "1b38a61c-4afc-555c-b088-2950bcbbf940")) (pin "4" (uuid "32738eb3-e414-5ca5-ac58-5ce63ab231bb")) (pin "5" (uuid "ac4e0b98-2f8d-5289-b17b-39cf16bd8df1")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "J6") (unit 1)))))
-(wire (pts (xy 318.77 177.8) (xy 317.5 177.8)) (stroke (width 0) (type default)) (uuid "e81568e4-94ae-54f4-8512-20a17b476a8b"))
-(global_label "+5V" (shape bidirectional) (at 317.5 177.8 180) (effects (font (size 1 1)) (justify right)) (uuid "cc17428e-6ea2-5318-a1f5-22b4deafc857") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 317.5 177.8 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 318.77 180.34) (xy 317.5 180.34)) (stroke (width 0) (type default)) (uuid "209f0bde-d593-5d29-93e8-4bb1e705e098"))
-(global_label "GND" (shape bidirectional) (at 317.5 180.34 180) (effects (font (size 1 1)) (justify right)) (uuid "0b493d9e-fca6-511a-9999-92a6f5bbf9bf") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 317.5 180.34 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 318.77 182.88) (xy 317.5 182.88)) (stroke (width 0) (type default)) (uuid "e4304055-c523-5a5c-9946-e633a4c0f15f"))
-(global_label "TX_A" (shape bidirectional) (at 317.5 182.88 180) (effects (font (size 1 1)) (justify right)) (uuid "4b3205ea-da9c-5d68-9bfe-c5e2a3fe5d71") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 317.5 182.88 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 318.77 185.42) (xy 317.5 185.42)) (stroke (width 0) (type default)) (uuid "be8a1af3-75af-5f7f-97e3-5e9864d343aa"))
-(global_label "TX_B" (shape bidirectional) (at 317.5 185.42 180) (effects (font (size 1 1)) (justify right)) (uuid "e5b7464e-70db-5d4e-943c-b70242d22c4c") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 317.5 185.42 0) (effects (font (size 1 1)) (hide yes))))
-(wire (pts (xy 318.77 187.96) (xy 317.5 187.96)) (stroke (width 0) (type default)) (uuid "b34c6d9c-3064-51bf-8569-e962c4acc892"))
-(global_label "TX_EN" (shape bidirectional) (at 317.5 187.96 180) (effects (font (size 1 1)) (justify right)) (uuid "dd0875f3-814b-5c2f-8759-f5fac0a9da03") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 317.5 187.96 0) (effects (font (size 1 1)) (hide yes))))
+(global_label "LORA_MISO" (shape bidirectional) (at 241.3 187.96 180) (effects (font (size 1 1)) (justify right)) (uuid "1cab3116-92aa-5f69-9d11-d25f1921d451") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 187.96 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 242.57 190.5) (xy 241.3 190.5)) (stroke (width 0) (type default)) (uuid "5ba7c651-ade6-5760-bb03-ceb2a5856a97"))
+(global_label "LORA_SCK" (shape bidirectional) (at 241.3 190.5 180) (effects (font (size 1 1)) (justify right)) (uuid "e08042db-f5f1-521d-b813-f1117f466fd7") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 190.5 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 242.57 193.04) (xy 241.3 193.04)) (stroke (width 0) (type default)) (uuid "0ee7cfa3-f3a8-58c1-bdb8-04f2f9c0e893"))
+(global_label "LORA_DIO0" (shape bidirectional) (at 241.3 193.04 180) (effects (font (size 1 1)) (justify right)) (uuid "f8c4d58d-3e5f-53ec-a929-b596af30b228") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 193.04 0) (effects (font (size 1 1)) (hide yes))))
+(symbol (lib_id "pack-sensor:Ra-02") (at 335.28 186.69 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "426266b9-ff10-5a7e-a9f7-12de8950538c") (property "Reference" "U3" (at 340.78 169.85 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "Ra-02 433 MHz" (at 340.78 203.73 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "pack-sensor:Ra-02_Hand" (at 335.28 186.69 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "C90039" (at 335.28 186.69 0) (effects (font (size 1 1)) (hide yes))) (pin "14" (uuid "88bc92fb-26bb-586b-b029-3ba2e6d77b86")) (pin "13" (uuid "498c8d6c-c616-59b0-8c8f-0e160ccd5c0f")) (pin "12" (uuid "84da4ba2-ec7d-5d24-bcf9-0b914eef0038")) (pin "15" (uuid "7338b6de-aa0d-5cef-9587-d55245983ca6")) (pin "4" (uuid "5864c44b-05b0-538f-9787-d83759abc367")) (pin "3" (uuid "d157d5f9-5bd7-5476-812d-02c854cfe964")) (pin "16" (uuid "6554589c-747b-50f9-84cb-67b81c874b4b")) (pin "2" (uuid "7aac9990-c5d6-56c0-8b0b-07e304d8ffca")) (pin "9" (uuid "fb7fe3a8-8927-55b1-8f14-20e4c3b7d701")) (pin "1" (uuid "5274bfe5-f500-5c92-ad52-9c8c9e683f00")) (pin "5" (uuid "80f78fdd-3891-5401-8655-445196ef8994")) (pin "6" (uuid "cb7b0925-04a8-5109-9891-63ac7dcf3aef")) (pin "7" (uuid "0f1531e2-e2b4-5f62-9b28-374d3addc561")) (pin "8" (uuid "c029d3ee-de05-5bf9-8197-1cd5547bef5d")) (pin "10" (uuid "d895686e-484e-58f5-8d17-8cf974065339")) (pin "11" (uuid "b04ffebb-501e-5f51-ad1b-4e554b9a4a11")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "U3") (unit 1)))))
+(wire (pts (xy 325.12 181.61) (xy 323.85 181.61)) (stroke (width 0) (type default)) (uuid "9ab702b6-9b8f-5045-9a26-e0bbc917fa3a"))
+(global_label "LORA_MOSI" (shape bidirectional) (at 323.85 181.61 180) (effects (font (size 1 1)) (justify right)) (uuid "3e856956-e8e5-5ac8-9888-0f62de98bed1") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 323.85 181.61 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 325.12 184.15) (xy 323.85 184.15)) (stroke (width 0) (type default)) (uuid "b565ba30-c290-5107-ac89-c603035f2ea2"))
+(global_label "LORA_MISO" (shape bidirectional) (at 323.85 184.15 180) (effects (font (size 1 1)) (justify right)) (uuid "2d0c862d-bcbf-522c-a059-8180c6b5f581") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 323.85 184.15 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 325.12 186.69) (xy 323.85 186.69)) (stroke (width 0) (type default)) (uuid "f36d1486-d660-531e-82fe-aa113d9a6163"))
+(global_label "LORA_SCK" (shape bidirectional) (at 323.85 186.69 180) (effects (font (size 1 1)) (justify right)) (uuid "46c3d5f4-792d-5e4f-b075-5b2b10c8fb5d") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 323.85 186.69 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 325.12 189.23) (xy 323.85 189.23)) (stroke (width 0) (type default)) (uuid "a41beb22-fe3c-5292-9cd5-2fc9cf27d592"))
+(global_label "LORA_NSS" (shape bidirectional) (at 323.85 189.23 180) (effects (font (size 1 1)) (justify right)) (uuid "8563e70f-e551-51c4-b121-ec7024766669") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 323.85 189.23 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 325.12 194.31) (xy 323.85 194.31)) (stroke (width 0) (type default)) (uuid "4d76cfc2-5818-5e7d-bdc0-4001e1ce4d71"))
+(global_label "LORA_RST" (shape bidirectional) (at 323.85 194.31 180) (effects (font (size 1 1)) (justify right)) (uuid "1e0449da-ff8f-584f-98cf-fd255c6b9b7d") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 323.85 194.31 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 335.28 171.45) (xy 335.28 170.18)) (stroke (width 0) (type default)) (uuid "d9d46afa-6ab4-5e88-b4d6-02832215091c"))
+(global_label "+3V3" (shape bidirectional) (at 335.28 170.18 90) (effects (font (size 1 1)) (justify left)) (uuid "77cf5e03-f4a6-50d5-baa4-e5bca60068be") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 335.28 170.18 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 335.28 201.93) (xy 335.28 203.2)) (stroke (width 0) (type default)) (uuid "a2e03d1c-8730-5fdc-ae98-0cb0f3c186ed"))
+(global_label "GND" (shape bidirectional) (at 335.28 203.2 270) (effects (font (size 1 1)) (justify right)) (uuid "3699dd51-a5af-5977-9cd1-6bbbf152baa0") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 335.28 203.2 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 345.44 176.53) (xy 346.71 176.53)) (stroke (width 0) (type default)) (uuid "df2b7e9a-f35c-564a-abd6-a867a9269168"))
+(global_label "GND" (shape bidirectional) (at 346.71 176.53 0) (effects (font (size 1 1)) (justify left)) (uuid "6e45e91f-0828-556d-93aa-12a3c32e1c95") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 346.71 176.53 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 345.44 181.61) (xy 346.71 181.61)) (stroke (width 0) (type default)) (uuid "b878dba1-4e05-598c-8e42-01bf302cbe15"))
+(global_label "LORA_DIO0" (shape bidirectional) (at 346.71 181.61 0) (effects (font (size 1 1)) (justify left)) (uuid "76b714a4-7652-53ea-9958-065f48e854c5") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 346.71 181.61 0) (effects (font (size 1 1)) (hide yes))))
+(no_connect (at 345.44 184.15) (uuid "91308027-34ef-5b43-9c18-9dad7ab7b73d"))
+(no_connect (at 345.44 186.69) (uuid "ce07f831-739e-5b6c-9743-56329df8fee6"))
+(no_connect (at 345.44 189.23) (uuid "37a1cca8-87f8-5712-8222-ebaedf8fc6c8"))
+(no_connect (at 345.44 191.77) (uuid "9d617915-37e0-505a-8564-9f7b4a4f9611"))
+(no_connect (at 345.44 194.31) (uuid "b235639e-0e20-55c1-8bfb-405a23896555"))
 (symbol (lib_id "Device:C") (at 285.75 215.9 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "d7d85254-7675-52a4-a821-30a4170b9d82") (property "Reference" "C9" (at 287.35 215 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "22uF 25V" (at 287.35 216.8 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "Capacitor_SMD:C_0805_2012Metric" (at 285.75 215.9 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "C45783" (at 285.75 215.9 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "7a73cf4f-8aed-5b63-8046-23e33670b408")) (pin "2" (uuid "ac93dd27-de7a-57ee-a499-face0c758ddd")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "C9") (unit 1)))))
 (wire (pts (xy 285.75 212.09) (xy 285.75 210.82)) (stroke (width 0) (type default)) (uuid "5a5d8d88-4697-565b-9114-20145d0bbfdf"))
-(global_label "+5V" (shape bidirectional) (at 285.75 210.82 90) (effects (font (size 1 1)) (justify left)) (uuid "0a55aa1b-6dfc-5914-a218-0a3e1a0ab14d") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 285.75 210.82 0) (effects (font (size 1 1)) (hide yes))))
+(global_label "+3V3" (shape bidirectional) (at 285.75 210.82 90) (effects (font (size 1 1)) (justify left)) (uuid "0a55aa1b-6dfc-5914-a218-0a3e1a0ab14d") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 285.75 210.82 0) (effects (font (size 1 1)) (hide yes))))
 (wire (pts (xy 285.75 219.71) (xy 285.75 220.98)) (stroke (width 0) (type default)) (uuid "abbaef92-7039-582a-baa4-e67cc03e5cd5"))
 (global_label "GND" (shape bidirectional) (at 285.75 220.98 270) (effects (font (size 1 1)) (justify right)) (uuid "d566ad33-13ae-5a54-9cd2-5fd323e9fb05") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 285.75 220.98 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "power:PWR_FLAG") (at 38.1 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "db3134c6-bafd-5bf9-b1fc-6c0b1f11139c") (property "Reference" "#FLG01" (at 38.1 107.02 0) (effects (font (size 1.1 1.1)) (justify right) (hide yes))) (property "Value" "PWR_FLAG" (at 36.8 109.22 0) (effects (font (size 1 1)) (justify right) (hide yes))) (property "Footprint" "" (at 38.1 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 38.1 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "a78d21b6-166d-5f3f-a651-192422896faf")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG01") (unit 1)))))
+(symbol (lib_id "Device:C") (at 308.61 215.9 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "23c0bd5d-317c-57ae-83db-93f1e0b7d705") (property "Reference" "C13" (at 310.21 215 0) (effects (font (size 1.1 1.1)) (justify left) )) (property "Value" "100nF 50V" (at 310.21 216.8 0) (effects (font (size 1 1)) (justify left) )) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 308.61 215.9 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "C14663" (at 308.61 215.9 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "f1437d23-b25a-5845-aa8b-7ecf84ccb3d8")) (pin "2" (uuid "d807c02a-b799-5d42-8903-57fc84bc54cd")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "C13") (unit 1)))))
+(wire (pts (xy 308.61 212.09) (xy 308.61 210.82)) (stroke (width 0) (type default)) (uuid "3a40980f-3bcb-51d2-b14c-b52778caf972"))
+(global_label "+3V3" (shape bidirectional) (at 308.61 210.82 90) (effects (font (size 1 1)) (justify left)) (uuid "42262a25-1ae8-59e3-9e66-a1c80ff57056") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 308.61 210.82 0) (effects (font (size 1 1)) (hide yes))))
+(wire (pts (xy 308.61 219.71) (xy 308.61 220.98)) (stroke (width 0) (type default)) (uuid "65e234e4-f6b7-5c0d-936b-a59cbdd5e3a9"))
+(global_label "GND" (shape bidirectional) (at 308.61 220.98 270) (effects (font (size 1 1)) (justify right)) (uuid "efbe3113-6ba0-513d-b924-4ae4a676ec67") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 308.61 220.98 0) (effects (font (size 1 1)) (hide yes))))
+(symbol (lib_id "power:PWR_FLAG") (at 38.1 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "db3134c6-bafd-5bf9-b1fc-6c0b1f11139c") (property "Reference" "#FLG01" (at 40.1 109.02 0) (effects (font (size 1.1 1.1)) (justify left) (hide yes))) (property "Value" "PWR_FLAG" (at 40.1 110.82 0) (effects (font (size 1 1)) (justify left) (hide yes))) (property "Footprint" "" (at 38.1 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 38.1 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "a78d21b6-166d-5f3f-a651-192422896faf")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG01") (unit 1)))))
 (wire (pts (xy 38.1 109.22) (xy 38.1 110.49)) (stroke (width 0) (type default)) (uuid "1a402283-3489-5db7-8631-cc27d26293a6"))
 (global_label "GND" (shape bidirectional) (at 38.1 110.49 270) (effects (font (size 1 1)) (justify right)) (uuid "b8afd52a-4522-52e7-9e40-bdfd7920011e") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 38.1 110.49 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "power:PWR_FLAG") (at 57.15 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "17d3b5fc-ab6f-5b1d-b68e-c3218e16b257") (property "Reference" "#FLG02" (at 57.15 107.02 0) (effects (font (size 1.1 1.1)) (justify right) (hide yes))) (property "Value" "PWR_FLAG" (at 55.85 109.22 0) (effects (font (size 1 1)) (justify right) (hide yes))) (property "Footprint" "" (at 57.15 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 57.15 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "381593ba-d434-5f1c-9713-880ab5623f6d")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG02") (unit 1)))))
+(symbol (lib_id "power:PWR_FLAG") (at 57.15 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "17d3b5fc-ab6f-5b1d-b68e-c3218e16b257") (property "Reference" "#FLG02" (at 59.15 109.02 0) (effects (font (size 1.1 1.1)) (justify left) (hide yes))) (property "Value" "PWR_FLAG" (at 59.15 110.82 0) (effects (font (size 1 1)) (justify left) (hide yes))) (property "Footprint" "" (at 57.15 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 57.15 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "381593ba-d434-5f1c-9713-880ab5623f6d")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG02") (unit 1)))))
 (wire (pts (xy 57.15 109.22) (xy 57.15 110.49)) (stroke (width 0) (type default)) (uuid "8e553857-635d-52b1-bf6d-616436ed5051"))
 (global_label "VPACK" (shape bidirectional) (at 57.15 110.49 270) (effects (font (size 1 1)) (justify right)) (uuid "c4437e00-9ef4-5112-af52-e4f9edff3d56") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 57.15 110.49 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "power:PWR_FLAG") (at 76.2 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "8ae08b1f-cf2d-5469-b0a6-9be00b9e742c") (property "Reference" "#FLG03" (at 76.2 107.02 0) (effects (font (size 1.1 1.1)) (justify right) (hide yes))) (property "Value" "PWR_FLAG" (at 74.9 109.22 0) (effects (font (size 1 1)) (justify right) (hide yes))) (property "Footprint" "" (at 76.2 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 76.2 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "c83fd46d-b1e2-5dc4-8988-dae4968b93bb")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG03") (unit 1)))))
+(symbol (lib_id "power:PWR_FLAG") (at 76.2 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "8ae08b1f-cf2d-5469-b0a6-9be00b9e742c") (property "Reference" "#FLG03" (at 78.2 109.02 0) (effects (font (size 1.1 1.1)) (justify left) (hide yes))) (property "Value" "PWR_FLAG" (at 78.2 110.82 0) (effects (font (size 1 1)) (justify left) (hide yes))) (property "Footprint" "" (at 76.2 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 76.2 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "c83fd46d-b1e2-5dc4-8988-dae4968b93bb")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG03") (unit 1)))))
 (wire (pts (xy 76.2 109.22) (xy 76.2 110.49)) (stroke (width 0) (type default)) (uuid "b8b09387-9751-5892-a534-635297888ecf"))
 (global_label "VIN" (shape bidirectional) (at 76.2 110.49 270) (effects (font (size 1 1)) (justify right)) (uuid "003bbb80-cbae-50db-896d-4f9de55cf3c0") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 76.2 110.49 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "power:PWR_FLAG") (at 95.25 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "f85f662b-3047-551b-a39a-b20266dda0a2") (property "Reference" "#FLG04" (at 95.25 107.02 0) (effects (font (size 1.1 1.1)) (justify right) (hide yes))) (property "Value" "PWR_FLAG" (at 93.95 109.22 0) (effects (font (size 1 1)) (justify right) (hide yes))) (property "Footprint" "" (at 95.25 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 95.25 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "153ea1e0-e5e4-59d9-b382-92afa4e457dc")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG04") (unit 1)))))
+(symbol (lib_id "power:PWR_FLAG") (at 95.25 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "f85f662b-3047-551b-a39a-b20266dda0a2") (property "Reference" "#FLG04" (at 97.25 109.02 0) (effects (font (size 1.1 1.1)) (justify left) (hide yes))) (property "Value" "PWR_FLAG" (at 97.25 110.82 0) (effects (font (size 1 1)) (justify left) (hide yes))) (property "Footprint" "" (at 95.25 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 95.25 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "153ea1e0-e5e4-59d9-b382-92afa4e457dc")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG04") (unit 1)))))
 (wire (pts (xy 95.25 109.22) (xy 95.25 110.49)) (stroke (width 0) (type default)) (uuid "4bbb1337-46ac-5202-9117-5a9322424875"))
 (global_label "+5V" (shape bidirectional) (at 95.25 110.49 270) (effects (font (size 1 1)) (justify right)) (uuid "1a2abaf2-1473-5a9f-a851-8232fb8ed2c5") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 95.25 110.49 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "power:PWR_FLAG") (at 114.3 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "00a4eca6-fc35-5721-aed3-c360a72ed106") (property "Reference" "#FLG05" (at 114.3 107.02 0) (effects (font (size 1.1 1.1)) (justify right) (hide yes))) (property "Value" "PWR_FLAG" (at 113 109.22 0) (effects (font (size 1 1)) (justify right) (hide yes))) (property "Footprint" "" (at 114.3 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 114.3 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "2ad6d857-0891-533d-aa67-266ff184da46")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG05") (unit 1)))))
+(symbol (lib_id "power:PWR_FLAG") (at 114.3 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "00a4eca6-fc35-5721-aed3-c360a72ed106") (property "Reference" "#FLG05" (at 116.3 109.02 0) (effects (font (size 1.1 1.1)) (justify left) (hide yes))) (property "Value" "PWR_FLAG" (at 116.3 110.82 0) (effects (font (size 1 1)) (justify left) (hide yes))) (property "Footprint" "" (at 114.3 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 114.3 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "2ad6d857-0891-533d-aa67-266ff184da46")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG05") (unit 1)))))
 (wire (pts (xy 114.3 109.22) (xy 114.3 110.49)) (stroke (width 0) (type default)) (uuid "07ad2d68-b0ec-5919-9f6f-83863229ca31"))
 (global_label "+3V3" (shape bidirectional) (at 114.3 110.49 270) (effects (font (size 1 1)) (justify right)) (uuid "5a2684f3-0f92-515a-a7ca-c66c2ed600a2") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 114.3 110.49 0) (effects (font (size 1 1)) (hide yes))))
-(symbol (lib_id "power:PWR_FLAG") (at 133.35 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "b35eb8d9-7743-54c6-85cc-ea20dba9bf83") (property "Reference" "#FLG06" (at 133.35 107.02 0) (effects (font (size 1.1 1.1)) (justify right) (hide yes))) (property "Value" "PWR_FLAG" (at 132.05 109.22 0) (effects (font (size 1 1)) (justify right) (hide yes))) (property "Footprint" "" (at 133.35 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 133.35 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "8f67a81c-0b13-5504-ae0a-45e5f560d1d5")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG06") (unit 1)))))
+(symbol (lib_id "power:PWR_FLAG") (at 133.35 109.22 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "b35eb8d9-7743-54c6-85cc-ea20dba9bf83") (property "Reference" "#FLG06" (at 135.35 109.02 0) (effects (font (size 1.1 1.1)) (justify left) (hide yes))) (property "Value" "PWR_FLAG" (at 135.35 110.82 0) (effects (font (size 1 1)) (justify left) (hide yes))) (property "Footprint" "" (at 133.35 109.22 0) (effects (font (size 1 1)) (hide yes))) (property "LCSC" "" (at 133.35 109.22 0) (effects (font (size 1 1)) (hide yes))) (pin "1" (uuid "8f67a81c-0b13-5504-ae0a-45e5f560d1d5")) (instances (project "pack-sensor" (path "/1eb40564-e0ba-5c5a-81bd-192484cae8e8" (reference "#FLG06") (unit 1)))))
 (wire (pts (xy 133.35 109.22) (xy 133.35 110.49)) (stroke (width 0) (type default)) (uuid "8c2a7d71-2cb6-5860-ae85-4df9a18a4805"))
 (global_label "LOAD_N" (shape bidirectional) (at 133.35 110.49 270) (effects (font (size 1 1)) (justify right)) (uuid "e3fd37f4-1d95-5179-8530-6f30bc9d9f15") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 133.35 110.49 0) (effects (font (size 1 1)) (hide yes))))
 (text "50 A path (shunt in the negative lead)" (exclude_from_sim no) (at 22.86 40.64 0) (effects (font (size 2 2) (bold yes)) (justify left)) (uuid "91740691-7c94-5117-bd8e-bca18d18e4de"))

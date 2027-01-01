@@ -4,7 +4,7 @@ import sys, json, heapq, time
 import numpy as np
 from numba import njit
 from scipy.ndimage import distance_transform_edt as edt
-from design import W, H, HV
+from design import WB as W, H, HV
 S = 0.1; EDGE = 0.45; VR = 0.3; BOTTOM = 1.5
 CLR = 0.205
 clr = lambda n, m: 0.61 if (n in HV or m in HV) else 0.31 if "LOAD_N" in (n, m) else CLR

@@ -67,7 +67,7 @@ def place(ref, libid, fp, val, lcsc, nets, gx, gy, extra=""):
     right = max((p[1] for p in pins), default=0)
     small = len(pins) <= 2
     if libid.startswith("Device"): rp, vp = (X + 1.6, Y - 0.9, "left"), (X + 1.6, Y + 0.9, "left")
-    elif small: rp, vp = (X, Y - 2.2, "right"), (X - 1.3, Y, "right")
+    elif small: rp, vp = (X + 2, Y - 0.2, "left"), (X + 2, Y + 1.6, "left")
     else: rp, vp = (X + 5.5, min(ys) - 1.6, "left"), (X + 5.5, max(ys) + 1.8, "left")
     hide = "(hide yes)"
     dnp = "yes" if "DNP" in extra else "no"
@@ -94,14 +94,14 @@ def place(ref, libid, fp, val, lcsc, nets, gx, gy, extra=""):
         label(net, x2, y2, la, ref + "l" + num)
     if set(nets) - {p[0] for p in pins}: raise SystemExit(f"{ref}: unknown pins {set(nets) - {p[0] for p in pins}}")
 
-not_bom = lambda ref: ref in ("J5","J6","J7")
+not_bom = lambda ref: ref in ("J1","J2","J7")
 for ref, (sym, fp, val, lcsc, nets, sch, pcb) in P.items(): place(ref, sym, fp, val, lcsc, nets, *sch)
 for i, (net, (gx, gy)) in enumerate(FLAGS.items()): place(f"#FLG{i+1:02d}", "power:PWR_FLAG", "", "PWR_FLAG", "", {"1": net}, gx, gy)
 for t, gx, gy in TITLES:
     A(f'(text "{t}" (exclude_from_sim no) (at {f(round(gx*1.5)*G)} {f(round(gy*1.6)*G)} 0) (effects (font (size 2 2) (bold yes)) (justify left)) (uuid "{uid(t)}"))')
 
 sch = (f'(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0") (uuid "{uid("root")}") (paper "A3") '
-       '(title_block (title "DPV pack sensor") (date "2027-01-01") (rev "B") (comment 1 "Pack volts and amps, 0 to 100 V, 50 A. Plugs into a Waveshare ESP32-S3-LCD-1.47B."))\n'
+       '(title_block (title "DPV pack sensor") (date "2027-01-01") (rev "D") (comment 1 "Pack volts and amps, 0 to 100 V, 50 A. Plugs into a Waveshare ESP32-S3-LCD-1.47B."))\n'
        "(lib_symbols " + "\n".join(b for b, _ in libs.values()) + ")\n" + "\n".join(body)
        + '\n(sheet_instances (path "/" (page "1"))) (embedded_fonts no))\n')
 open(os.path.join(OUT, "pack-sensor.kicad_sch"), "w").write(sch)

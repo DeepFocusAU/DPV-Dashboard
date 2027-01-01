@@ -7,7 +7,7 @@ import sys, json, pcbnew
 from pcbnew import FromMM, ToMM, VECTOR2I
 a = sys.argv; b = pcbnew.LoadBoard(a[2])
 org = b.GetDesignSettings().GetAuxOrigin()
-from design import H, Y0
+from design import H, X0, Y0
 ox, oy = ToMM(org.x), ToMM(org.y) - H
 if a[1] == "dump":
     pads = []
@@ -28,8 +28,8 @@ if a[1] == "dump":
         s = t.GetStart(); e = t.GetEnd()
         if t.GetClass() == "PCB_VIA": vias.append([ToMM(s.x) - ox, ToMM(s.y) - oy, t.GetNetname()])
         else: tracks.append([ToMM(s.x) - ox, ToMM(s.y) - oy, ToMM(e.x) - ox, ToMM(e.y) - oy, ToMM(t.GetWidth()), t.GetNetname()])
-    ko = [[ToMM(z.GetBoundingBox().GetLeft()) - ox, ToMM(z.GetBoundingBox().GetTop()) - oy, ToMM(z.GetBoundingBox().GetRight()) - ox, ToMM(z.GetBoundingBox().GetBottom()) - oy] for z in b.Zones() if z.GetZoneName() == "screw head"]
-    ko.append([4.4, 8.0 - Y0, 23.2, 16.9 - Y0])      # keep signal tracks out of the pack negative band
+    ko = [[ToMM(z.GetBoundingBox().GetLeft()) - ox, ToMM(z.GetBoundingBox().GetTop()) - oy, ToMM(z.GetBoundingBox().GetRight()) - ox, ToMM(z.GetBoundingBox().GetBottom()) - oy] for z in b.Zones() if z.GetZoneName() in ("screw head", "antenna hole", "cable tie")]
+    ko.append([4.4, 8.0 - Y0, 23.2 - X0, 16.9 - Y0])      # keep signal tracks out of the pack negative band
     json.dump(dict(pads=pads, vias=vias, tracks=tracks, keepouts=ko), open(a[3], "w"))
 else:
     r = json.load(open(a[3])); mm = lambda x, y: VECTOR2I(FromMM(round(x + ox, 4)), FromMM(round(y + oy, 4)))

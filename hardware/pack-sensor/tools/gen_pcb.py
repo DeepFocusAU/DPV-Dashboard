@@ -4,7 +4,7 @@ usage: gen_pcb.py netlist.net out.kicad_pcb
 """
 import sys, re, math, pcbnew
 from pcbnew import FromMM, ToMM, VECTOR2I
-from design import P, W, Y0, YB as H, HV, M2, M3, XC
+from design import P, W, X0, Y0, YB as H, HV, M2, M3, TIES, XC
 net, out = sys.argv[1:3]
 OX, OY = 100.0, 100.0
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
@@ -27,7 +27,7 @@ b = pcbnew.NewBoard(out); b.SetCopperLayerCount(2)
 ds = b.GetDesignSettings(); ds.SetBoardThickness(FromMM(1.6))
 ds.m_TrackMinWidth = FromMM(0.2); ds.m_ViasMinSize = FromMM(0.6); ds.m_MinThroughDrill = FromMM(0.3); ds.m_ViasMinAnnularWidth = FromMM(0.15)
 ds.m_MinClearance = FromMM(0.18); ds.m_CopperEdgeClearance = FromMM(0.4); ds.m_HoleToHoleMin = FromMM(0.25); ds.m_HoleClearance = FromMM(0.25)
-ds.SetAuxOrigin(mm(0, H))
+ds.SetAuxOrigin(mm(X0, H))
 nc = ds.m_NetSettings.GetDefaultNetclass(); nc.SetClearance(FromMM(0.2)); nc.SetTrackWidth(FromMM(0.25)); nc.SetViaDiameter(FromMM(0.6)); nc.SetViaDrill(FromMM(0.3))
 k = pcbnew.NETCLASS("HV"); k.SetClearance(FromMM(0.6)); k.SetTrackWidth(FromMM(0.5)); k.SetViaDiameter(FromMM(0.8)); k.SetViaDrill(FromMM(0.4))
 ds.m_NetSettings.SetNetclass("HV", k)
@@ -46,7 +46,6 @@ for ref, (sym, fp, val, lcsc, nets, sch, (x, y, r)) in P.items():
     if lcsc: f.SetField("LCSC", lcsc); f.GetFieldByName("LCSC").SetVisible(False)
     else: f.SetExcludedFromBOM(True); f.SetExcludedFromPosFiles(True)
     b.Add(f)
-    if ref == "J6": f.Flip(f.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
     f.SetPosition(mm(x, y)); f.SetOrientationDegrees(r)
     for p in f.Pads():
         if (ref, p.GetNumber()) in pinnet: p.SetNet(pinnet[(ref, p.GetNumber())])
@@ -55,7 +54,7 @@ for ref, (sym, fp, val, lcsc, nets, sch, (x, y, r)) in P.items():
     f.Reference().SetVisible(False); f.Value().SetVisible(False)
     for g in list(f.GraphicalItems()):
         if g.GetClass() == "PCB_TEXT" and g.GetLayer() in (pcbnew.F_SilkS, pcbnew.B_SilkS): f.Remove(g)
-        elif ref in ("J5", "J7") and g.GetLayer() == pcbnew.F_SilkS: f.Remove(g)      # room for the pin names
+        elif ref in ("J7",) and g.GetLayer() == pcbnew.F_SilkS: f.Remove(g)      # room for the pin names
 def hole(ref, x, y, w, h):
     f = pcbnew.FOOTPRINT(b); f.SetReference(ref); f.SetFPID(pcbnew.LIB_ID("", "hole")); f.Reference().SetVisible(False); f.Value().SetVisible(False)
     f.SetAttributes(pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
@@ -66,14 +65,16 @@ def hole(ref, x, y, w, h):
 for i, (x, y) in enumerate(M2): hole(f"H{i+1}", x, y, 2.4, 2.4)
 for i, (x, y) in enumerate(M3): hole(f"H{i+5}", x, y, 3.2, 3.2)
 
+for i, (x, y) in enumerate(TIES): hole(f"H{i+10}", x, y, 3.0, 2.4 if y < 10 else 1.6)
+
 def line(x1, y1, x2, y2, layer=pcbnew.Edge_Cuts, w=0.05):
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_SEGMENT); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); s.SetLayer(layer); s.SetWidth(FromMM(w)); b.Add(s)
 def arc(cx, cy, a, r=0.5):
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_ARC); pt = lambda d: mm(cx + r * math.cos(math.radians(d)), cy + r * math.sin(math.radians(d)))
     s.SetArcGeometry(pt(a), pt(a + 45), pt(a + 90)); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(FromMM(0.05)); b.Add(s)
 q = 0.5
-line(q, Y0, W - q, Y0); line(W, Y0 + q, W, H - q); line(W - q, H, q, H); line(0, H - q, 0, Y0 + q)
-arc(q, Y0 + q, 180); arc(W - q, Y0 + q, 270); arc(W - q, H - q, 0); arc(q, H - q, 90)
+line(X0 + q, Y0, W - q, Y0); line(W, Y0 + q, W, H - q); line(W - q, H, X0 + q, H); line(X0, H - q, X0, Y0 + q)
+arc(X0 + q, Y0 + q, 180); arc(W - q, Y0 + q, 270); arc(W - q, H - q, 0); arc(X0 + q, H - q, 90)
 
 def zone(layers, netname, pts, prio, name, rule=False, clr=0.25):
     z = pcbnew.ZONE(b); o = z.Outline(); o.NewOutline()
@@ -88,13 +89,16 @@ def zone(layers, netname, pts, prio, name, rule=False, clr=0.25):
         z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL); z.SetAssignedPriority(prio); z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     b.Add(z)
 box = lambda x1, y1, x2, y2: [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
-zone((F, B), "VPACK", box(4.4, Y0 + 0.5, W - 4.4, 7.7), 5, "VPACK 50 A")
+zone((F, B), "VPACK", box(9.0, Y0 + 0.5, W - 4.4, 7.7), 5, "VPACK 50 A")
 zone((F, B), "LOAD_N", box(26.7, 8.6, W - 4.4, 16.3), 4, "LOAD_N 50 A", clr=0.4)
-zone((F, B), "GND", box(0.5, Y0 + 0.5, W - 0.5, H - 0.5), 0, "GND")
+zone((F, B), "GND", box(X0 + 0.5, Y0 + 0.5, W - 0.5, H - 0.5), 0, "GND")
 zone((F,), None, box(23.3, 9.5, 26.7, 17.0), 0, "sense gap", rule="pour")
+zone((F,), None, box(-7.6, 19.7, -4.6, 22.7), 0, "antenna hole", rule="all")      # the Ra-02 has a bare antenna hole here underneath
 for x, y in M2 + M3:
     r = 2.35 if (x, y) in M2 else 3.2
     zone((F, B), None, [(x + r * math.cos(a * math.pi / 8), y + r * math.sin(a * math.pi / 8) * 1.1) for a in range(16)], 0, "screw head", rule="all")
+
+for x, y in TIES: zone((F, B), None, box(x - 1.95, y - (1.65 if y < 10 else 1.25), x + 1.95, y + (1.65 if y < 10 else 1.25)), 0, "cable tie", rule="all")
 
 def rect(x1, y1, x2, y2, netname):
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_RECT); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); s.SetLayer(F); s.SetWidth(0); s.SetFilled(True); s.SetNet(b.FindNet(netname)); b.Add(s)
@@ -112,7 +116,7 @@ rect(37.95, 31.61, 39.9, 36.0, "SW"); rect(36.9, 31.61, 38.2, 32.1, "SW")
 rect(43.0, 35.1, 46.6, 36.2, "5V_BUCK"); rect(43.0, 38.5, 46.6, 39.6, "5V_BUCK")
 def bare(x1, y1, x2, y2):      # bare copper underneath, for solder or a copper wire above 30 A
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_RECT); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); s.SetLayer(pcbnew.B_Mask); s.SetWidth(0); s.SetFilled(True); b.Add(s)
-bare(10.0, 0.6, 44.0, 3.2); bare(10.0, 13.3, 22.5, 15.3); bare(27.6, 13.3, 44.0, 15.3)
+bare(22.5, -1.0, 27.5, 4.0)
 # sense leads leave the shunt between its pads
 track([(23.65, 12.4), (24.2, 12.95), (24.2, 14.7)], "S_P", 0.3); track([(26.35, 12.4), (25.8, 12.95), (25.8, 14.7)], "S_N", 0.3)
 # current sharing between the two copper layers beside the shunt
@@ -130,11 +134,12 @@ R_ = [(p.GetNetname(), prect(p), p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD) for 
 for s in b.GetDrawings():
     if s.GetClass() == "PCB_SHAPE" and s.GetLayer() == F:
         q = s.GetBoundingBox(); R_.append((s.GetNetname(), (ToMM(q.GetLeft()) - OX, ToMM(q.GetTop()) - OY, ToMM(q.GetRight()) - OX, ToMM(q.GetBottom()) - OY), True))
-R_.append(("VPACK", (4.4, Y0, W - 4.4, 7.7), False)); R_.append(("LOAD_N", (26.7, 8.6, W - 4.4, 16.3), False)); R_.append(("VPACK", (49.9, 5, 50.5, 19), True))
+R_.append(("VPACK", (9.0, Y0, W - 4.4, 7.7), False)); R_.append(("LOAD_N", (26.7, 8.6, W - 4.4, 16.3), False)); R_.append(("VPACK", (49.9, 5, 50.5, 19), True))
 drect = lambda x, y, r: math.hypot(max(r[0] - x, 0, x - r[2]), max(r[1] - y, 0, y - r[3]))
 def ok_via(x, y, rad=0.3):
-    if not (rad + 0.45 <= x <= W - rad - 0.45 and Y0 + rad + 0.45 <= y <= H - rad - 0.45): return False
-    if any(math.hypot(x - u, y - v) < 3.5 for u, v in M2 + M3): return False
+    if not (X0 + rad + 0.45 <= x <= W - rad - 0.45 and Y0 + rad + 0.45 <= y <= H - rad - 0.45): return False
+    if any(math.hypot(x - u, y - v) < 3.5 for u, v in M2 + M3) or (-8.1 < x < -4.1 and 19.3 < y < 23.1): return False
+    if any(abs(x - u) < 2.4 and abs(y - v) < 2.0 for u, v in TIES): return False
     if any(math.hypot(x - u, y - v) < 0.65 for u, v, n, d in vias): return False
     for n, r, smd in R_:
         d = drect(x, y, r)
@@ -159,17 +164,13 @@ def text(s, x, y, layer=pcbnew.F_SilkS, size=0.9, rot=0, just=None):
     t = pcbnew.PCB_TEXT(b); t.SetText(s); t.SetPosition(mm(x, y)); t.SetLayer(layer); t.SetTextSize(VECTOR2I(FromMM(size), FromMM(size)))
     t.SetTextThickness(FromMM(size * 0.16)); t.SetMirrored(layer == pcbnew.B_SilkS); t.SetTextAngleDegrees(rot); b.Add(t)
 T, K = pcbnew.F_SilkS, pcbnew.B_SilkS
-for l in (T, K):
-    text("+", 11.6, 4.7, l, 2); text("-", 11.6, 11.9, l, 2); text("+", 42.0, 4.7, l, 2); text("-", 42.0, 11.9, l, 2)
-text("PACK IN", 7.5, 8.3, K, 1.1); text("MOTOR OUT", 46.0, 8.3, K, 1.1)
+text("PACK +", 7, 6.2, K, 1.2); text("PACK -", 7, 8.1, K, 1.2); text("MOTOR +", 39.5, 6.2, K, 1.2); text("MOTOR -", 39.5, 8.1, K, 1.2)
 for l in (T, K):
     text("LINK=OFF", 44.77, 20.95, l, 0.8); text("ON", 20.9, 37.3, l, 1); text("OFF", 26.3, 37.3, l, 1); text("POWER", 23.5, 35.6, l, 0.9)
 text("DISPLAY USB THIS SIDE", 23.5, Y0 + 1.5, T, 0.9)
 for i, (l, r) in enumerate(zip(("TX", "RX", "BAT", "GND", "11", "10", "9", "8", "7"), ("VBUS", "GND", "3V3", "0", "2", "3", "4", "5", "6"))):
     text(l, 17.0, 17.22 + 2.54 * i, K, 0.9); text(r, 34.9 if i else 35.3, 17.22 + 2.54 * i, K, 0.9)
-for i, (s, u) in enumerate((("5V", "5V"), ("3V3", "GND"), ("GND", "TXA"), ("SDA", "TXB"), ("SCL", "EN"))):
-    for l in (T, K): text(s, 4.95, 24.2 + 2.54 * i, l, 0.8); l == T and text(u, 10.0, 24.6 + 2 * i, l, 0.8)
-for l in (T, K): text("I2C", 2.6, 35.9, l, 0.8); text("RADIO", 8.4, 36.1, l, 0.8); text("1=5V", 9.4, 21.9 if l == K else 23.3, l, 0.8) if l == K else None
-text("DPV pack", XC, 21, K, 1.1); text("sensor rev B", XC, 23, K, 0.9); text("2027-01", XC, 24.8, K, 0.9); text("100 V, 50 A", XC, 28.4, K, 0.9); text("I2C 0x40", XC, 30.2, K, 0.9); text("shunt in -", XC, 32, K, 0.9)
+text("Fit LoRa antenna before power", -0.8, 15.2, T, 0.8); text("ANT", -6.1, 21.2, T, 0.8)
+text("DPV pack", XC, 21, K, 1.1); text("sensor rev D", XC, 23, K, 0.9); text("2027-01", XC, 24.8, K, 0.9); text("100 V, 50 A", XC, 28.4, K, 0.9); text("I2C 0x40", XC, 30.2, K, 0.9); text("shunt in -", XC, 32, K, 0.9)
 b.BuildListOfNets(); b.SynchronizeNetsAndNetClasses(True); pcbnew.SaveBoard(out, b)
 print("board:", len(b.GetFootprints()), "footprints")

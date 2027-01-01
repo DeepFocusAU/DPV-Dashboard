@@ -1,10 +1,11 @@
 # DPV pack sensor
 
 A board that sits in the lead between a DPV's pack and its motor. It measures volts and amps, makes 5 V from the pack, and
-carries a Waveshare ESP32-S3-LCD-1.47B display board on two 9-pin sockets. 54 x 46 mm, 2 layers, 2 oz copper, 1.6 mm.
+carries a Waveshare ESP32-S3-LCD-1.47B display board on two 9-pin sockets and a Ra-02 LoRa radio (433 MHz). 65 x 46 mm, 2 layers, 2 oz copper, 1.6 mm.
 
 **Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.**
-The ESP32-C6-LCD-1.3 version is in commit 4139814.
+**Do not order yet** (Damien, 2027-01-01). Earlier versions with XT60s on the board: commit bd23cad for this display, 4139814 for the
+ESP32-C6-LCD-1.3.
 
 ![Top](review/top.png)
 ![Back](review/bottom.png)
@@ -13,16 +14,21 @@ The ESP32-C6-LCD-1.3 version is in commit 4139814.
 
 | Ref | What | Pins |
 |---|---|---|
-| J1 | Pack, XT60PW-M (left) | + and -. The 3.2 mm holes also take 10 or 12 AWG wire |
-| J2 | Motor, XT60PW-F (right) | + and - |
+| J1 | Pack wires, solder pads on the back | PACK +, PACK - |
+| J2 | Motor wires, solder pads on the back | MOTOR +, MOTOR - |
 | J3, J4 | Display board, rows 17.78 mm apart, USB-C towards the top edge | VBUS G 3V3 0 2 3 4 5 6, and TX RX BAT G 11 10 9 8 7 |
-| J5 | Any other ESP32 (holes) | 5V, 3V3, GND, SDA, SCL |
-| J6 | 125 kHz radio module, JST B5B-PH-K-S on the back, soldered by hand | 1 5V, 2 GND, 3 TX_A, 4 TX_B, 5 TX_EN |
-| J7 | Second off switch or reed switch (holes) | Linked = off |
+| U3 | Ra-02 LoRa radio, 16 castellated pads, 2.0 mm apart | See below |
+| J7 | Second off switch or reed switch (holes, optional) | Linked = off |
 
-GPIO: SDA 2, SCL 4, TX_A 11, TX_B 10, TX_EN 9. The display board's own motion sensor is on a separate I2C bus (48, 47). GPIO 1
-reads the supply at the BAT pin through 200k/100k. Free: 3, 5, 6, 7, 8, 43 (TX) and 44 (RX), with 0 as the BOOT button. That is enough to add
-a LoRa module as well: SCK 5, MOSI 6, MISO 7, NSS 8, DIO0 44, RESET 43, with the log over USB. Nothing for LoRa is on this board.
+| Signal | GPIO |
+|---|---|
+| Meter SDA, SCL | 2, 4 |
+| LoRa NSS, MOSI, MISO, SCK | 11, 10, 9, 8 |
+| LoRa DIO0, RESET | 7, 6 |
+| Free | 3, 5, 43 (TX), 44 (RX) |
+
+GPIO 0 is the BOOT button. GPIO 1 reads the supply at the BAT pin through 200k/100k. The display board's motion sensor has its own I2C bus
+(48, 47).
 
 ## How it works
 
@@ -34,14 +40,42 @@ a LoRa module as well: SCK 5, MOSI 6, MISO 7, NSS 8, DIO0 44, RESET 43, with the
   It starts at about 7 V. It feeds the display board's BAT pin, as a battery would. The VBUS pin is not connected.
 - **Power switch:** SW1 pulls the converter's enable pin down. It turns off this board and the display, not the motor.
 
+## 50 A wiring
+
+| Wire | Heat at 50 A, per metre of wire | Use |
+|---|---|---|
+| 8 AWG silicone | 5.2 W | 50 A continuous |
+| 10 AWG silicone | 8.2 W | Short leads, bursts of 50 A |
+
+| Connector on the leads | Continuous | Burst |
+|---|---|---|
+| XT60, 12 AWG | 30 A | 60 A |
+| XT90, 10 AWG | 45 A | 90 A |
+| XT120, 8 AWG | 60 A | 120 A |
+
+Connector ratings are from [Holybro's table](https://docs.holybro.com/power-module-and-pdb/power-module/connector-and-wire-rating). Amass's own
+XT60 sheets agree with 30 A.
+
+- Pads are 10 x 6.3 mm (-) and 10 x 6.8 mm (+) on the back, tied to both copper layers. Lay the stripped wire flat on the pad. Use an iron of 80 W or
+  more with a wide tip, and tin pad and wire first.
+- Tie each wire down through the slots before soldering. The + wire ties round the top edge.
+- The board gives off about 2.3 W at 50 A: copper 1.1 W, shunt 1.25 W. At 30 A it is about 0.8 W. The temperature rise has not been measured.
+
 ## Limits
 
 - **The shunt is in the negative lead**, so this board must be the only negative connection between pack and motor.
-- **Current:** the copper and shunt give off about 1.4 W at 30 A and 4 W at 50 A. Amass rates these XT60 connectors at 30 A
-  (XT60PW-F) and 35 A (XT60PW-M), 60 A for short times. For long runs above 30 A, solder 10 AWG leads into the holes and a copper
-  wire along the bare strips on the back.
-- **Voltage:** the converter's absolute maximum is 105 V. The newest XT60PW-M sheet says 80 V DC.
-- Coat or seal the board: parts of it, and the strips on the back, are at pack voltage.
+- **Voltage:** the converter's absolute maximum is 105 V.
+- Coat or seal the board: the pads on the back are at pack voltage.
+
+## LoRa radio
+
+- The same Ra-02 (SX1278) as the handset. It can use the same driver and settings as the current sender. Nothing has been written for it here.
+- **Never power the board without the antenna fitted.** The antenna socket is the small IPEX one at the module's top left corner, at the board's
+  edge. It is about 45 mm from the converter's coil and 28 mm from the shunt. Keep the antenna itself outside an alloy hull, away from the 50 A wires.
+- Hand soldering: the pads reach 1.7 mm past the module. Solder one corner, check that it sits square, then do the rest. Keep solder out of the
+  small antenna hole under pin 2.
+- 3.3 V supply: radio 0.105 A at full power, ESP32-S3 on Wi-Fi about 0.35 A, screen about 0.04 A. That is about 0.5 A of the 0.8 A that the
+  display board's regulator allows (ME6217), and of the converter's 0.6 A.
 
 ## USB with the pack connected
 
@@ -78,7 +112,11 @@ the 2.4 mm holes: 16.32 mm apart at the USB end, 13.28 mm at the other end, 32 m
 `tools/fab.sh` writes the JLC files. Both need KiCad 9. Routing also needs numpy, scipy and numba.
 
 Checks at this version: schematic rules 0 messages; board rules 0 electrical errors, 0 unconnected, 0 schematic mismatches, 0.6 mm
-held around every 100 V net except inside the converter's own package. What is left in `review/drc.txt` is silkscreen, courtyards of
-parts placed close together, and two track stubs inside pads. Footprints were compared with LCSC's for all 27 part types.
+held around every 100 V net except inside the converter's own package. What is left in `review/drc.txt` is courtyards of parts placed close
+together, one silkscreen line and two track stubs inside pads. Footprints were compared with LCSC's for every part type.
 
-Before ordering: check in JLC's preview that pin 1 of U1 and U2, the XT60 directions and the ON side of SW1 match the silkscreen.
+## Ordering
+
+2 layers, 1.6 mm, **2 oz copper**, parts on the top side. JLC fits the Ra-02 only with Standard assembly. For Economic assembly, leave U3 out and
+solder it by hand. The sockets arrive soldered. Before ordering: check in JLC's preview that pin 1 of U1, U2 and U3 and the ON side of SW1 match the
+silkscreen.

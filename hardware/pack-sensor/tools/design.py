@@ -1,17 +1,18 @@
 """Single source for the pack sensor: parts, nets, schematic and board positions.
 
 gen_sch.py draws the schematic from this. gen_pcb.py builds the board from the
-netlist that KiCad exports from that schematic. x is from the left edge,
-y down, with the top edge at Y0, seen from the top. The display board plugs in above the top side with its
+netlist that KiCad exports from that schematic. x runs from X0 to W,
+y down from Y0, seen from the top. The display board plugs in above the top side with its
 back facing this board and its USB-C socket towards the top edge.
 """
-W, Y0, YB = 54.0, -3.0, 43.0          # width, top edge, bottom edge
-H = YB - Y0
+X0, W, Y0, YB = -11.0, 54.0, -3.0, 43.0    # left, right, top and bottom edge
+WB, H = W - X0, YB - Y0                # board width and height
 XC = 23.5                              # centre of the display board
 HDR = (XC - 8.89, XC + 8.89)           # header rows, 17.78 mm apart (Waveshare drawing and STEP file)
 HDR_Y = 17.22                          # first pin of each row
 M2 = [(XC + sx * dx, y) for dx, y in ((8.16, 8.30), (6.64, 40.30)) for sx in (-1, 1)]
-M3 = [(4.0, 20.2), (4.0, 38.2)]
+M3 = [(-7.3, 39.5)]
+TIES = [(x, y) for x in (-3.0, 47.0) for y in (7.2, 16.9)]    # cable tie slots: the + wire ties round the top edge
 HV = ["VPACK", "VF", "VIN", "SW", "BST"]  # up to 100 V from ground: 0.6 mm spacing
 
 R, C = "Device:R", "Device:C"
@@ -25,8 +26,9 @@ def part(ref, sym, fp, val, lcsc, nets, sch, pcb): P[ref] = (sym, fp, val, lcsc,
 def two(ref, sym, fp, val, lcsc, a, b, sch, pcb): part(ref, sym, fp, val, lcsc, {"1": a, "2": b}, sch, pcb)
 
 # --- 50 A path. Shunt in the negative lead: GND is the pack's negative
-part("J1", "Connector_Generic:Conn_01x02", "pack-sensor:XT60_Pack_M", "XT60PW-M PACK", "C98732", {"1": "GND", "2": "VPACK"}, (20, 30), (7.6, 11.9, 90))
-part("J2", "Connector_Generic:Conn_01x02", "pack-sensor:XT60_Motor_F", "XT60PW-F MOTOR", "C428722", {"1": "LOAD_N", "2": "VPACK"}, (20, 42), (46.4, 11.9, 270))
+# Wires solder to large pads on the back: 1 = negative, 2 = positive
+part("J1", "Connector_Generic:Conn_01x02", "pack-sensor:Wire_Pack_50A", "PACK WIRES", "", {"1": "GND", "2": "VPACK"}, (20, 30), (0, 0, 0))
+part("J2", "Connector_Generic:Conn_01x02", "pack-sensor:Wire_Motor_50A", "MOTOR WIRES", "", {"1": "LOAD_N", "2": "VPACK"}, (20, 42), (0, 0, 0))
 part("RS1", "Device:R_Shunt", "pack-sensor:Shunt_2512_Kelvin", "0.5mR 6W", "C469426", {"1": "GND", "2": "S_P", "3": "S_N", "4": "LOAD_N"}, (48, 36), (25.0, 12.4, 0))
 
 # --- Pack volts to 5 V
@@ -68,15 +70,17 @@ two("C12", C, C06, "100nF 50V", "C14663", "VDIV", "GND", (74, 94), (29.3, 19.1, 
 two("R11", R, R06, "4.7k", "C23162", "SDA", "+3V3", (62, 106), (29.9, 22.0, 0))
 two("R12", R, R06, "4.7k", "C23162", "SCL", "+3V3", (74, 106), (29.9, 23.4, 0))
 
-# --- Display board sockets, seen from the top with USB-C up: VBUS row on the right. Both radios fit:
-# free for a LoRa module later are 5, 6, 7, 8 and 43/44. 5 V goes in at BAT, so nothing reaches the USB socket
-part("J3", "Connector_Generic:Conn_01x09", SOCK, "VBUS G 3V3 0 2 3 4 5 6", "C5224028", {"1": None, "2": "GND", "3": "+3V3", "4": None, "5": "SDA", "6": None, "7": "SCL", "8": None, "9": None}, (110, 90), (HDR[1], HDR_Y, 0))
-part("J4", "Connector_Generic:Conn_01x09", SOCK, "TX RX BAT G 11 10 9 8 7", "C5224028", {"1": None, "2": None, "3": "+5V", "4": "GND", "5": "TX_A", "6": "TX_B", "7": "TX_EN", "8": None, "9": None}, (130, 90), (HDR[0], HDR_Y, 0))
-part("J5", "Connector_Generic:Conn_01x05", "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical", "5V 3V3 G SDA SCL", "", {"1": "+5V", "2": "+3V3", "3": "GND", "4": "SDA", "5": "SCL"}, (150, 90), (2.6, 24.2, 0))
+# --- Display board sockets, seen from the top with USB-C up: VBUS row on the right.
+# 5 V goes in at BAT, so nothing reaches the USB socket. Free: 3, 5, 43 (TX), 44 (RX)
+part("J3", "Connector_Generic:Conn_01x09", SOCK, "VBUS G 3V3 0 2 3 4 5 6", "C5224028", {"1": None, "2": "GND", "3": "+3V3", "4": None, "5": "SDA", "6": None, "7": "SCL", "8": None, "9": "LORA_RST"}, (110, 90), (HDR[1], HDR_Y, 0))
+part("J4", "Connector_Generic:Conn_01x09", SOCK, "TX RX BAT G 11 10 9 8 7", "C5224028", {"1": None, "2": None, "3": "+5V", "4": "GND", "5": "LORA_NSS", "6": "LORA_MOSI", "7": "LORA_MISO", "8": "LORA_SCK", "9": "LORA_DIO0"}, (130, 90), (HDR[0], HDR_Y, 0))
 
-# --- 125 kHz radio module, sending end: JST PH on the back, soldered by hand
-part("J6", "Connector_Generic:Conn_01x05", "Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical", "JST PH 5V G TXA TXB EN", "", {"1": "+5V", "2": "GND", "3": "TX_A", "4": "TX_B", "5": "TX_EN"}, (170, 90), (7.6, 24.6, 270))
-two("C9", C, C08, "22uF 25V", "C45783", "+5V", "GND", (150, 106), (9.2, 21.6, 0))
+# --- LoRa radio, Ai-Thinker Ra-02 (SX1278, 433 MHz), JLC fits it only with Standard assembly. Antenna socket at its top left corner
+part("U3", "pack-sensor:Ra-02", "pack-sensor:Ra-02_Hand", "Ra-02 433 MHz", "C90039",
+     {"1": "GND", "2": "GND", "3": "+3V3", "4": "LORA_RST", "5": "LORA_DIO0", "6": None, "7": None, "8": None, "9": "GND", "10": None, "11": None,
+      "12": "LORA_SCK", "13": "LORA_MISO", "14": "LORA_MOSI", "15": "LORA_NSS", "16": "GND"}, (176, 92), (-0.8, 27.0, 0))
+two("C9", C, C08, "22uF 25V", "C45783", "+3V3", "GND", (150, 106), (5.8, 37.4, 0))
+two("C13", C, C06, "100nF 50V", "C14663", "+3V3", "GND", (162, 106), (2.0, 37.4, 0))
 
 FLAGS = {"GND": (20, 54), "VPACK": (30, 54), "VIN": (40, 54), "+5V": (50, 54), "+3V3": (60, 54), "LOAD_N": (70, 54)}
 TITLES = [("50 A path (shunt in the negative lead)", 12, 20), ("Pack volts to 5 V, 0.6 A", 86, 20), ("Volts and amps meter, I2C 0x40", 24, 74), ("Display board, expansion and radio connectors", 104, 74)]
