@@ -101,6 +101,7 @@ def terminals(n):
         inset = min(0.1, (min(b[2] - b[0], b[3] - b[1])) / 2 - 0.03)
         core = (X >= b[0] + inset) & (X <= b[2] - inset) & (Y >= b[1] + inset) & (Y <= b[3] - inset)
         if p["round"]: core = np.hypot(X - (b[0] + b[2]) / 2, Y - (b[1] + b[3]) / 2) <= (b[2] - b[0]) / 2 - 0.1
+        elif p["th"]: core = np.hypot(X - (b[0] + b[2]) / 2, Y - (b[1] + b[3]) / 2) <= min(b[2] - b[0], b[3] - b[1]) / 2 - 0.1   # oval pad
         for l in p["layers"]: m[l] = core
         if n in GROUNDS:
             joined = p["th"] or any(q[int(round(x / S)), int(round(y / S))] < 1.95 and nn == n and

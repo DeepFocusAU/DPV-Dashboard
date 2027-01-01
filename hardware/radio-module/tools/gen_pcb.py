@@ -4,7 +4,7 @@ usage: gen_pcb.py netlist.net out.kicad_pcb
 """
 import sys, re, pcbnew
 from pcbnew import FromMM, VECTOR2I
-from design import P, W, H, CUT, GROUNDS, WIDE, CLEAR, DNP
+from design import P, W, H, CUT, GROUNDS, WIDE, CLEAR, DNP, BACK
 net, out = sys.argv[1:3]
 OX, OY = 100.0, 100.0
 mm = lambda x, y: VECTOR2I(FromMM(OX + x), FromMM(OY + y))
@@ -55,7 +55,7 @@ for ref, (sym, fp, val, lcsc, nets, sch, (x, y, r)) in P.items():
     if ref[0] == "J" or ref[:2] == "TP" or ref in DNP: f.SetExcludedFromBOM(True); f.SetExcludedFromPosFiles(True)
     if ref in DNP: f.SetDNP(True)
     b.Add(f)
-    if ref[:2] == "TP": f.Flip(f.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+    if ref in BACK: f.Flip(f.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
     f.SetPosition(mm(x, y)); f.SetOrientationDegrees(r)
     for p in f.Pads():
         if (ref, p.GetNumber()) in pinnet: p.SetNet(pinnet[(ref, p.GetNumber())])
@@ -82,7 +82,7 @@ def keepout(x1, y1, x2, y2):
     poly(z, [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]); z.SetZoneName("coil: no copper"); b.Add(z)
 def pour(layer, netname):
     z = pcbnew.ZONE(b); z.SetLayer(layer); z.SetNet(b.FindNet(netname)); z.SetLocalClearance(FromMM(0.2)); z.SetMinThickness(FromMM(0.2))
-    z.SetThermalReliefGap(FromMM(0.2)); z.SetThermalReliefSpokeWidth(FromMM(0.35)); z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+    z.SetThermalReliefGap(FromMM(0.18)); z.SetThermalReliefSpokeWidth(FromMM(0.25)); z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     x1, x2 = GROUNDS[netname]; poly(z, [(x1, 0.35), (x2, 0.35), (x2, H - 0.35), (x1, H - 0.35)]); z.SetZoneName(f"{netname} {pcbnew.LayerName(layer)}"); b.Add(z)
 for ref in ("L1", "L2"):
@@ -151,13 +151,18 @@ print("plane vias:", len(vias), "missed:", missed)
 def text(s, x, y, layer, size=0.8, rot=0):
     t = pcbnew.PCB_TEXT(b); t.SetText(s); t.SetPosition(mm(x, y)); t.SetLayer(layer); t.SetTextSize(VECTOR2I(FromMM(size), FromMM(size)))
     t.SetTextThickness(FromMM(size * 0.17)); t.SetMirrored(layer == pcbnew.B_SilkS); t.SetTextAngleDegrees(rot); b.Add(t)
+for ref, n in (("J1", 9), ("J2", 5)):   # connector body, type PH top entry
+    x, y, _ = P[ref][6]; x1, x2 = max(x - 1.95, 0.25), min(x + 2 * n - 0.05, W - 0.25)
+    for q in ((x1, y - 2.8, x2, y - 2.8), (x1, y - 2.8, x1, y + 0.9), (x2, y - 2.8, x2, y + 0.9)): line(*q, pcbnew.B_SilkS, 0.12)
+NAMES = {"J1": ["3V", "G", "CL", "DA", "WK", "CS", "CK", "DI", "DO"], "J2": ["5V", "G", "TA", "TB", "EN"]}
 for L in (pcbnew.B_SilkS, pcbnew.F_SilkS):
-    for ref, (_, _, val, _, _, _, (x, y, _)) in P.items():
-        if ref[0] == "J" and y > 10: text({"WAKE": "WK", "MOSI": "DI", "MISO": "DO", "SCK": "CK", "3V3": "3V", "CLK": "CL", "DAT": "DA", "GND": "G" if x < CUT else "GND"}.get(val, val) if x < CUT else val, x, y - 1.35 - 0.1 * (x > CUT), L, 0.8)
+    for ref, names in NAMES.items():
+        x, y, _ = P[ref][6]
+        for k, s in enumerate(names): text(s, x + 2 * k, y - (3.6 if L == pcbnew.B_SilkS else 1.43), L, 0.8)   # clear of the connector body on the back
     text("A1", 30.7, 1.6, L); text("A2", 23.2, 1.6, L)
-    for k in range(7): line(CUT, 0.6 + 2.4 * k, CUT, 1.6 + 2.4 * k, L, 0.15)
+    for k in range(5 if L == pcbnew.B_SilkS else 7): line(CUT, 0.6 + 2.4 * k, CUT, 1.6 + 2.4 * k, L, 0.15)
 text("LFZ", P["TP1"][6][0], P["TP1"][6][1] - 1.35, pcbnew.B_SilkS); text("G", P["TP2"][6][0], P["TP2"][6][1] - 1.35, pcbnew.B_SilkS)
-text("RX", 12.0, 8.6, pcbnew.B_SilkS, 1.2); text("TX", 27.0, 11.2, pcbnew.B_SilkS, 1.2); text("125 kHz A", 10.5, 10.8, pcbnew.B_SilkS, 1.0)
+text("RX", 9.5, 7.0, pcbnew.B_SilkS, 1.2); text("TX", 26.0, 7.0, pcbnew.B_SilkS, 1.2); text("125 kHz B", 9.5, 9.2, pcbnew.B_SilkS, 1.0)
 b.BuildListOfNets(); b.SynchronizeNetsAndNetClasses(True)
 pcbnew.SaveBoard(out, b)
 print("board:", len(b.GetFootprints()), "footprints")

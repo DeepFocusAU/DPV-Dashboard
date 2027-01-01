@@ -1,10 +1,12 @@
-# 125 kHz radio module, revision A
+# 125 kHz radio module, revision B
 
 One 32.5 x 16.4 mm, 2-layer board that can send or receive. The left half is the receiver (handset), the right half the
 transmitter (DPV). The halves share no copper, so for the handset the board can be cut along the dashed line to 19 x 16.4 mm.
 **Not built or tested yet.** There is no firmware for it yet either.
 
 ![Top and bottom](board-top-bottom.png)
+
+Revision B takes JST PH connectors (2.0 mm pitch) on the back. Revision A had plain wire holes: don't order it.
 
 ## Ordering from JLCPCB
 Files are in `jlc/`.
@@ -14,13 +16,25 @@ Files are in `jlc/`.
 4. In the placement preview check that the pin 1 dot of U1 (bottom right corner) and U2 (top right corner) match the
    printed triangles.
 
-C8 and the wire holes are left empty on purpose. The 50 A sensor board is a separate design in the same checkout: it needs 2 oz
+C8 and the connectors are left empty on purpose. The 50 A sensor board is a separate design in the same checkout: it needs 2 oz
 copper, and a mixed panel costs one extra US$8.18 setup per design, the same as ordering it separately.
 
-## Receiver: 9 holes, 2.0 mm apart, on the handset's LOLIN D32 Pro
+## Connectors, on the back
+Not fitted by JLC, which keeps the order single sided and Economic. Put them in from the back and solder on the front.
+Bare wires fit the same holes.
+
+| Place | Top entry | Side entry | Cable housing |
+|---|---|---|---|
+| J1, handset, 9 pins | B9B-PH-K-S (LCSC C157968) | S9B-PH-K-S (C157912) | PHR-9 |
+| J2, DPV, 5 pins | B5B-PH-K-S (C157993) | S5B-PH-K-S | PHR-5 |
+
+Pin 1 is the square pad, 3V or 5V. The printed outline on the back is for the top entry type. Ready-made PH cables come both
+straight and reversed, and the wire colours vary: check with a meter that 5V goes to 5V before powering up.
+
+## Receiver, J1, on the handset's LOLIN D32 Pro
 These pins are a proposal. They assume the Ra-02 LoRa module has been removed.
 
-| Hole | Signal | D32 Pro pin |
+| Pin | Signal | D32 Pro pin |
 |---|---|---|
 | 3V | 3.3 V (2.4 to 3.6 V) | 3V |
 | G | GND | GND |
@@ -34,12 +48,12 @@ These pins are a proposal. They assume the Ra-02 LoRa module has been removed.
 
 SPI is mode 1, up to 6 MHz. If a wire must go, leave out CL: the ESP32 can recover the bit timing from DAT.
 
-## Transmitter: 5 holes, 2.54 mm apart, agreed with the 50 A sensor board
-| Hole | Signal | ESP32-C6 pin |
+## Transmitter, J2, same connector and pin order on the 50 A sensor board
+| Pin | Signal | ESP32-C6 pin |
 |---|---|---|
-| 5V | 4.5 to 5.5 V, up to 0.17 A averaged over a burst (calculated) | 5V |
+| 5V | 4.3 to 5.5 V, about 0.15 A averaged over a burst at 4.4 V (calculated) | 5V |
 | GND | GND | GND |
-| TXA, TXB | 125 kHz square waves in opposite phase, 3.3 V | 16, 17 |
+| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | 16, 17 |
 | EN | High to send. Off when low or not connected | 20 |
 
 Send in bursts only. R2 dissipates about 1.3 W while the carrier is on, so it must not be left on.
@@ -69,7 +83,8 @@ LFZ and G on the back take a third coil (7.2 mH with 200 pF across it) if that t
 Basic parts are used wherever one exists. Extended: U1, U2, the coils and C6.
 
 ## Checks done
-- KiCad 9 ERC: 0 errors. DRC: 0 violations, 0 unconnected, 0 schematic mismatches.
+- KiCad 9 ERC: 0 errors. DRC: 0 unconnected, 0 schematic mismatches, 1 minor note (the ground pad of J1 joins the front
+  ground area by one spoke; the back ground area connects it fully).
 - `review/verify_order_files.py` reads the exported files back. Each part is put at its listed position and rotation using JLC/LCSC's
   own footprint: every pin number lands on the right pad, within 0.19 mm.
 - Transmit current and voltage: `review/transmit_current.py`. Calculated only.

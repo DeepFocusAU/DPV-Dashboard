@@ -101,7 +101,7 @@ for t, gx, gy in TITLES:
     A(f'(text "{t}" (exclude_from_sim no) (at {f(gx*G)} {f(gy*G)} 0) (effects (font (size 2 2) (bold yes)) (justify left)) (uuid "{uid(t)}"))')
 
 sch = (f'(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0") (uuid "{uid("root")}") (paper "A4") '
-       '(title_block (title "DPV radio module") (date "2027-01-01") (rev "A") (comment 1 "125 kHz underwater link. Left half receives, right half sends. The halves share no copper."))\n'
+       '(title_block (title "DPV radio module") (date "2027-01-01") (rev "B") (comment 1 "125 kHz underwater link. Left half receives, right half sends. The halves share no copper."))\n'
        "(lib_symbols " + "\n".join(b for b, _ in libs.values()) + ")\n" + "\n".join(body)
        + '\n(sheet_instances (path "/" (page "1"))) (embedded_fonts no))\n')
 open(os.path.join(OUT, "radio-module.kicad_sch"), "w").write(sch)
