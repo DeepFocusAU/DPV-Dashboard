@@ -145,6 +145,8 @@ The USB-C socket goes to the ESP32-S3's own USB pins (19 and 20), so firmware ca
 | Switch off | About 3 mW (64 µA), nearly all in the two dividers |
 | Deep sleep, INA226 in power-down, backlight off | Estimated 10 to 20 mW. The display board's RGB LED chip and SD card have no published figure here, so measure it |
 
+A plugged-in clamp adds up to 12 mA at 3.3 V (about 40 mW) as long as the display board has power, asleep or not.
+
 The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmware must put its motion sensor and backlight to sleep too.
 
 ## Putting it together
@@ -176,7 +178,8 @@ What stops it getting smaller: the radio (17 mm) has to sit beside the display's
 ## Building the files
 
 `tools/design.py` holds every part, net and position. `tools/build.sh` draws the schematic, builds and routes the board;
-`tools/fab.sh` writes the JLC files. Both need KiCad 9. Routing also needs numpy, scipy and numba.
+`tools/fab.sh` writes the JLC files. Routing differs slightly from run to run: repeat it until
+the board check shows 0 unconnected. Both need KiCad 9. Routing also needs numpy, scipy and numba.
 
 Checks at this version: schematic rules 0 messages; board rules 0 electrical errors, 0 unconnected, 0 schematic mismatches, 0.6 mm
 held around every 100 V net except inside the converter's own package. What is left in `review/drc.txt` is courtyards of parts placed close
