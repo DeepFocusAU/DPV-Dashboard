@@ -2,6 +2,13 @@
 
 One 32.5 x 16.4 mm, 2-layer board that can send or receive. The left half is the receiver (handset), the right half the
 transmitter (DPV). The halves share no copper, so for the handset the board can be cut along the dashed line to 19 x 16.4 mm.
+**PARKED on 1 January 2027: do not order.** Damien chose LoRa 433 MHz on the 50 A sensor board instead, so that board no longer has a
+connector for this module. Revision B below is complete and its order files pass their checks, so it can be picked up again. Before
+ordering it would need:
+- a 5-pin connector back on the sensor board, or another 5 V supply and three free GPIOs at the DPV end
+- connectors fitted by JLC on the parts side, as Damien does not want to solder pins. B9B-PH-K-S, B5B-PH-K-S and, for the antenna,
+  B2B-XH-A are all accepted for Economic assembly. Revision B has them hand soldered on the back.
+
 **Not built or tested yet.** There is no firmware for it yet either.
 
 ![Top and bottom](board-top-bottom.png)
@@ -48,7 +55,7 @@ These pins are a proposal. They assume the Ra-02 LoRa module has been removed.
 
 SPI is mode 1, up to 6 MHz. If a wire must go, leave out CL: the ESP32 can recover the bit timing from DAT.
 
-## Transmitter, J2, same connector and pin order on the 50 A sensor board
+## Transmitter, J2 (pins as agreed with the 50 A sensor board before its connector was removed)
 | Pin | Signal | ESP32-S3-LCD-1.47B pin |
 |---|---|---|
 | 5V | 4.3 to 5.5 V, about 0.15 A averaged over a burst at 4.4 V (calculated) | 5V |
