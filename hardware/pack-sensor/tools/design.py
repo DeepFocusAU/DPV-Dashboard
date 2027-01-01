@@ -13,11 +13,12 @@ HDR_Y = 17.22                          # first pin of each row
 POSTS = [(XC + sx * dx, y) for dx, y in ((8.16, 8.30), (6.64, 40.30)) for sx in (-1, 1)]    # metal posts under the display: 2.5 mm spacers go here
 TIES = [(x, y) for x in (-1.6, 34.8) for y in (8.3, 17.9)]    # cable tie slots: the + wire ties round the top edge
 CLAMP_TIES = [(20.4, 40.8), (26.6, 40.8)]    # slots for a 2.5 mm tie round the clamp cable
-MOUNT = [(x, y) for x in (-7.1, 38.4) for y in (8.3, 40.7)]      # M2 holes for a case, on tabs beside the board
+MOUNT = [(x, y) for x in (-7.1, 38.4) for y in (8.3, 40.7)]      # M2 holes for a case: tabs on the left, the button strip on the right
+WR = MOUNT[2][0] + 2.2                 # right edge of the button strip
 def outline():
     """(x, y, corner radius), clockwise from the top left"""
-    l, r = MOUNT[0][0] - 2.2, MOUNT[2][0] + 2.2; a, b, c = 5.5, 11.1, 38.2      # tabs: a to b between the 50 A wires, c to the bottom edge
-    return [(X0, Y0, .5), (W, Y0, .5), (W, a, 1), (r, a, 1.5), (r, b, 1.5), (W, b, 1), (W, c, 1), (r, c, 1.5), (r, YB, 1.5),
+    l, r = MOUNT[0][0] - 2.2, WR; a, b, c = 5.5, 11.1, 38.2      # tabs: a to b between the 50 A wires, c to the bottom edge
+    return [(X0, Y0, .5), (W, Y0, .5), (W, a, 1), (r, a, 1.5), (r, YB, 1.5),
             (l, YB, 1.5), (l, c, 1.5), (X0, c, 1), (X0, b, 1), (l, b, 1.5), (l, a, 1.5), (X0, a, 1)]
 HV = ["VPACK", "VF", "VIN", "SW", "BST"]  # up to 100 V from ground: 0.6 mm spacing
 
@@ -77,9 +78,9 @@ two("R11", R, R06, "4.7k", "C23162", "SDA", "+3V3", (62, 106), (22.4, 22.9, 0))
 two("R12", R, R06, "4.7k", "C23162", "SCL", "+3V3", (74, 106), (22.4, 24.3, 0))
 
 # --- Display board, soldered on by its own pins (not fitted by JLC), seen from the top with USB-C up: VBUS row on the right.
-# 5 V goes in at BAT, so nothing reaches the USB socket. Free: 43 (TX), 44 (RX)
-part("J3", "Connector_Generic:Conn_01x09", PINS, "VBUS G 3V3 0 2 3 4 5 6", "", {"1": None, "2": "GND", "3": "+3V3", "4": None, "5": "SDA", "6": "CL_OFF", "7": "SCL", "8": "ALERT", "9": "LORA_RST"}, (110, 90), (HDR[1], HDR_Y, 0))
-part("J4", "Connector_Generic:Conn_01x09", PINS, "TX RX BAT G 11 10 9 8 7", "", {"1": None, "2": None, "3": "+5V", "4": "GND", "5": "LORA_NSS", "6": "LORA_MOSI", "7": "LORA_MISO", "8": "LORA_SCK", "9": "LORA_DIO0"}, (130, 90), (HDR[0], HDR_Y, 0))
+# 5 V goes in at BAT, so nothing reaches the USB socket. Free: 0 (BOOT)
+part("J3", "Connector_Generic:Conn_01x09", PINS, "VBUS G 3V3 0 2 3 4 5 6", "", {"1": None, "2": "GND", "3": "+3V3", "4": None, "5": "SDA", "6": "NEXT", "7": "SCL", "8": "ALERT", "9": "SELECT"}, (110, 90), (HDR[1], HDR_Y, 0))
+part("J4", "Connector_Generic:Conn_01x09", PINS, "TX RX BAT G 11 10 9 8 7", "", {"1": "CL_OFF", "2": "LORA_RST", "3": "+5V", "4": "GND", "5": "LORA_NSS", "6": "LORA_MOSI", "7": "LORA_MISO", "8": "LORA_SCK", "9": "LORA_DIO0"}, (130, 90), (HDR[0], HDR_Y, 0))
 
 # --- LoRa radio, Ai-Thinker Ra-02 (SX1278, 433 MHz), JLC fits it only with Standard assembly. On the back, so the antenna socket is at the left edge
 part("U3", "pack-sensor:Ra-02", "pack-sensor:Ra-02_Hand", "Ra-02 433 MHz", "C90039",
@@ -101,14 +102,18 @@ part("U4", "Analog_ADC:ADS1115IDGS", "Package_SO:VSSOP-10_3x3mm_P0.5mm", "ADS111
      {"1": "GND", "2": None, "3": "GND", "4": "CL_A0", "5": "CL_A1", "6": "GND", "7": "GND", "8": "+3V3", "9": "SDA", "10": "SCL"}, (126, 126), (27.6, 23.4, 0))
 two("C17", C, C06, "100nF 50V", "C14663", "+3V3", "GND", (146, 126), (27.6, 20.4, 0))
 
-# --- Clamp supply switch: GPIO 3 low = on. R18 holds it off in sleep and at start-up. R19 and C18 slow the switching
-part("Q1", "Transistor_FET:AO3401A", "Package_TO_SOT_SMD:SOT-23", "AO3401A", "C15127", {"1": "CL_G", "2": "+3V3", "3": "3V3_CL"}, (166, 126), (29.4, 33.4, 180))
-two("R18", R, R06, "100k", "C25803", "+3V3", "CL_G", (178, 126), (25.5, 33.8, 0))
-two("R19", R, R06, "10k", "C25804", "CL_G", "CL_OFF", (190, 126), (29.5, 35.6, 0))
-two("C18", C, C06, "100nF 50V", "C14663", "+3V3", "CL_G", (202, 126), (25.5, 35.4, 0))
-two("C19", C, C06, "100nF 50V", "C14663", "3V3_CL", "GND", (214, 126), (22.0, 33.9, 0))
+# --- Clamp supply switch: GPIO 44 low = on. R18 holds it off in sleep and at start-up. R19 and C18 slow the switching
+part("Q1", "Transistor_FET:AO3401A", "Package_TO_SOT_SMD:SOT-23", "AO3401A", "C15127", {"1": "CL_G", "2": "+3V3", "3": "3V3_CL"}, (86, 110), (29.4, 33.4, 180))
+two("R18", R, R06, "100k", "C25803", "+3V3", "CL_G", (98, 110), (25.5, 33.8, 0))
+two("R19", R, R06, "10k", "C25804", "CL_G", "CL_OFF", (110, 110), (29.5, 35.6, 0))
+two("C18", C, C06, "100nF 50V", "C14663", "+3V3", "CL_G", (122, 110), (25.5, 35.4, 0))
+two("C19", C, C06, "100nF 50V", "C14663", "3V3_CL", "GND", (134, 110), (22.0, 33.9, 0))
 # --- Current alert: the INA226 pulls GPIO 5 low to wake the ESP32-S3. R20 holds it high in sleep
 two("R20", R, R06, "100k", "C25803", "ALERT", "+3V3", (190, 90), (29.5, 37.2, 180))
+
+# --- Buttons beside the display, 10 mm tall: level with the screen. Press = low, pull-ups inside the ESP32-S3. GPIO 3 and 6 can wake it
+for ref, net, y in (("SW2", "NEXT", 23.8), ("SW3", "SELECT", 33.5)):
+    part(ref, "Switch:SW_Push", "pack-sensor:SW_TS-1002S_6x6", net, "C455120", {"1": net, "2": "GND"}, (150 if net == "NEXT" else 166, 90 if net == "NEXT" else 76), (37.2, y, 90))
 
 FLAGS = {"GND": (20, 54), "VPACK": (30, 54), "VIN": (40, 54), "+5V": (50, 54), "+3V3": (60, 54), "LOAD_N": (70, 54)}
 TITLES = [("Optional clamp sensor, I2C 0x48", 24, 114), ("50 A path (shunt in the negative lead)", 12, 20), ("Pack volts to 5 V, 0.6 A", 86, 20), ("Volts and amps meter, I2C 0x40", 24, 74), ("Display board, expansion and radio connectors", 104, 74)]

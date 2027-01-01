@@ -2,16 +2,40 @@
 
 A board that sits in the lead between a DPV's pack and its motor. It measures volts and amps, makes 5 V from the pack, and
 carries a Waveshare ESP32-S3-LCD-1.47B display board soldered on by its own pins, with a Ra-02 LoRa radio (433 MHz) on the back. Amps come from
-the shunt on the board when the motor is wired through it, or from a clamp sensor (HSTS016L) that plugs in when it is not. The board is 41 x 44 mm, 49.9 x 44 mm
-over the four screw tabs, 2 layers, 2 oz copper, 1.6 mm.
+the shunt on the board when the motor is wired through it, or from a clamp sensor (HSTS016L) that plugs in when it is not. Two buttons sit beside the
+screen. The board is 49.9 x 44 mm over its four screw holes, 2 layers, 2 oz copper, 1.6 mm.
 
 **Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.**
-**Do not order yet** (Damien, 2027-01-01). Earlier versions: no screw tabs, clamp switch or current alert, commit d5e562e. No clamp input, commit 486e2bd. 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
+**Do not order yet** (Damien, 2027-01-01). Earlier versions: no buttons, commit 5dba41c. No screw tabs, clamp switch or current alert, commit d5e562e. No clamp input, commit 486e2bd. 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
 board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 
 ![Top](review/top.png)
 ![Back](review/bottom.png)
 ![Assembled, from the 3D model of the display board](review/stack.png)
+
+## Two uses
+
+One board, two firmwares (Damien, 2027-01-02). Neither is written yet.
+
+| | DPV Dashboard sender | Standalone data logger |
+|---|---|---|
+| Ra-02 LoRa radio | Fitted | Left off |
+| Current | Shunt, or clamp | Shunt, or clamp |
+| Output | To the handset | A new file on the SD card for each session, like an Eagle Tree eLogger V4 |
+| Power | 24 V and up DPV packs | 7 to 100 V DC source, or USB |
+
+**Leaving the Ra-02 off** affects nothing else: no other part uses its pins, and it is not in the order files anyway. Its pads can take extra sensors, such as
+temperature or RPM: GPIO 7, 8, 9, 10, 11 and 44, with 3.3 V and GND. They are 3.3 V only, and have no protection or filtering.
+
+What limits the logger with this hardware:
+
+- **Sources below about 7 V** can't power it. It can still measure them while it runs from USB.
+- **No clock battery.** The ESP32-S3 loses the time when power goes. Sessions can be numbered, but a date needs setting over Wi-Fi, Bluetooth or USB after each power-up.
+- **Sudden power loss.** Nothing keeps it alive when the source is unplugged, so firmware has to save to the card every second or so, and the last moments are lost.
+- **USB ground is the source's negative.** Reading the card over USB while the source is connected needs a USB isolator. Otherwise unplug the source first.
+- **The card can't be taken out** once the display is soldered on. Files come off over USB or Wi-Fi.
+- **The shunt is in the negative lead.** Use the clamp when the source and load share another ground, such as a vehicle chassis.
+- **Current above 50 A** is for short bursts on the shunt. The 100 A clamp reads up to 150 A.
 
 ## Connections
 
@@ -29,14 +53,18 @@ board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 | Meter SDA, SCL | 2, 4 |
 | Clamp ADC (ADS1115, address 0x48) | Same two pins: 2, 4 |
 | LoRa NSS, MOSI, MISO, SCK | 11, 10, 9, 8 |
-| LoRa DIO0, RESET | 7, 6 |
-| Clamp supply switch | 3, low = on |
+| LoRa DIO0, RESET | 7, 44 (RX) |
+| Buttons NEXT (SW2), SELECT (SW3), low = pressed | 3, 6 |
+| Clamp supply switch | 43 (TX), low = on |
 | Current alert from the INA226 | 5, low = alert |
-| Free | 43 (TX), 44 (RX) |
+| Free | 0 (the BOOT button) |
 
-GPIO 0 is the BOOT button. GPIO 1 reads the supply at the BAT pin through 200k/100k. The display board's motion sensor has its own I2C bus
+GPIO 1 reads the supply at the BAT pin through 200k/100k. The display board's motion sensor has its own I2C bus
 (48, 47), and its interrupt pins are wired to GPIO 13 (INT1) and 12 (INT2). GPIO 3 is also read at start-up, but only to choose the debug port, and only if a
-fuse in the chip has been burned for it.
+fuse in the chip has been burned for it, so holding NEXT at power-up does nothing.
+
+Firmware must print over USB, not over the serial port on pins 43 and 44. The chip's own start-up text goes out on pin 43 as well, which switches a
+plugged-in clamp on and off for a moment. That is harmless.
 
 ## How it works
 
@@ -48,18 +76,21 @@ fuse in the chip has been burned for it.
   It starts at about 7 V. It feeds the display board's BAT pin, as a battery would. The VBUS pin is not connected.
 - **Power switch:** SW1 pulls the converter's enable pin down. It turns off this board and the display, not the motor.
 
-- **Clamp supply switch:** Q1 (AO3401A) feeds pin R of the clamp socket. It is off at start-up and in sleep until GPIO 3 goes low. It loses about 1 mV at the
+- **Clamp supply switch:** Q1 (AO3401A) feeds pin R of the clamp socket. It is off at start-up and in sleep until GPIO 43 goes low. It loses about 1 mV at the
   clamp's 12 mA (calculated). Firmware should wait for the clamp to settle after turning it on: YHDC gives no time for that, so measure it.
+- **Buttons:** XUNPU TS-1002S, 6 x 6 mm and 10 mm tall, so their tops are level with the screen. Each connects its pin to ground. Turn on the ESP32-S3's own
+  pull-ups, in sleep too. Fitted by JLC.
 - **Current alert:** the INA226's alert pin pulls GPIO 5 low when the shunt current passes a limit set by firmware. It works only with the motor wired through this board.
 
 ## Sleep between dives (planned, no firmware yet)
 
-GPIO 5, 12 and 13 can all wake the ESP32-S3 from deep sleep.
+GPIO 3, 5, 6, 12 and 13 can all wake the ESP32-S3 from deep sleep.
 
 - **Sleep** after about 10 minutes without motor current or movement. Screen, radio, clamp and ESP32-S3 go off.
 - **Wake on movement:** the motion sensor's interrupt, nearly at once.
 - **Wake on motor current:** the alert, nearly at once, if the motor is wired through the board. With a clamp, a timer wakes the chip about every 5 s,
   turns the clamp on, takes one reading (over about 1 A counts as running) and turns it off again.
+- **Wake on a button:** NEXT or SELECT, nearly at once.
 - **After waking** with no motor current for 2 minutes and no more movement, sleep again. It can't tell water from a car boot, so transport will wake it.
 - The handset shows no signal while the board sleeps.
 
@@ -164,7 +195,7 @@ The USB-C socket goes to the ESP32-S3's own USB pins (19 and 20), so firmware ca
 | Switch off | About 3 mW (64 µA), nearly all in the two dividers |
 | Deep sleep, backlight off. Keeping the INA226 on for the alert is about 1 mW of it | Estimated 10 to 20 mW. The display board's RGB LED chip and SD card have no published figure here, so measure it |
 
-A clamp adds up to 12 mA at 3.3 V (about 40 mW) while GPIO 3 holds it on, and nothing worth counting when it is off.
+A clamp adds up to 12 mA at 3.3 V (about 40 mW) while GPIO 43 holds it on, and nothing worth counting when it is off.
 
 The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmware must put its motion sensor and backlight to sleep too.
 
@@ -194,16 +225,18 @@ this board's top edge. In the 3D model the closest part is the shunt, 1.05 mm un
 
 ### Screwing it into a case
 
-Four 2.2 mm holes for M2 screws, on tabs at the sides. Positions from the bottom left corner of the 41 x 44 mm part, seen from the top (display side), USB-C up:
+Four 2.2 mm holes for M2 screws: two on tabs at the left, two in the button strip at the right. Positions seen from the top (display side), USB-C up. Zero is the
+bottom left corner of the main part of the board, 4.9 mm in from the edge of the tabs:
 
 | Hole | x mm | y mm |
 |---|---|---|
 | Top left, top right | -2.7, 42.8 | 34.7 |
 | Bottom left, bottom right | -2.7, 42.8 | 2.3 |
 
-- The holes are 45.5 mm apart across and 32.4 mm apart up the board. They are unplated, with no copper on the tabs.
+- The holes are 45.5 mm apart across and 32.4 mm apart up the board. They are unplated, with no copper round them.
 - Use screw heads and case posts up to 4.4 mm across. The nearest pack voltage copper is 1.1 mm from a 4 mm head, under solder mask. Coat the board or use nylon screws.
 - The top tabs sit between the + and - wires on the back, with about 4.7 mm between 8 AWG wires. That is why the holes are M2: M2.5 heads and posts need wider tabs, about 1 mm more in width, and would touch those wires.
+- The buttons are centred at x 41.6, y 19.2 (NEXT) and 9.5 (SELECT), with 3.5 mm round tops 10 mm above the board. They press 0.2 mm. A case needs a hole or a thin plunger over each, and must not rest on them.
 - Posts behind the board must be taller than the wires, at least 6.5 mm. All four screws can be reached from the display side with the display fitted.
 - Leave openings for: the wires at both sides, USB-C at the top, the switch at the bottom (it slides sideways and sticks out 1 mm), and the clamp cable at the bottom. The antenna lead leaves from the left side of the back.
 - `review/board.step` is the bare board. The assembly with the display, wires and simple blocks for the parts is in the project files.
@@ -213,7 +246,7 @@ What stops it getting smaller: the radio (17 mm) has to sit beside the display's
 ## Building the files
 
 `tools/design.py` holds every part, net and position. `tools/build.sh` draws the schematic, builds and routes the board;
-`tools/fab.sh` writes the JLC files. Routing differs slightly from run to run: repeat it until
+`tools/fab.sh` writes the JLC files. The router's last argument is a seed: try others until
 the board check shows 0 unconnected. Both need KiCad 9. Routing also needs numpy, scipy and numba.
 
 Checks at this version: schematic rules 0 messages; board rules 0 electrical errors, 0 unconnected, 0 schematic mismatches, 0.6 mm

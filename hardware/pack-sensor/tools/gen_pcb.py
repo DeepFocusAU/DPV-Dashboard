@@ -4,7 +4,7 @@ usage: gen_pcb.py netlist.net out.kicad_pcb
 """
 import sys, re, math, pcbnew
 from pcbnew import FromMM, ToMM, VECTOR2I
-from design import P, W, X0, Y0, YB as H, HV, TIES, CLAMP_TIES, MOUNT, outline, XC
+from design import P, W, X0, Y0, YB as H, HV, TIES, CLAMP_TIES, MOUNT, WR, outline, XC
 net, out = sys.argv[1:3]
 OX, OY = 100.0, 100.0
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
@@ -98,7 +98,8 @@ zone((B,), "VPACK", box(X0 + 0.5, Y0 + 0.5, W - 0.5, 7.7), 5, "VPACK 50 A")
 # on top, pack positive stays clear of the display board's USB shell and metal posts
 zone((F,), "VPACK", [(X0 + 0.5, Y0 + 0.5), (W - 0.5, Y0 + 0.5), (W - 0.5, 3.7), (12.4, 3.7), (12.4, 7.7), (X0 + 0.5, 7.7)], 5, "VPACK 50 A top")
 zone((F, B), "LOAD_N", box(19.2, 8.6, W - 0.5, 17.4), 4, "LOAD_N 50 A", clr=0.4)
-zone((F, B), "GND", box(X0 + 0.5, Y0 + 0.5, W - 0.5, H - 0.5), 0, "GND")
+zone((F, B), "GND", [(X0 + 0.5, Y0 + 0.5), (W - 0.5, Y0 + 0.5), (W - 0.5, 18.2), (WR - 0.5, 18.2), (WR - 0.5, 38.4), (W - 0.5, 38.4), (W - 0.5, H - 0.5), (X0 + 0.5, H - 0.5)], 0, "GND")
+for y1, y2 in ((Y0, 18.2), (38.4, H)): zone((F, B), None, box(W - 0.35, y1, WR, y2), 0, "screw head", rule="all")
 zone((F,), None, box(15.8, 10.4, 19.2, 17.9), 0, "sense gap", rule="pour")
 zone((B,), None, box(-2.7, 22.8, 0.3, 25.8), 0, "antenna hole", rule="all")      # the Ra-02 has a bare antenna hole here underneath
 for x, y in TIES: zone((F, B), None, box(x - 1.4, y - (1.5 if y < 10 else 1.2), x + 1.4, y + (1.5 if y < 10 else 1.2)), 0, "cable tie", rule="all")
@@ -141,7 +142,7 @@ for s in b.GetDrawings():
 R_.append(("VPACK", (X0, Y0, W, 7.7), False)); R_.append(("LOAD_N", (19.2, 8.6, W, 17.4), False))
 drect = lambda x, y, r: math.hypot(max(r[0] - x, 0, x - r[2]), max(r[1] - y, 0, y - r[3]))
 def ok_via(x, y, rad=0.3):
-    if not (X0 + rad + 0.45 <= x <= W - rad - 0.45 and Y0 + rad + 0.45 <= y <= H - rad - 0.45): return False
+    if not (X0 + rad + 0.45 <= x <= (WR if 18.6 < y < 38 else W) - rad - 0.45 and Y0 + rad + 0.45 <= y <= H - rad - 0.45): return False
     if (-3.1 < x < 0.7 and 22.4 < y < 26.2): return False
     if any(abs(x - u) < 1.8 and abs(y - v) < 1.9 for u, v in TIES): return False
     if any(abs(x - u) < 1.5 and abs(y - v) < 2.1 for u, v in CLAMP_TIES): return False
@@ -173,9 +174,10 @@ text("PACK +", 5.5, 7.0, K, 1.0); text("PACK -", 5.5, 9.6, K, 1.0); text("MOTOR 
 text("ON", 10.35, 37.7, T, 0.8); text("OFF", 12.5, 37.7, T, 0.8)
 text("LINK=OFF", 32.6, 39.3, K, 0.8)
 text("DISPLAY USB THIS SIDE", 23.5, 1.0, T, 0.9); text("Ra-02 on the back", 22.0, 37.7, T, 0.8)
+text("NEXT", 38.5, 17.9, T, 0.8); text("SEL", 37.2, 29.7, T, 0.8)
 for i, (l, r) in enumerate(zip(("TX", "RX", "BAT", "GND", "11", "10", "9", "8", "7"), ("VBUS", "GND", "3V3", "0", "2", "3", "4", "5", "6"))):
     text(l, 17.0, 17.22 + 2.54 * i, K, 0.8) if i else 0; text(r, 30.0, 17.22 + 2.54 * i, K, 0.8) if i else 0
-text("DPV pack", 23.5, 20.2, K, 1); text("sensor rev G", 23.5, 22.0, K, 0.8); text("2027-01", 23.5, 23.6, K, 0.8)
+text("DPV pack", 23.5, 20.2, K, 1); text("sensor rev H", 23.5, 22.0, K, 0.8); text("2027-01", 23.5, 23.6, K, 0.8)
 text("100 V, 50 A", 23.5, 25.6, K, 0.8); 
 text("CLAMP 3.3 V", 23.5, 38.4, K, 0.8)
 for i, s in enumerate("RBYW"): text(s, 26.5 - 2 * i, 37.0, K, 0.9)      # wire colours: red, black, yellow, white

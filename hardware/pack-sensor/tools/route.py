@@ -1,10 +1,11 @@
 """Two-layer maze router with negotiated congestion. route.py board.json routes.json
 Needs numpy, scipy and numba. Ground is a pour on both layers; bottom tracks cost more so that it stays whole."""
-import sys, json, heapq, time
+import sys, json, heapq, time, random
 import numpy as np
 from numba import njit
 from scipy.ndimage import distance_transform_edt as edt
-from design import WB as W, H, HV
+from design import WR, X0, H, HV
+W = WR - X0
 S = 0.1; EDGE = 0.45; VR = 0.3; BOTTOM = 1.5
 CLR = 0.205
 clr = lambda n, m: 0.61 if (n in HV or m in HV) else 0.31 if "LOAD_N" in (n, m) else CLR
@@ -120,7 +121,8 @@ def terminals(n):
 T = {n: terminals(n) for n in nets}; todo = [n for n in nets if len(T[n]) > 1]
 def span(n):
     c = [np.argwhere(m.any(0)).mean(0) for m in T[n]]; c = np.array(c); return np.ptp(c[:, 0]) + np.ptp(c[:, 1])
-todo.sort(key=lambda n: (width(n) < .3, span(n)))
+rnd = random.Random(sys.argv[4] if len(sys.argv) > 4 else 0); jit = {n: rnd.uniform(.7, 1.3) if len(sys.argv) > 4 else 1 for n in todo}      # another seed gives another layout
+todo.sort(key=lambda n: (width(n) < .3, span(n) * jit[n]))
 hist = np.zeros((2, NX, NY)); paths = {}
 def spread(n):
     """distance to the copper of one routed net on each layer"""

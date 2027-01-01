@@ -11,7 +11,7 @@ for f in sorted(b.GetFootprints(), key=lambda f: (f.GetReference()[0], len(f.Get
     bx = [p.GetBoundingBox() for p in f.Pads()]
     x = (min(q.GetLeft() for q in bx) + max(q.GetRight() for q in bx)) / 2; y = (min(q.GetTop() for q in bx) + max(q.GetBottom() for q in bx)) / 2
     rows.append([ref, f"{ToMM(int(x) - org.x):.3f}mm", f"{ToMM(org.y - int(y)):.3f}mm", "Top", round((f.GetOrientationDegrees() + off[lcsc]) % 360)])
-    bom.setdefault((lcsc, f.GetValue(), str(f.GetFPID().GetLibItemName())), []).append(ref)
+    bom.setdefault((lcsc, "Button 10 mm" if lcsc == "C455120" else f.GetValue(), str(f.GetFPID().GetLibItemName())), []).append(ref)
 w = csv.writer(open(out + "/placement.csv", "w", newline="")); w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"]); w.writerows(rows)
 w = csv.writer(open(out + "/parts.csv", "w", newline="")); w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
 for (l, v, fp), refs in bom.items(): w.writerow([v, ",".join(refs), fp, l])

@@ -1,1 +1,1 @@
-Do not order yet (Damien, 2027-01-01). Rev G, 2 layers, 2 oz, 1.6 mm, Economic assembly, top side. Left out on purpose, soldered by hand: the Ra-02 (U3), the display's pins (J3, J4) and the clamp socket (J5, JST S4B-PH-K-S, LCSC C157926).
+Do not order yet (Damien, 2027-01-01). Rev H, 2 layers, 2 oz, 1.6 mm, Economic assembly, top side. Left out on purpose, soldered by hand: the Ra-02 (U3), the display's pins (J3, J4) and the clamp socket (J5, JST S4B-PH-K-S, LCSC C157926).
