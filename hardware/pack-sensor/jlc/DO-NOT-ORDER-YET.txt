@@ -1,1 +1,1 @@
-Do not order yet (Damien, 2027-01-01). Rev D, 2 layers, 2 oz, 1.6 mm, Economic assembly, top side. The Ra-02 (U3) is left out on purpose: bought separately, soldered by hand.
+Do not order yet (Damien, 2027-01-01). Rev E, 2 layers, 2 oz, 1.6 mm, Economic assembly, top side. Left out on purpose: the Ra-02 (U3) and the display's pins (J3, J4). Both are soldered by hand.

@@ -1,14 +1,15 @@
 # DPV pack sensor
 
 A board that sits in the lead between a DPV's pack and its motor. It measures volts and amps, makes 5 V from the pack, and
-carries a Waveshare ESP32-S3-LCD-1.47B display board on two 9-pin sockets and a Ra-02 LoRa radio (433 MHz). 65 x 46 mm, 2 layers, 2 oz copper, 1.6 mm.
+carries a Waveshare ESP32-S3-LCD-1.47B display board soldered on by its own pins, with a Ra-02 LoRa radio (433 MHz) on the back. 41 x 44 mm, 2 layers, 2 oz copper, 1.6 mm.
 
 **Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.**
-**Do not order yet** (Damien, 2027-01-01). Earlier versions with XT60s on the board: commit bd23cad for this display, 4139814 for the
-ESP32-C6-LCD-1.3.
+**Do not order yet** (Damien, 2027-01-01). Earlier versions: 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
+board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 
 ![Top](review/top.png)
 ![Back](review/bottom.png)
+![Assembled, from the 3D model of the display board](review/stack.png)
 
 ## Connections
 
@@ -56,10 +57,11 @@ GPIO 0 is the BOOT button. GPIO 1 reads the supply at the BAT pin through 200k/1
 Connector ratings are from [Holybro's table](https://docs.holybro.com/power-module-and-pdb/power-module/connector-and-wire-rating). Amass's own
 XT60 sheets agree with 30 A.
 
-- Pads are 10 x 6.3 mm (-) and 10 x 6.8 mm (+) on the back, tied to both copper layers. Lay the stripped wire flat on the pad. Use an iron of 80 W or
+- Pads are 10 x 6 mm (pack -), 8.8 x 6 mm (motor -) and 10 x 6.3 mm (+) on the back, tied to both copper layers. Lay the stripped wire flat on the pad. Use an iron of 80 W or
   more with a wide tip, and tin pad and wire first.
 - Tie each wire down through the slots before soldering. The + wire ties round the top edge.
-- The board gives off about 2.3 W at 50 A: copper 1.1 W, shunt 1.25 W. At 30 A it is about 0.8 W. The temperature rise has not been measured.
+- The board gives off about 1.7 W at 50 A: copper 0.5 W, shunt 1.25 W. At 30 A it is about 0.6 W. The board is small, so 50 A for long
+  could warm it by roughly 40 °C in still air. That is a hand calculation, not a measurement, and a sealed housing is worse. The shunt is under the display.
 
 ## Limits
 
@@ -70,8 +72,9 @@ XT60 sheets agree with 30 A.
 ## LoRa radio
 
 - The same Ra-02 (SX1278) as the handset. It can use the same driver and settings as the current sender. Nothing has been written for it here.
-- **Never power the board without the antenna fitted.** The antenna socket is the small IPEX one at the module's top left corner, at the board's
-  edge. It is about 45 mm from the converter's coil and 28 mm from the shunt. Keep the antenna itself outside an alloy hull, away from the 50 A wires.
+- **Never power the board without the antenna fitted.** The antenna socket is the small IPEX one at the module's corner next to pin 1, on the back at the board's
+  left edge. The converter is on the other side of the same area, about 10 mm from that socket, with ground copper between them except for a few tracks.
+  The effect of its noise on range has not been measured: compare range with the converter running and with USB power. Keep the antenna itself outside an alloy hull, away from the 50 A wires.
 - **Which module to buy** (Ra-02 from AliExpress, soldered by hand). Check the seller's photos and drawing against this:
 
   | | Must be |
@@ -114,10 +117,30 @@ The USB-C socket goes to the ESP32-S3's own USB pins (19 and 20), so firmware ca
 
 The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmware must put its motion sensor and backlight to sleep too.
 
-## Fitting the display board
+## Putting it together
 
-Solder its pins on the component side, so the screen faces up. With 8.5 mm sockets the boards sit about 11 mm apart. Its four M2 nuts line up with
-the 2.4 mm holes: 16.32 mm apart at the USB end, 13.28 mm at the other end, 32 mm between the ends.
+| Height | mm |
+|---|---|
+| Display board, screen to the back of its PCB | 5.1 |
+| Gap | 4.5 |
+| This board | 1.6 |
+| Ra-02 on the back | 3.2 |
+| 8 AWG wires on the back | About 6.4 |
+| **Screen to the back of the wires** | **About 17.6** |
+
+The gap is set by what is on the back of the display board: the USB socket is 3.2 mm high, the card slot 2.9 mm and the four metal posts 2.5 mm.
+Put a 2.0 mm plastic or foam spacer, 4 mm across, under each metal post. In the 3D model the closest part is the shunt, 0.55 mm under the card slot,
+and a fitted card clears every part. No copper at pack voltage is on top under the USB socket.
+
+1. Solder the Ra-02 to the back and plug its antenna in. It can still be reached and replaced later.
+2. Power the board from a current-limited 24 V supply and check for about 4.4 V between the BAT and GND holes.
+3. Format the SD card, test it in the display board and leave it in. It can't be taken out once the display is soldered on.
+4. Push the 9-pin strips into the display board from the back, with the pins no more than 1.5 mm through: the LCD is 2.8 mm above. Solder on the
+   back, then pull the plastic strips off. Strips that came soldered with their pins pointing away from the screen also fit: the plastic is 2.5 mm high.
+5. Put the four spacers on, set the display on this board with USB-C at the edge marked for it, and solder the pins on the back. Trim them.
+6. Test everything, then tie down and solder the 50 A wires. On the back, pack voltage copper is over 9 mm from the nearest display pin.
+
+What stops it getting smaller: the radio (17 mm) has to sit beside the display's pins, and the 50 A pads need the top 17 mm.
 
 ## Building the files
 
@@ -126,10 +149,10 @@ the 2.4 mm holes: 16.32 mm apart at the USB end, 13.28 mm at the other end, 32 m
 
 Checks at this version: schematic rules 0 messages; board rules 0 electrical errors, 0 unconnected, 0 schematic mismatches, 0.6 mm
 held around every 100 V net except inside the converter's own package. What is left in `review/drc.txt` is courtyards of parts placed close
-together, one silkscreen line and two track stubs inside pads. Footprints were compared with LCSC's for every part type.
+together, two silkscreen lines and one track stub inside a pad. Footprints were compared with LCSC's for every part type.
 
 ## Ordering
 
 2 layers, 1.6 mm, **2 oz copper**, parts on the top side. Economic assembly. The Ra-02 (U3) is not in the order files
-and its pads get no solder paste. The sockets arrive soldered. Before ordering: check in JLC's preview that pin 1 of U1 and U2 and the ON side of SW1 match the
+and its pads get no solder paste. The display pins (J3, J4) are not in them either. Before ordering: check in JLC's preview that pin 1 of U1 and U2 and the ON side of SW1 match the
 silkscreen.

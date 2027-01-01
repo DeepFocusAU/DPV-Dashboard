@@ -29,7 +29,11 @@ if a[1] == "dump":
         if t.GetClass() == "PCB_VIA": vias.append([ToMM(s.x) - ox, ToMM(s.y) - oy, t.GetNetname()])
         else: tracks.append([ToMM(s.x) - ox, ToMM(s.y) - oy, ToMM(e.x) - ox, ToMM(e.y) - oy, ToMM(t.GetWidth()), t.GetNetname()])
     ko = [[ToMM(z.GetBoundingBox().GetLeft()) - ox, ToMM(z.GetBoundingBox().GetTop()) - oy, ToMM(z.GetBoundingBox().GetRight()) - ox, ToMM(z.GetBoundingBox().GetBottom()) - oy] for z in b.Zones() if z.GetZoneName() in ("screw head", "antenna hole", "cable tie")]
-    ko.append([4.4, 8.0 - Y0, 23.2 - X0, 16.9 - Y0])      # keep signal tracks out of the pack negative band
+    for f in b.GetFootprints():
+        for p in f.Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH and f.GetReference()[0] != "H":
+                q = p.GetBoundingBox(); ko.append([ToMM(q.GetLeft()) - ox - .2, ToMM(q.GetTop()) - oy - .2, ToMM(q.GetRight()) - ox + .2, ToMM(q.GetBottom()) - oy + .2])
+    ko.append([1.0 - X0, 8.6 - Y0, 16.0 - X0, 17.4 - Y0])      # keep signal tracks out of the pack negative band
     json.dump(dict(pads=pads, vias=vias, tracks=tracks, keepouts=ko), open(a[3], "w"))
 else:
     r = json.load(open(a[3])); mm = lambda x, y: VECTOR2I(FromMM(round(x + ox, 4)), FromMM(round(y + oy, 4)))

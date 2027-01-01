@@ -48,6 +48,7 @@ for n in nets:
     v = (o[0] >= VR) & (o[1] >= VR) & (edge >= VR + EDGE) & (ko >= VR + 0.02) & (smd_own >= 0.30)
     for x, y, _ in d["vias"]: v &= np.hypot(X - x, Y - y) >= 0.66
     vok[n] = v
+    if n in HV: tw[n][1][:] = False; vok[n][:] = False      # pack voltage stays on the top: the radio sits underneath
 
 @njit(cache=True)
 def astar(free, via, cost, src, dst, tx0, tx1, ty0, ty1, viacost):
