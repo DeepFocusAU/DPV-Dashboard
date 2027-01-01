@@ -60,8 +60,10 @@ SPI is mode 1, up to 6 MHz. If a wire must go, leave out CL: the ESP32 can recov
 |---|---|---|
 | 5V | 4.3 to 5.5 V, about 0.15 A averaged over a burst at 4.4 V (calculated) | 5V |
 | GND | GND | GND |
-| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | 11, 10 |
-| EN | High to send. Off when low or not connected | 9 |
+| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | two free ones, see below |
+| EN | High to send. Off when low or not connected | one free one, see below |
+
+GPIO 11, 10 and 9 were planned for this, but the sensor board now uses them for LoRa. GPIO 3, 5, 43 and 44 are free.
 
 Send in bursts only. R2 dissipates about 1.3 W while the carrier is on, so it must not be left on.
 
