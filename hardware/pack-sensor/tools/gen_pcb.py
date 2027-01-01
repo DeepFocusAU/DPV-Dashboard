@@ -4,7 +4,7 @@ usage: gen_pcb.py netlist.net out.kicad_pcb
 """
 import sys, re, math, pcbnew
 from pcbnew import FromMM, ToMM, VECTOR2I
-from design import P, W, X0, Y0, YB as H, HV, TIES, CLAMP_TIES, XC
+from design import P, W, X0, Y0, YB as H, HV, TIES, CLAMP_TIES, MOUNT, outline, XC
 net, out = sys.argv[1:3]
 OX, OY = 100.0, 100.0
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
@@ -67,15 +67,19 @@ def hole(ref, x, y, w, h):
     p.SetSize(VECTOR2I(FromMM(w), FromMM(h))); p.SetDrillSize(VECTOR2I(FromMM(w), FromMM(h))); f.Add(p); b.Add(f); f.SetPosition(mm(x, y))
 for i, (x, y) in enumerate(TIES): hole(f"H{i+10}", x, y, 1.9, 2.2 if y < 10 else 1.6)
 for i, (x, y) in enumerate(CLAMP_TIES): hole(f"H{i+20}", x, y, 1.5, 2.6)
+for i, (x, y) in enumerate(MOUNT): hole(f"H{i+30}", x, y, 2.2, 2.2)
 
 def line(x1, y1, x2, y2, layer=pcbnew.Edge_Cuts, w=0.05):
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_SEGMENT); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); s.SetLayer(layer); s.SetWidth(FromMM(w)); b.Add(s)
-def arc(cx, cy, a, r=0.5):
-    s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_ARC); pt = lambda d: mm(cx + r * math.cos(math.radians(d)), cy + r * math.sin(math.radians(d)))
-    s.SetArcGeometry(pt(a), pt(a + 45), pt(a + 90)); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(FromMM(0.05)); b.Add(s)
-q = 0.5
-line(X0 + q, Y0, W - q, Y0); line(W, Y0 + q, W, H - q); line(W - q, H, X0 + q, H); line(X0, H - q, X0, Y0 + q)
-arc(X0 + q, Y0 + q, 180); arc(W - q, Y0 + q, 270); arc(W - q, H - q, 0); arc(X0 + q, H - q, 90)
+def edge(pts):      # closed outline with rounded corners
+    ends = []
+    for k, (x, y, r) in enumerate(pts):
+        (a, b, _), (c, d, _) = pts[k - 1], pts[(k + 1) % len(pts)]
+        u = ((a > x) - (a < x), (b > y) - (b < y)); v = ((c > x) - (c < x), (d > y) - (d < y)); q = r * (1 - math.sqrt(.5))
+        p1, p2 = (x + u[0] * r, y + u[1] * r), (x + v[0] * r, y + v[1] * r); ends.append((p1, p2))
+        s = pcbnew.PCB_SHAPE(b_, pcbnew.SHAPE_T_ARC); s.SetArcGeometry(mm(*p1), mm(x + (u[0] + v[0]) * q, y + (u[1] + v[1]) * q), mm(*p2)); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(FromMM(0.05)); b_.Add(s)
+    for k in range(len(ends)): line(*ends[k - 1][1], *ends[k][0])
+b_ = b; edge(outline())
 
 def zone(layers, netname, pts, prio, name, rule=False, clr=0.25):
     z = pcbnew.ZONE(b); o = z.Outline(); o.NewOutline()
@@ -168,10 +172,10 @@ T, K = pcbnew.F_SilkS, pcbnew.B_SilkS
 text("PACK +", 5.5, 7.0, K, 1.0); text("PACK -", 5.5, 9.6, K, 1.0); text("MOTOR +", 23.5, 7.0, K, 1.0); text("MOTOR -", 23.5, 9.6, K, 1.0)
 text("ON", 10.35, 37.7, T, 0.8); text("OFF", 12.5, 37.7, T, 0.8)
 text("LINK=OFF", 32.6, 39.3, K, 0.8)
-text("DISPLAY USB THIS SIDE", 23.5, 1.0, T, 0.9); text("Ra-02 on the back", 23.8, 36.1, T, 0.8)
+text("DISPLAY USB THIS SIDE", 23.5, 1.0, T, 0.9); text("Ra-02 on the back", 22.0, 37.7, T, 0.8)
 for i, (l, r) in enumerate(zip(("TX", "RX", "BAT", "GND", "11", "10", "9", "8", "7"), ("VBUS", "GND", "3V3", "0", "2", "3", "4", "5", "6"))):
     text(l, 17.0, 17.22 + 2.54 * i, K, 0.8) if i else 0; text(r, 30.0, 17.22 + 2.54 * i, K, 0.8) if i else 0
-text("DPV pack", 23.5, 20.2, K, 1); text("sensor rev F", 23.5, 22.0, K, 0.8); text("2027-01", 23.5, 23.6, K, 0.8)
+text("DPV pack", 23.5, 20.2, K, 1); text("sensor rev G", 23.5, 22.0, K, 0.8); text("2027-01", 23.5, 23.6, K, 0.8)
 text("100 V, 50 A", 23.5, 25.6, K, 0.8); 
 text("CLAMP 3.3 V", 23.5, 38.4, K, 0.8)
 for i, s in enumerate("RBYW"): text(s, 26.5 - 2 * i, 37.0, K, 0.9)      # wire colours: red, black, yellow, white

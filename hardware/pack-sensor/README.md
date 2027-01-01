@@ -2,10 +2,11 @@
 
 A board that sits in the lead between a DPV's pack and its motor. It measures volts and amps, makes 5 V from the pack, and
 carries a Waveshare ESP32-S3-LCD-1.47B display board soldered on by its own pins, with a Ra-02 LoRa radio (433 MHz) on the back. Amps come from
-the shunt on the board when the motor is wired through it, or from a clamp sensor (HSTS016L) that plugs in when it is not. 41 x 44 mm, 2 layers, 2 oz copper, 1.6 mm.
+the shunt on the board when the motor is wired through it, or from a clamp sensor (HSTS016L) that plugs in when it is not. The board is 41 x 44 mm, 49.9 x 44 mm
+over the four screw tabs, 2 layers, 2 oz copper, 1.6 mm.
 
 **Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.**
-**Do not order yet** (Damien, 2027-01-01). Earlier versions: no clamp input, commit 486e2bd. 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
+**Do not order yet** (Damien, 2027-01-01). Earlier versions: no screw tabs, clamp switch or current alert, commit d5e562e. No clamp input, commit 486e2bd. 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
 board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 
 ![Top](review/top.png)
@@ -29,10 +30,13 @@ board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 | Clamp ADC (ADS1115, address 0x48) | Same two pins: 2, 4 |
 | LoRa NSS, MOSI, MISO, SCK | 11, 10, 9, 8 |
 | LoRa DIO0, RESET | 7, 6 |
-| Free | 3, 5, 43 (TX), 44 (RX) |
+| Clamp supply switch | 3, low = on |
+| Current alert from the INA226 | 5, low = alert |
+| Free | 43 (TX), 44 (RX) |
 
 GPIO 0 is the BOOT button. GPIO 1 reads the supply at the BAT pin through 200k/100k. The display board's motion sensor has its own I2C bus
-(48, 47).
+(48, 47), and its interrupt pins are wired to GPIO 13 (INT1) and 12 (INT2). GPIO 3 is also read at start-up, but only to choose the debug port, and only if a
+fuse in the chip has been burned for it.
 
 ## How it works
 
@@ -43,6 +47,21 @@ GPIO 0 is the BOOT button. GPIO 1 reads the supply at the BAT pin through 200k/1
 - **5 V:** SCT2A10A, 4.5 to 100 V in, 0.6 A out, behind a 1 A 125 V fuse and 10 Ω. Set to 4.8 V, about 4.4 V after the diode.
   It starts at about 7 V. It feeds the display board's BAT pin, as a battery would. The VBUS pin is not connected.
 - **Power switch:** SW1 pulls the converter's enable pin down. It turns off this board and the display, not the motor.
+
+- **Clamp supply switch:** Q1 (AO3401A) feeds pin R of the clamp socket. It is off at start-up and in sleep until GPIO 3 goes low. It loses about 1 mV at the
+  clamp's 12 mA (calculated). Firmware should wait for the clamp to settle after turning it on: YHDC gives no time for that, so measure it.
+- **Current alert:** the INA226's alert pin pulls GPIO 5 low when the shunt current passes a limit set by firmware. It works only with the motor wired through this board.
+
+## Sleep between dives (planned, no firmware yet)
+
+GPIO 5, 12 and 13 can all wake the ESP32-S3 from deep sleep.
+
+- **Sleep** after about 10 minutes without motor current or movement. Screen, radio, clamp and ESP32-S3 go off.
+- **Wake on movement:** the motion sensor's interrupt, nearly at once.
+- **Wake on motor current:** the alert, nearly at once, if the motor is wired through the board. With a clamp, a timer wakes the chip about every 5 s,
+  turns the clamp on, takes one reading (over about 1 A counts as running) and turns it off again.
+- **After waking** with no motor current for 2 minutes and no more movement, sleep again. It can't tell water from a car boot, so transport will wake it.
+- The handset shows no signal while the board sleeps.
 
 ## 50 A wiring
 
@@ -143,9 +162,9 @@ The USB-C socket goes to the ESP32-S3's own USB pins (19 and 20), so firmware ca
 | State | Power |
 |---|---|
 | Switch off | About 3 mW (64 µA), nearly all in the two dividers |
-| Deep sleep, INA226 in power-down, backlight off | Estimated 10 to 20 mW. The display board's RGB LED chip and SD card have no published figure here, so measure it |
+| Deep sleep, backlight off. Keeping the INA226 on for the alert is about 1 mW of it | Estimated 10 to 20 mW. The display board's RGB LED chip and SD card have no published figure here, so measure it |
 
-A plugged-in clamp adds up to 12 mA at 3.3 V (about 40 mW) as long as the display board has power, asleep or not.
+A clamp adds up to 12 mA at 3.3 V (about 40 mW) while GPIO 3 holds it on, and nothing worth counting when it is off.
 
 The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmware must put its motion sensor and backlight to sleep too.
 
@@ -154,16 +173,16 @@ The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmwar
 | Height | mm |
 |---|---|
 | Display board, screen to the back of its PCB | 5.1 |
-| Gap | 4.5 |
+| Gap | 5.0 |
 | This board | 1.6 |
 | Ra-02 on the back | 3.2 |
 | Clamp socket on the back | About 4.8 |
 | 8 AWG wires on the back | About 6.4 |
-| **Screen to the back of the wires** | **About 17.6** |
+| **Screen to the back of the wires** | **About 18.1** |
 
 The gap is set by what is on the back of the display board: the USB socket is 3.2 mm high, the card slot 2.9 mm and the four metal posts 2.5 mm.
-Put a 2.0 mm plastic or foam spacer, 4 mm across, under each metal post. In the 3D model the closest part is the shunt, 0.55 mm under the card slot,
-and a fitted card clears every part. No copper at pack voltage is on top under the USB socket.
+Put a 2.5 mm plastic or foam spacer, 4 mm across, under each metal post. That leaves room for a USB-C plug up to 6.5 mm thick, the most the USB standard allows, which reaches over
+this board's top edge. In the 3D model the closest part is the shunt, 1.05 mm under the card slot, and a fitted card clears every part. No copper at pack voltage is on top under the USB socket.
 
 1. Solder the clamp socket (J5, LCSC C157926) to the back if you want it, and trim its pins to about 1 mm on top. Solder the Ra-02 to the back and plug its antenna in. It can still be reached and replaced later.
 2. Power the board from a current-limited 24 V supply and check for about 4.4 V between the BAT and GND holes.
@@ -172,6 +191,22 @@ and a fitted card clears every part. No copper at pack voltage is on top under t
    back, then pull the plastic strips off. Strips that came soldered with their pins pointing away from the screen also fit: the plastic is 2.5 mm high.
 5. Put the four spacers on, set the display on this board with USB-C at the edge marked for it, and solder the pins on the back. Trim them.
 6. Test everything, then tie down and solder the 50 A wires. On the back, pack voltage copper is over 9 mm from the nearest display pin.
+
+### Screwing it into a case
+
+Four 2.2 mm holes for M2 screws, on tabs at the sides. Positions from the bottom left corner of the 41 x 44 mm part, seen from the top (display side), USB-C up:
+
+| Hole | x mm | y mm |
+|---|---|---|
+| Top left, top right | -2.7, 42.8 | 34.7 |
+| Bottom left, bottom right | -2.7, 42.8 | 2.3 |
+
+- The holes are 45.5 mm apart across and 32.4 mm apart up the board. They are unplated, with no copper on the tabs.
+- Use screw heads and case posts up to 4.4 mm across. The nearest pack voltage copper is 1.1 mm from a 4 mm head, under solder mask. Coat the board or use nylon screws.
+- The top tabs sit between the + and - wires on the back, with about 4.7 mm between 8 AWG wires. That is why the holes are M2: M2.5 heads and posts need wider tabs, about 1 mm more in width, and would touch those wires.
+- Posts behind the board must be taller than the wires, at least 6.5 mm. All four screws can be reached from the display side with the display fitted.
+- Leave openings for: the wires at both sides, USB-C at the top, the switch at the bottom (it slides sideways and sticks out 1 mm), and the clamp cable at the bottom. The antenna lead leaves from the left side of the back.
+- `review/board.step` is the bare board. The assembly with the display, wires and simple blocks for the parts is in the project files.
 
 What stops it getting smaller: the radio (17 mm) has to sit beside the display's pins, and the 50 A pads need the top 17 mm.
 
@@ -183,7 +218,7 @@ the board check shows 0 unconnected. Both need KiCad 9. Routing also needs numpy
 
 Checks at this version: schematic rules 0 messages; board rules 0 electrical errors, 0 unconnected, 0 schematic mismatches, 0.6 mm
 held around every 100 V net except inside the converter's own package. What is left in `review/drc.txt` is courtyards of parts placed close
-together, two silkscreen lines and one track stub inside a pad. Footprints were compared with LCSC's for every part type.
+together, four silkscreen notes, three header footprints with their outline removed, and one track stub inside a pad. Footprints were compared with LCSC's for every part type.
 
 ## Ordering
 

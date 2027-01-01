@@ -101,7 +101,7 @@ for t, gx, gy in TITLES:
     A(f'(text "{t}" (exclude_from_sim no) (at {f(round(gx*1.5)*G)} {f(round(gy*1.6)*G)} 0) (effects (font (size 2 2) (bold yes)) (justify left)) (uuid "{uid(t)}"))')
 
 sch = (f'(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0") (uuid "{uid("root")}") (paper "A3") '
-       '(title_block (title "DPV pack sensor") (date "2027-01-01") (rev "F") (comment 1 "Pack volts and amps, 0 to 100 V, 50 A. Plugs into a Waveshare ESP32-S3-LCD-1.47B."))\n'
+       '(title_block (title "DPV pack sensor") (date "2027-01-01") (rev "G") (comment 1 "Pack volts and amps, 0 to 100 V, 50 A. Plugs into a Waveshare ESP32-S3-LCD-1.47B."))\n'
        "(lib_symbols " + "\n".join(b for b, _ in libs.values()) + ")\n" + "\n".join(body)
        + '\n(sheet_instances (path "/" (page "1"))) (embedded_fonts no))\n')
 open(os.path.join(OUT, "pack-sensor.kicad_sch"), "w").write(sch)
