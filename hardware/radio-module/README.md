@@ -49,15 +49,12 @@ These pins are a proposal. They assume the Ra-02 LoRa module has been removed.
 SPI is mode 1, up to 6 MHz. If a wire must go, leave out CL: the ESP32 can recover the bit timing from DAT.
 
 ## Transmitter, J2, same connector and pin order on the 50 A sensor board
-| Pin | Signal | Display board GPIO |
+| Pin | Signal | ESP32-S3-LCD-1.47B pin |
 |---|---|---|
 | 5V | 4.3 to 5.5 V, about 0.15 A averaged over a burst at 4.4 V (calculated) | 5V |
 | GND | GND | GND |
-| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | any two, see below |
-| EN | High to send. Off when low or not connected | any one, see below |
-
-The display board is now the ESP32-S3-LCD-1.47B, so the GPIO numbers come from the 50 A sensor board's own design. The order of
-the five pins does not change.
+| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | 11, 10 |
+| EN | High to send. Off when low or not connected | 9 |
 
 Send in bursts only. R2 dissipates about 1.3 W while the carrier is on, so it must not be left on.
 
