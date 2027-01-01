@@ -1,6 +1,6 @@
 import sys,json,math; sys.path.insert(0,'/tmp')
 import eda,re
-fp=json.load(open('/opt/k9/tmp/fp.json'));seen={};out={}
+fp=json.load(open('/tmp/fp.json'));seen={};out={}
 for ref,d in sorted(fp.items()):
     if d['lcsc'] in seen: out[ref]=seen[d['lcsc']];continue
     try: q=eda.get(d['lcsc'])

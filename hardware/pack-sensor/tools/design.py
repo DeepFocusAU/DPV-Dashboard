@@ -5,19 +5,19 @@ netlist that KiCad exports from that schematic. x is from the left edge,
 y down, with the top edge at Y0, seen from the top. The display board plugs in above the top side with its
 back facing this board and its USB-C socket towards the top edge.
 """
-W, Y0, YB = 54.0, -3.0, 42.0          # width, top edge, bottom edge
+W, Y0, YB = 54.0, -3.0, 43.0          # width, top edge, bottom edge
 H = YB - Y0
 XC = 23.5                              # centre of the display board
-HDR = (XC - 11.43, XC + 11.43)         # header rows, 22.86 mm apart (Waveshare STEP file)
-HDR_Y = 17.76                          # first pin of each row
-M2 = [(XC + sx * 11.22, y) for sx in (-1, 1) for y in (8.30, 33.72)]
+HDR = (XC - 8.89, XC + 8.89)           # header rows, 17.78 mm apart (Waveshare drawing and STEP file)
+HDR_Y = 17.22                          # first pin of each row
+M2 = [(XC + sx * dx, y) for dx, y in ((8.16, 8.30), (6.64, 40.30)) for sx in (-1, 1)]
 M3 = [(4.0, 20.2), (4.0, 38.2)]
 HV = ["VPACK", "VF", "VIN", "SW", "BST"]  # up to 100 V from ground: 0.6 mm spacing
 
 R, C = "Device:R", "Device:C"
 R06, C06, C08 = "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_0603_1608Metric", "Capacitor_SMD:C_0805_2012Metric"
 C12 = "Capacitor_SMD:C_1210_3225Metric"
-SOCK = "Connector_PinSocket_2.54mm:PinSocket_1x06_P2.54mm_Vertical"
+SOCK = "Connector_PinSocket_2.54mm:PinSocket_1x09_P2.54mm_Vertical"
 
 # ref: (symbol, footprint, value, LCSC, {pin: net}, (sheet x, y in 1.27 mm grid units), (board x, y, rotation))
 P = {}
@@ -38,7 +38,7 @@ two("C3", C, C08, "100nF 100V", "C28233", "VIN", "GND", (138, 30), (47.4, 31.85,
 two("R2", R, "Resistor_SMD:R_0805_2012Metric", "2.2M", "C26113", "EN", "VIN", (150, 30), (47.85, 28.7, 0))
 two("R13", R, R06, "330k", "C23137", "EN", "GND", (162, 46), (43.3, 25.4, 0))
 two("C14", C, C06, "100nF 50V", "C14663", "EN", "GND", (174, 46), (47.0, 24.7, 0))
-part("SW1", "Switch:SW_SPDT", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02", "ON / OFF", "C431541", {"1": None, "2": "EN", "3": "GND"}, (164, 60), (22.0, 40.1, 0))
+part("SW1", "Switch:SW_SPDT", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02", "ON / OFF", "C431541", {"1": None, "2": "EN", "3": "GND"}, (164, 60), (23.5, 41.1, 0))
 part("J7", "Connector_Generic:Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "link = off", "", {"1": "EN", "2": "GND"}, (150, 60), (43.5, 22.7, 90))
 part("U1", "pack-sensor:SCT2A10A", "Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm", "SCT2A10ASTER", "C2916528",
      {"1": "GND", "2": "VIN", "3": "EN", "4": "RT", "5": "FB", "6": None, "7": "BST", "8": "SW", "9": "GND"}, (174, 34), (42.5, 30.0, 180))
@@ -52,7 +52,7 @@ two("R5", R, R06, "120k", "C25808", "FB_DIV", "5V_BUCK", (90, 60), (37.75, 26.5,
 two("R6", R, R06, "24k", "C23352", "FB_DIV", "GND", (102, 60), (37.75, 23.3, 0))
 two("C7", C, C06, "100pF 50V", "C14858", "FB_DIV", "5V_BUCK", (114, 60), (37.75, 24.9, 0))
 two("D1", "Device:D_Schottky", "Diode_SMD:D_SOD-123", "B5819W", "C8598", "+5V", "5V_BUCK", (126, 60), (39.4, 18.5, 0))
-two("D2", "Device:D_TVS", "Diode_SMD:D_SMA", "SMAJ5.0A", "C113952", "5V_BUCK", "GND", (182, 60), (32.3, 39.3, 180))
+two("D2", "Device:D_TVS", "Diode_SMD:D_SMA", "SMAJ5.0A", "C113952", "5V_BUCK", "GND", (182, 60), (35.6, 37.8, 90))
 two("C8", C, C08, "22uF 25V", "C45783", "+5V", "GND", (138, 60), (38.7, 20.9, 0))
 
 # --- Meter chip
@@ -68,9 +68,10 @@ two("C12", C, C06, "100nF 50V", "C14663", "VDIV", "GND", (74, 94), (29.3, 19.1, 
 two("R11", R, R06, "4.7k", "C23162", "SDA", "+3V3", (62, 106), (29.9, 22.0, 0))
 two("R12", R, R06, "4.7k", "C23162", "SCL", "+3V3", (74, 106), (29.9, 23.4, 0))
 
-# --- Display board sockets, seen from the top with USB-C up: 5V row on the right
-part("J3", "Connector_Generic:Conn_01x06", SOCK, "5V G 3V3 1 2 3", "C40877", {"1": "+5V", "2": "GND", "3": "+3V3", "4": "SDA", "5": "SCL", "6": None}, (110, 90), (HDR[1], HDR_Y, 0))
-part("J4", "Connector_Generic:Conn_01x06", SOCK, "12 13 16 17 20 23", "C40877", {"1": None, "2": None, "3": "TX_A", "4": "TX_B", "5": "TX_EN", "6": None}, (130, 90), (HDR[0], HDR_Y, 0))
+# --- Display board sockets, seen from the top with USB-C up: VBUS row on the right. Both radios fit:
+# free for a LoRa module later are 5, 6, 7, 8 and 43/44. 5 V goes in at BAT, so nothing reaches the USB socket
+part("J3", "Connector_Generic:Conn_01x09", SOCK, "VBUS G 3V3 0 2 3 4 5 6", "C5224028", {"1": None, "2": "GND", "3": "+3V3", "4": None, "5": "SDA", "6": None, "7": "SCL", "8": None, "9": None}, (110, 90), (HDR[1], HDR_Y, 0))
+part("J4", "Connector_Generic:Conn_01x09", SOCK, "TX RX BAT G 11 10 9 8 7", "C5224028", {"1": None, "2": None, "3": "+5V", "4": "GND", "5": "TX_A", "6": "TX_B", "7": "TX_EN", "8": None, "9": None}, (130, 90), (HDR[0], HDR_Y, 0))
 part("J5", "Connector_Generic:Conn_01x05", "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical", "5V 3V3 G SDA SCL", "", {"1": "+5V", "2": "+3V3", "3": "GND", "4": "SDA", "5": "SCL"}, (150, 90), (2.6, 24.2, 0))
 
 # --- 125 kHz radio module, sending end: JST PH on the back, soldered by hand

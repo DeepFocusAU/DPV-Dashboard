@@ -63,7 +63,7 @@ def hole(ref, x, y, w, h):
     if w != h: p.SetShape(pcbnew.PAD_SHAPE_OVAL); p.SetDrillShape(pcbnew.PAD_DRILL_SHAPE_OBLONG)
     else: p.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
     p.SetSize(VECTOR2I(FromMM(w), FromMM(h))); p.SetDrillSize(VECTOR2I(FromMM(w), FromMM(h))); f.Add(p); b.Add(f); f.SetPosition(mm(x, y))
-for i, (x, y) in enumerate(M2): hole(f"H{i+1}", x, y, 2.3, 3.2)       # slots: Waveshare's picture and 3D model differ by 0.9 mm
+for i, (x, y) in enumerate(M2): hole(f"H{i+1}", x, y, 2.4, 2.4)
 for i, (x, y) in enumerate(M3): hole(f"H{i+5}", x, y, 3.2, 3.2)
 
 def line(x1, y1, x2, y2, layer=pcbnew.Edge_Cuts, w=0.05):
@@ -116,9 +116,9 @@ bare(10.0, 0.6, 44.0, 3.2); bare(10.0, 13.3, 22.5, 15.3); bare(27.6, 13.3, 44.0,
 # sense leads leave the shunt between its pads
 track([(23.65, 12.4), (24.2, 12.95), (24.2, 14.7)], "S_P", 0.3); track([(26.35, 12.4), (25.8, 12.95), (25.8, 14.7)], "S_N", 0.3)
 # current sharing between the two copper layers beside the shunt
-for i in range(3):
-    for j in range(6):
-        via(19.0 + i * 1.0, 10.3 + j * 0.95, "GND", 0.8, 0.4); via(29.0 + i * 1.0, 10.3 + j * 0.95, "LOAD_N", 0.8, 0.4)
+for i in range(4):
+    for j in range(5):
+        via(18.0 + i * 1.0, 11.25 + j * 0.95, "GND", 0.8, 0.4); via(29.0 + i * 1.0, 11.25 + j * 0.95, "LOAD_N", 0.8, 0.4)
 for dx in (-0.58, 0, 0.58):
     for dy in (-1.2, 0, 1.2): via(42.5 + dx, 30.0 + dy, "GND", 0.6, 0.3)
 
@@ -163,13 +163,13 @@ for l in (T, K):
     text("+", 11.6, 4.7, l, 2); text("-", 11.6, 11.9, l, 2); text("+", 42.0, 4.7, l, 2); text("-", 42.0, 11.9, l, 2)
 text("PACK IN", 7.5, 8.3, K, 1.1); text("MOTOR OUT", 46.0, 8.3, K, 1.1)
 for l in (T, K):
-    text("LINK=OFF", 44.77, 20.95, l, 0.8); text("ON", 18.8, 36.6, l, 1); text("OFF", 25.2, 36.6, l, 1); text("POWER", 22, 35, l, 0.9)
+    text("LINK=OFF", 44.77, 20.95, l, 0.8); text("ON", 20.9, 37.3, l, 1); text("OFF", 26.3, 37.3, l, 1); text("POWER", 23.5, 35.6, l, 0.9)
 text("DISPLAY USB THIS SIDE", 23.5, Y0 + 1.5, T, 0.9)
-for i, (l, r) in enumerate(zip(("12", "13", "16", "17", "20", "23"), ("5V", "GND", "3V3", "1", "2", "3"))):
-    text(l, 14.4, 17.76 + 2.54 * i, K, 0.9); text(r, 32.3, 17.76 + 2.54 * i, K, 0.9)
+for i, (l, r) in enumerate(zip(("TX", "RX", "BAT", "GND", "11", "10", "9", "8", "7"), ("VBUS", "GND", "3V3", "0", "2", "3", "4", "5", "6"))):
+    text(l, 17.0, 17.22 + 2.54 * i, K, 0.9); text(r, 34.9 if i else 35.3, 17.22 + 2.54 * i, K, 0.9)
 for i, (s, u) in enumerate((("5V", "5V"), ("3V3", "GND"), ("GND", "TXA"), ("SDA", "TXB"), ("SCL", "EN"))):
     for l in (T, K): text(s, 4.95, 24.2 + 2.54 * i, l, 0.8); l == T and text(u, 10.0, 24.6 + 2 * i, l, 0.8)
 for l in (T, K): text("I2C", 2.6, 35.9, l, 0.8); text("RADIO", 8.4, 36.1, l, 0.8); text("1=5V", 9.4, 21.9 if l == K else 23.3, l, 0.8) if l == K else None
-text("DPV pack sensor", XC, 21, K, 1.2); text("rev A  2027-01", XC, 23.2, K, 1); text("100 V max  50 A", XC, 25.4, K, 1); text("I2C 0x40", XC, 27.4, K, 1); text("shunt in negative", XC, 29.4, K, 1)
+text("DPV pack", XC, 21, K, 1.1); text("sensor rev B", XC, 23, K, 0.9); text("2027-01", XC, 24.8, K, 0.9); text("100 V, 50 A", XC, 28.4, K, 0.9); text("I2C 0x40", XC, 30.2, K, 0.9); text("shunt in -", XC, 32, K, 0.9)
 b.BuildListOfNets(); b.SynchronizeNetsAndNetClasses(True); pcbnew.SaveBoard(out, b)
 print("board:", len(b.GetFootprints()), "footprints")

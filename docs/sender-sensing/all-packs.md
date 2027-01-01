@@ -4,7 +4,7 @@ A separate module that plugs into any ESP32 board on four wires: 5 V, GND, SDA a
 list from 24 V nominal up, with a clamp-on current sensor and no 18650. It can also be a data logger. The sender build is
 `all_packs`. The firmware passes its PC tests. The module has not been built or tested.
 
-A custom board with the current sensor on it, for the ESP32-C6-LCD-1.3, is in [hardware/pack-sensor](../../hardware/pack-sensor/README.md).
+A custom board with the current sensor on it, for the ESP32-S3-LCD-1.47B, is in [hardware/pack-sensor](../../hardware/pack-sensor/README.md).
 
 ![Circuit](all-packs.svg)
 

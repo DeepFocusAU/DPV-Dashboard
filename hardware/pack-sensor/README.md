@@ -1,10 +1,10 @@
 # DPV pack sensor
 
 A board that sits in the lead between a DPV's pack and its motor. It measures volts and amps, makes 5 V from the pack, and
-carries a Waveshare ESP32-C6-LCD-1.3 display board on two 6-pin sockets. 54 x 45 mm, 2 layers, 2 oz copper, 1.6 mm.
+carries a Waveshare ESP32-S3-LCD-1.47B display board on two 9-pin sockets. 54 x 46 mm, 2 layers, 2 oz copper, 1.6 mm.
 
-**Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.** Hold the order
-files in `jlc/` until the display board choice is final.
+**Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.**
+The ESP32-C6-LCD-1.3 version is in commit 4139814.
 
 ![Top](review/top.png)
 ![Back](review/bottom.png)
@@ -15,12 +15,14 @@ files in `jlc/` until the display board choice is final.
 |---|---|---|
 | J1 | Pack, XT60PW-M (left) | + and -. The 3.2 mm holes also take 10 or 12 AWG wire |
 | J2 | Motor, XT60PW-F (right) | + and - |
-| J3, J4 | Display board, rows 22.86 mm apart, USB-C towards the top edge | 5V G 3V3 1 2 3, and 12 13 16 17 20 23 |
+| J3, J4 | Display board, rows 17.78 mm apart, USB-C towards the top edge | VBUS G 3V3 0 2 3 4 5 6, and TX RX BAT G 11 10 9 8 7 |
 | J5 | Any other ESP32 (holes) | 5V, 3V3, GND, SDA, SCL |
 | J6 | 125 kHz radio module, JST B5B-PH-K-S on the back, soldered by hand | 1 5V, 2 GND, 3 TX_A, 4 TX_B, 5 TX_EN |
 | J7 | Second off switch or reed switch (holes) | Linked = off |
 
-GPIO: SDA 1, SCL 2, TX_A 16, TX_B 17, TX_EN 20. GPIO 3 and 23 are free. 12 and 13 are USB and stay unused.
+GPIO: SDA 2, SCL 4, TX_A 11, TX_B 10, TX_EN 9. The display board's own motion sensor is on a separate I2C bus (48, 47). GPIO 1
+reads the supply at the BAT pin through 200k/100k. Free: 3, 5, 6, 7, 8, 43 (TX) and 44 (RX), with 0 as the BOOT button. That is enough to add
+a LoRa module as well: SCK 5, MOSI 6, MISO 7, NSS 8, DIO0 44, RESET 43, with the log over USB. Nothing for LoRa is on this board.
 
 ## How it works
 
@@ -29,7 +31,7 @@ GPIO: SDA 1, SCL 2, TX_A 16, TX_B 17, TX_EN 20. GPIO 3 and 23 are free. 12 and 1
 - **Volts:** 1 M over 330 k into the INA226's bus input, whose own 830 k counts as well. Multiply by about 5.24, then calibrate
   against a multimeter. One step is about 6.5 mV. 100 V puts 19 V on the chip, whose limit is 36 V.
 - **5 V:** SCT2A10A, 4.5 to 100 V in, 0.6 A out, behind a 1 A 125 V fuse and 10 Ω. Set to 4.8 V, about 4.4 V after the diode.
-  It starts at about 7 V.
+  It starts at about 7 V. It feeds the display board's BAT pin, as a battery would. The VBUS pin is not connected.
 - **Power switch:** SW1 pulls the converter's enable pin down. It turns off this board and the display, not the motor.
 
 ## Limits
@@ -43,11 +45,18 @@ GPIO: SDA 1, SCL 2, TX_A 16, TX_B 17, TX_EN 20. GPIO 3 and 23 are free. 12 and 1
 
 ## USB with the pack connected
 
-- A diode stops USB feeding the converter. The 5 V is set below USB's, so a live USB port takes over and the pack feeds nothing
-  into it. A clamp (D2) and the fuse limit the 5 V rail if the converter fails.
-- Not covered: a USB port that is switched off. The display board joins its USB socket straight to its 5V pin, so the pack would
-  feed about 4.4 V into it. Switch SW1 off first.
-- Not covered: ground. A USB cable joins the PC's ground to pack negative. Use a USB isolator, or unplug the pack and the motor.
+From Waveshare's schematic: USB reaches the display board's 3.3 V regulator through a diode, and the BAT pin reaches it through a
+transistor that turns off while USB has power. So:
+
+- The pack can't feed a USB port, whether the port is live, switched off or unplugged, apart from a little diode leakage. A live port runs the display board by itself.
+- USB can't feed the converter: D1 blocks it. With the pack off, the display board's charger (ETA6098) puts about 4.2 V on the BAT pin, so
+  USB also runs the radio. With the pack on, BAT is already above 4.2 V, so the charger has nothing to charge.
+- The ETA6098 datasheet was not found. Its sister part, ETA6096, allows 6 V on the battery pins and draws 20 µA from them.
+- D2 and the fuse limit the supply if the converter fails, to about 9 V. That can still destroy the display board.
+- **Not covered: ground.** A USB cable joins the PC's ground to pack negative. Use a USB isolator, or unplug the pack and the motor.
+- Never connect a lithium cell to this display board while it is on this board.
+
+The USB-C socket goes to the ESP32-S3's own USB pins (19 and 20), so firmware can show the SD card as a USB drive.
 
 ## Power drawn from a 50 V pack
 
@@ -56,7 +65,12 @@ GPIO: SDA 1, SCL 2, TX_A 16, TX_B 17, TX_EN 20. GPIO 3 and 23 are free. 12 and 1
 | Switch off | About 3 mW (64 µA), nearly all in the two dividers |
 | Deep sleep, INA226 in power-down, backlight off | Estimated 10 to 20 mW. The display board's RGB LED chip and SD card have no published figure here, so measure it |
 
-The display board's regulator takes 0.1 mA by itself (ME6217 datasheet).
+The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmware must put its motion sensor and backlight to sleep too.
+
+## Fitting the display board
+
+Solder its pins on the component side, so the screen faces up. With 8.5 mm sockets the boards sit about 11 mm apart. Its four M2 nuts line up with
+the 2.4 mm holes: 16.32 mm apart at the USB end, 13.28 mm at the other end, 32 mm between the ends.
 
 ## Building the files
 

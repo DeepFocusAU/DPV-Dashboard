@@ -1,8 +1,7 @@
-import pcbnew,json
-b=pcbnew.LoadBoard('/tmp/n1r.kicad_pcb');o={}
+import pcbnew,json,math
+b=pcbnew.LoadBoard("pack-sensor.kicad_pcb");o={}
 for f in b.GetFootprints():
-    l=f.GetFieldByName("LCSC").GetText() if f.HasField("LCSC") else ""
-    if not l: continue
-    r=f.GetOrientationDegrees(); f.SetOrientationDegrees(0); c=f.GetPosition()
-    o[f.GetReference()]=dict(lcsc=l,rot=r,val=f.GetValue(),pads=[(p.GetNumber(),(p.GetPosition().x-c.x)/1e6,(p.GetPosition().y-c.y)/1e6) for p in f.Pads() if p.GetNumber()])
-json.dump(o,open('/tmp/fp.json','w'))
+    if not f.HasField("LCSC") or not f.GetFieldText("LCSC"): continue
+    a=f.GetOrientationDegrees(); c=f.GetPosition(); f.SetOrientationDegrees(0); c=f.GetPosition()
+    o[f.GetReference()]=dict(lcsc=f.GetFieldText("LCSC"),val=f.GetValue(),pads=[(p.GetNumber(),pcbnew.ToMM(p.GetPosition().x-c.x),pcbnew.ToMM(p.GetPosition().y-c.y)) for p in f.Pads() if p.GetNumber()])
+json.dump(o,open("/tmp/fp.json","w"))
