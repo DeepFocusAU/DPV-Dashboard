@@ -1,0 +1,81 @@
+"""Single source for the pack sensor: parts, nets, schematic and board positions.
+
+gen_sch.py draws the schematic from this. gen_pcb.py builds the board from the
+netlist that KiCad exports from that schematic. x is from the left edge,
+y down, with the top edge at Y0, seen from the top. The display board plugs in above the top side with its
+back facing this board and its USB-C socket towards the top edge.
+"""
+W, Y0, YB = 54.0, -3.0, 42.0          # width, top edge, bottom edge
+H = YB - Y0
+XC = 23.5                              # centre of the display board
+HDR = (XC - 11.43, XC + 11.43)         # header rows, 22.86 mm apart (Waveshare STEP file)
+HDR_Y = 17.76                          # first pin of each row
+M2 = [(XC + sx * 11.22, y) for sx in (-1, 1) for y in (8.30, 33.72)]
+M3 = [(4.0, 20.2), (4.0, 38.2)]
+HV = ["VPACK", "VF", "VIN", "SW", "BST"]  # up to 100 V from ground: 0.6 mm spacing
+
+R, C = "Device:R", "Device:C"
+R06, C06, C08 = "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_0603_1608Metric", "Capacitor_SMD:C_0805_2012Metric"
+C12 = "Capacitor_SMD:C_1210_3225Metric"
+SOCK = "Connector_PinSocket_2.54mm:PinSocket_1x06_P2.54mm_Vertical"
+
+# ref: (symbol, footprint, value, LCSC, {pin: net}, (sheet x, y in 1.27 mm grid units), (board x, y, rotation))
+P = {}
+def part(ref, sym, fp, val, lcsc, nets, sch, pcb): P[ref] = (sym, fp, val, lcsc, nets, sch, pcb)
+def two(ref, sym, fp, val, lcsc, a, b, sch, pcb): part(ref, sym, fp, val, lcsc, {"1": a, "2": b}, sch, pcb)
+
+# --- 50 A path. Shunt in the negative lead: GND is the pack's negative
+part("J1", "Connector_Generic:Conn_01x02", "pack-sensor:XT60_Pack_M", "XT60PW-M PACK", "C98732", {"1": "GND", "2": "VPACK"}, (20, 30), (7.6, 11.9, 90))
+part("J2", "Connector_Generic:Conn_01x02", "pack-sensor:XT60_Motor_F", "XT60PW-F MOTOR", "C428722", {"1": "LOAD_N", "2": "VPACK"}, (20, 42), (46.4, 11.9, 270))
+part("RS1", "Device:R_Shunt", "pack-sensor:Shunt_2512_Kelvin", "0.5mR 6W", "C469426", {"1": "GND", "2": "S_P", "3": "S_N", "4": "LOAD_N"}, (48, 36), (25.0, 12.4, 0))
+
+# --- Pack volts to 5 V
+two("F1", "Device:Fuse", "Fuse:Fuse_Littelfuse-NANO2-451_453", "1A 125V", "C3099", "VPACK", "VF", (90, 30), (51.4, 21.6, 270))
+two("R1", R, "Resistor_SMD:R_2512_6332Metric", "10R 1W", "C16861", "VF", "VIN", (102, 30), (51.4, 29.6, 270))
+two("C1", C, C12, "2.2uF 100V", "C86054", "VIN", "GND", (114, 30), (51.7, 36.6, 270))
+two("C2", C, C12, "2.2uF 100V", "C86054", "VIN", "GND", (126, 30), (48.6, 36.6, 270))
+two("C3", C, C08, "100nF 100V", "C28233", "VIN", "GND", (138, 30), (47.4, 31.85, 270))
+two("R2", R, "Resistor_SMD:R_0805_2012Metric", "2.2M", "C26113", "EN", "VIN", (150, 30), (47.85, 28.7, 0))
+two("R13", R, R06, "330k", "C23137", "EN", "GND", (162, 46), (43.3, 25.4, 0))
+two("C14", C, C06, "100nF 50V", "C14663", "EN", "GND", (174, 46), (47.0, 24.7, 0))
+part("SW1", "Switch:SW_SPDT", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02", "ON / OFF", "C431541", {"1": None, "2": "EN", "3": "GND"}, (164, 60), (22.0, 40.1, 0))
+part("J7", "Connector_Generic:Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "link = off", "", {"1": "EN", "2": "GND"}, (150, 60), (43.5, 22.7, 90))
+part("U1", "pack-sensor:SCT2A10A", "Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm", "SCT2A10ASTER", "C2916528",
+     {"1": "GND", "2": "VIN", "3": "EN", "4": "RT", "5": "FB", "6": None, "7": "BST", "8": "SW", "9": "GND"}, (174, 34), (42.5, 30.0, 180))
+two("R3", R, R06, "510k", "C23192", "RT", "GND", (90, 46), (47.0, 26.3, 0))
+two("C4", C, C06, "100nF 50V", "C14663", "BST", "SW", (102, 46), (37.3, 30.95, 270))
+two("L1", "Device:L", "Inductor_SMD:L_Changjiang_FNR6045S", "47uH 1.3A", "C168087", "SW", "5V_BUCK", (114, 46), (41.0, 36.7, 0))
+two("C5", C, C08, "22uF 25V", "C45783", "5V_BUCK", "GND", (126, 46), (45.9, 36.6, 270))
+two("C6", C, C08, "22uF 25V", "C45783", "5V_BUCK", "GND", (138, 46), (45.9, 40.0, 270))
+two("R4", R, R06, "2k", "C22975", "FB_DIV", "FB", (150, 46), (37.75, 28.1, 0))
+two("R5", R, R06, "120k", "C25808", "FB_DIV", "5V_BUCK", (90, 60), (37.75, 26.5, 0))
+two("R6", R, R06, "24k", "C23352", "FB_DIV", "GND", (102, 60), (37.75, 23.3, 0))
+two("C7", C, C06, "100pF 50V", "C14858", "FB_DIV", "5V_BUCK", (114, 60), (37.75, 24.9, 0))
+two("D1", "Device:D_Schottky", "Diode_SMD:D_SOD-123", "B5819W", "C8598", "+5V", "5V_BUCK", (126, 60), (39.4, 18.5, 0))
+two("D2", "Device:D_TVS", "Diode_SMD:D_SMA", "SMAJ5.0A", "C113952", "5V_BUCK", "GND", (182, 60), (32.3, 39.3, 180))
+two("C8", C, C08, "22uF 25V", "C45783", "+5V", "GND", (138, 60), (38.7, 20.9, 0))
+
+# --- Meter chip
+two("R7", R, R06, "10R", "C22859", "S_P", "IN_P", (30, 64), (24.2, 15.6, 270))
+two("R8", R, R06, "10R", "C22859", "S_N", "IN_N", (42, 64), (25.8, 15.6, 270))
+two("C10", C, C06, "100nF 50V", "C14663", "IN_P", "IN_N", (54, 64), (24.6, 17.75, 0))
+part("U2", "Sensor_Energy:INA226", "Package_SO:VSSOP-10_3x3mm_P0.5mm", "INA226AIDGSR", "C49851",
+     {"1": "GND", "2": "GND", "3": None, "4": "SDA", "5": "SCL", "6": "+3V3", "7": "GND", "8": "VDIV", "9": "IN_N", "10": "IN_P"}, (40, 90), (25.5, 21.4, 90))
+two("C11", C, C06, "100nF 50V", "C14663", "+3V3", "GND", (62, 82), (29.3, 20.6, 0))
+two("R10", R, "Resistor_SMD:R_1206_3216Metric", "1M", "C17927", "VDIV", "VPACK", (74, 82), (46.6, 19.1, 0))
+two("R9", R, R06, "330k", "C23137", "VDIV", "GND", (62, 94), (29.3, 17.6, 0))
+two("C12", C, C06, "100nF 50V", "C14663", "VDIV", "GND", (74, 94), (29.3, 19.1, 0))
+two("R11", R, R06, "4.7k", "C23162", "SDA", "+3V3", (62, 106), (29.9, 22.0, 0))
+two("R12", R, R06, "4.7k", "C23162", "SCL", "+3V3", (74, 106), (29.9, 23.4, 0))
+
+# --- Display board sockets, seen from the top with USB-C up: 5V row on the right
+part("J3", "Connector_Generic:Conn_01x06", SOCK, "5V G 3V3 1 2 3", "C40877", {"1": "+5V", "2": "GND", "3": "+3V3", "4": "SDA", "5": "SCL", "6": None}, (110, 90), (HDR[1], HDR_Y, 0))
+part("J4", "Connector_Generic:Conn_01x06", SOCK, "12 13 16 17 20 23", "C40877", {"1": None, "2": None, "3": "TX_A", "4": "TX_B", "5": "TX_EN", "6": None}, (130, 90), (HDR[0], HDR_Y, 0))
+part("J5", "Connector_Generic:Conn_01x05", "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical", "5V 3V3 G SDA SCL", "", {"1": "+5V", "2": "+3V3", "3": "GND", "4": "SDA", "5": "SCL"}, (150, 90), (2.6, 24.2, 0))
+
+# --- 125 kHz radio module, sending end: JST PH on the back, soldered by hand
+part("J6", "Connector_Generic:Conn_01x05", "Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical", "JST PH 5V G TXA TXB EN", "", {"1": "+5V", "2": "GND", "3": "TX_A", "4": "TX_B", "5": "TX_EN"}, (170, 90), (7.6, 24.6, 270))
+two("C9", C, C08, "22uF 25V", "C45783", "+5V", "GND", (150, 106), (9.2, 21.6, 0))
+
+FLAGS = {"GND": (20, 54), "VPACK": (30, 54), "VIN": (40, 54), "+5V": (50, 54), "+3V3": (60, 54), "LOAD_N": (70, 54)}
+TITLES = [("50 A path (shunt in the negative lead)", 12, 20), ("Pack volts to 5 V, 0.6 A", 86, 20), ("Volts and amps meter, I2C 0x40", 24, 74), ("Display board, expansion and radio connectors", 104, 74)]
