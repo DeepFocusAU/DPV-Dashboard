@@ -72,6 +72,19 @@ XT60 sheets agree with 30 A.
 - The same Ra-02 (SX1278) as the handset. It can use the same driver and settings as the current sender. Nothing has been written for it here.
 - **Never power the board without the antenna fitted.** The antenna socket is the small IPEX one at the module's top left corner, at the board's
   edge. It is about 45 mm from the converter's coil and 28 mm from the shunt. Keep the antenna itself outside an alloy hull, away from the 50 A wires.
+- **Which module to buy** (Ra-02 from AliExpress, soldered by hand). Check the seller's photos and drawing against this:
+
+  | | Must be |
+  |---|---|
+  | Name on the metal can | Ra-02, 410 to 525 MHz. The chip is an SX1278 |
+  | Outline | 17 x 16 mm, 3.2 mm high |
+  | Pads | 16 half holes: 8 along each 17 mm side, 2.0 mm apart |
+  | Antenna | IPEX socket on the module, in the corner next to pin 1 |
+  | Pins 1 to 8, from the antenna corner | GND, GND, 3.3V, RESET, DIO0, DIO1, DIO2, DIO3 |
+  | Pins 9 to 16, back up the other side | GND, DIO4, DIO5, SCK, MISO, MOSI, NSS, GND |
+
+  **Do not fit a Ra-01.** It is the same size, but its pin 1 is the antenna and this board connects pin 1 to ground. Ra-01S, Ra-01SC and Ra-01H use
+  other chips or bands. The blue "LoRa-02" board with 2.54 mm pins has a Ra-02 on it, but does not fit as it is.
 - Hand soldering: the pads reach 1.7 mm past the module. Solder one corner, check that it sits square, then do the rest. Keep solder out of the
   small antenna hole under pin 2.
 - 3.3 V supply: radio 0.105 A at full power, ESP32-S3 on Wi-Fi about 0.35 A, screen about 0.04 A. That is about 0.5 A of the 0.8 A that the
@@ -117,6 +130,6 @@ together, one silkscreen line and two track stubs inside pads. Footprints were c
 
 ## Ordering
 
-2 layers, 1.6 mm, **2 oz copper**, parts on the top side. JLC fits the Ra-02 only with Standard assembly. For Economic assembly, leave U3 out and
-solder it by hand. The sockets arrive soldered. Before ordering: check in JLC's preview that pin 1 of U1, U2 and U3 and the ON side of SW1 match the
+2 layers, 1.6 mm, **2 oz copper**, parts on the top side. Economic assembly. The Ra-02 (U3) is not in the order files
+and its pads get no solder paste. The sockets arrive soldered. Before ordering: check in JLC's preview that pin 1 of U1 and U2 and the ON side of SW1 match the
 silkscreen.

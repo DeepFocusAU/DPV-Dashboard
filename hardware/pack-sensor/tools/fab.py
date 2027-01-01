@@ -6,6 +6,7 @@ b = pcbnew.LoadBoard(sys.argv[1]); out = sys.argv[2]; off = json.load(open("revi
 org = b.GetDesignSettings().GetAuxOrigin(); rows, bom = [], {}
 for f in sorted(b.GetFootprints(), key=lambda f: (f.GetReference()[0], len(f.GetReference()), f.GetReference())):
     if not f.HasField("LCSC") or not f.GetFieldText("LCSC"): continue
+    if f.GetReference() == "U3": continue      # the Ra-02 is bought separately and soldered by hand
     ref, lcsc = f.GetReference(), f.GetFieldText("LCSC")
     bx = [p.GetBoundingBox() for p in f.Pads()]
     x = (min(q.GetLeft() for q in bx) + max(q.GetRight() for q in bx)) / 2; y = (min(q.GetTop() for q in bx) + max(q.GetBottom() for q in bx)) / 2
