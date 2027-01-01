@@ -49,12 +49,15 @@ These pins are a proposal. They assume the Ra-02 LoRa module has been removed.
 SPI is mode 1, up to 6 MHz. If a wire must go, leave out CL: the ESP32 can recover the bit timing from DAT.
 
 ## Transmitter, J2, same connector and pin order on the 50 A sensor board
-| Pin | Signal | ESP32-C6 pin |
+| Pin | Signal | Display board GPIO |
 |---|---|---|
 | 5V | 4.3 to 5.5 V, about 0.15 A averaged over a burst at 4.4 V (calculated) | 5V |
 | GND | GND | GND |
-| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | 16, 17 |
-| EN | High to send. Off when low or not connected | 20 |
+| TA, TB | 125 kHz square waves in opposite phase, 3.3 V | any two, see below |
+| EN | High to send. Off when low or not connected | any one, see below |
+
+The display board is now the ESP32-S3-LCD-1.47B, so the GPIO numbers come from the 50 A sensor board's own design. The order of
+the five pins does not change.
 
 Send in bursts only. R2 dissipates about 1.3 W while the carrier is on, so it must not be left on.
 
@@ -63,7 +66,11 @@ Send in bursts only. R2 dissipates about 1.3 W while the carrier is on, so it mu
   Seen at EUR 10 in Premo's own shop, and US$15 plus US$60 freight through DigiKey.
 - Or wind one on a ferrite rod and adjust the turns to 345 uH with an LCR meter.
 - A1 reaches about 140 V peak. Insulate both wires and the antenna before it goes near water.
-- Keep it behind plastic, at least 100 mm from the receiver. Aluminium blocks 125 kHz. The same goes for the receiver's coils.
+- Keep it at least 100 mm from the receiver. Delrin and plastic let 125 kHz through, so the handset and a plastic DPV hull are
+  fine with everything inside. 3 mm of aluminium cuts it by about 90 dB (calculated), so on an alloy hull such as the Cuda the
+  antenna must go outside, sealed, with its wires through a gland. The board stays inside.
+- Outside an alloy hull, lay the rod along the hull, not pointing at it, with a 10 to 20 mm plastic spacer. Metal nearby lowers the
+  inductance, so tune it in place.
 - If the antenna measures low, add a 1206 C0G 630 V capacitor at C8. A few percent can also be corrected by changing the
   transmit frequency in firmware.
 - The handset needs no external antenna.
