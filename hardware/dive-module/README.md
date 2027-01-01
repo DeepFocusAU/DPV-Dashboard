@@ -1,6 +1,7 @@
 # Dive module (125 kHz version), PAUSED
 
 Paused by Damien on 2026-12-25: a proof of concept with off-the-shelf LoRa 433 MHz parts comes first.
+The radio part went on as its own board in `../radio-module`.
 **Do not order from this folder. There are no JLC files yet and the review is not finished.**
 
 One 18 x 29 mm, 4-layer, 1.0 mm board for both handset and DPV. It replaces the handset's Adafruit
