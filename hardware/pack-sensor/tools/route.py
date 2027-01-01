@@ -8,7 +8,7 @@ from design import WB as W, H, HV
 S = 0.1; EDGE = 0.45; VR = 0.3; BOTTOM = 1.5
 CLR = 0.205
 clr = lambda n, m: 0.61 if (n in HV or m in HV) else 0.31 if "LOAD_N" in (n, m) else CLR
-WIDE = {"VIN": .5, "VPACK": .4, "SW": .6, "5V_BUCK": .8, "+5V": .4, "+3V3": .3, "EN": .25, "BST": .4}
+WIDE = {"VIN": .5, "VPACK": .4, "SW": .6, "5V_BUCK": .8, "+5V": .4, "+3V3": .25, "EN": .25, "BST": .4}
 width = lambda n: WIDE.get(n, 0.25)
 d = json.load(open(sys.argv[1]))
 NX, NY = int(round(W / S)) + 1, int(round(H / S)) + 1

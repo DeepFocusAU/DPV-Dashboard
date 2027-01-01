@@ -4,7 +4,7 @@ usage: gen_pcb.py netlist.net out.kicad_pcb
 """
 import sys, re, math, pcbnew
 from pcbnew import FromMM, ToMM, VECTOR2I
-from design import P, W, X0, Y0, YB as H, HV, TIES, XC
+from design import P, W, X0, Y0, YB as H, HV, TIES, CLAMP_TIES, XC
 net, out = sys.argv[1:3]
 OX, OY = 100.0, 100.0
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
@@ -48,7 +48,7 @@ for ref, (sym, fp, val, lcsc, nets, sch, (x, y, r)) in P.items():
     else: f.SetExcludedFromBOM(True); f.SetExcludedFromPosFiles(True)
     if ref == "U3": f.SetExcludedFromBOM(True); f.SetExcludedFromPosFiles(True)      # bought separately, soldered by hand
     b.Add(f)
-    if ref == "U3": f.Flip(f.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+    if ref in ("U3", "J5"): f.Flip(f.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
     f.SetPosition(mm(x, y)); f.SetOrientationDegrees(r)
     for p in f.Pads():
         if (ref, p.GetNumber()) in pinnet: p.SetNet(pinnet[(ref, p.GetNumber())])
@@ -66,6 +66,7 @@ def hole(ref, x, y, w, h):
     else: p.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
     p.SetSize(VECTOR2I(FromMM(w), FromMM(h))); p.SetDrillSize(VECTOR2I(FromMM(w), FromMM(h))); f.Add(p); b.Add(f); f.SetPosition(mm(x, y))
 for i, (x, y) in enumerate(TIES): hole(f"H{i+10}", x, y, 1.9, 2.2 if y < 10 else 1.6)
+for i, (x, y) in enumerate(CLAMP_TIES): hole(f"H{i+20}", x, y, 1.5, 2.6)
 
 def line(x1, y1, x2, y2, layer=pcbnew.Edge_Cuts, w=0.05):
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_SEGMENT); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); s.SetLayer(layer); s.SetWidth(FromMM(w)); b.Add(s)
@@ -97,6 +98,7 @@ zone((F, B), "GND", box(X0 + 0.5, Y0 + 0.5, W - 0.5, H - 0.5), 0, "GND")
 zone((F,), None, box(15.8, 10.4, 19.2, 17.9), 0, "sense gap", rule="pour")
 zone((B,), None, box(-2.7, 22.8, 0.3, 25.8), 0, "antenna hole", rule="all")      # the Ra-02 has a bare antenna hole here underneath
 for x, y in TIES: zone((F, B), None, box(x - 1.4, y - (1.5 if y < 10 else 1.2), x + 1.4, y + (1.5 if y < 10 else 1.2)), 0, "cable tie", rule="all")
+for x, y in CLAMP_TIES: zone((F, B), None, box(x - 1.1, y - 1.7, x + 1.1, y + 1.65), 0, "cable tie", rule="all")
 
 def rect(x1, y1, x2, y2, netname):
     s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_RECT); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); s.SetLayer(F); s.SetWidth(0); s.SetFilled(True); s.SetNet(b.FindNet(netname)); b.Add(s)
@@ -138,6 +140,7 @@ def ok_via(x, y, rad=0.3):
     if not (X0 + rad + 0.45 <= x <= W - rad - 0.45 and Y0 + rad + 0.45 <= y <= H - rad - 0.45): return False
     if (-3.1 < x < 0.7 and 22.4 < y < 26.2): return False
     if any(abs(x - u) < 1.8 and abs(y - v) < 1.9 for u, v in TIES): return False
+    if any(abs(x - u) < 1.5 and abs(y - v) < 2.1 for u, v in CLAMP_TIES): return False
     if any(math.hypot(x - u, y - v) < 0.65 for u, v, n, d in vias): return False
     for n, r, smd in R_:
         d = drect(x, y, r)
@@ -163,12 +166,15 @@ def text(s, x, y, layer=pcbnew.F_SilkS, size=0.9, rot=0, just=None):
     t.SetTextThickness(FromMM(size * 0.16)); t.SetMirrored(layer == pcbnew.B_SilkS); t.SetTextAngleDegrees(rot); b.Add(t)
 T, K = pcbnew.F_SilkS, pcbnew.B_SilkS
 text("PACK +", 5.5, 7.0, K, 1.0); text("PACK -", 5.5, 9.6, K, 1.0); text("MOTOR +", 23.5, 7.0, K, 1.0); text("MOTOR -", 23.5, 9.6, K, 1.0)
-for l in (T, K): text("ON", 20.9, 37.6, l, 0.9); text("OFF", 26.3, 37.6, l, 0.9)
-text("LINK=OFF", 21.3, 33.3, K, 0.8)
-text("DISPLAY USB THIS SIDE", 23.5, 1.0, T, 0.9); text("Ra-02 on the back", 23.8, 34.0, T, 0.8)
+text("ON", 10.35, 37.7, T, 0.8); text("OFF", 12.5, 37.7, T, 0.8)
+text("LINK=OFF", 32.6, 39.3, K, 0.8)
+text("DISPLAY USB THIS SIDE", 23.5, 1.0, T, 0.9); text("Ra-02 on the back", 23.8, 36.1, T, 0.8)
 for i, (l, r) in enumerate(zip(("TX", "RX", "BAT", "GND", "11", "10", "9", "8", "7"), ("VBUS", "GND", "3V3", "0", "2", "3", "4", "5", "6"))):
     text(l, 17.0, 17.22 + 2.54 * i, K, 0.8) if i else 0; text(r, 30.0, 17.22 + 2.54 * i, K, 0.8) if i else 0
-text("DPV pack", 23.5, 20.2, K, 1); text("sensor rev E", 23.5, 22.0, K, 0.8); text("2027-01", 23.5, 23.6, K, 0.8)
-text("100 V, 50 A", 23.5, 26.2, K, 0.8); text("LoRa antenna", 23.5, 29.8, K, 0.8); text("before power", 23.5, 31.2, K, 0.8)
+text("DPV pack", 23.5, 20.2, K, 1); text("sensor rev F", 23.5, 22.0, K, 0.8); text("2027-01", 23.5, 23.6, K, 0.8)
+text("100 V, 50 A", 23.5, 25.6, K, 0.8); 
+text("CLAMP 3.3 V", 23.5, 38.4, K, 0.8)
+for i, s in enumerate("RBYW"): text(s, 26.5 - 2 * i, 37.0, K, 0.9)      # wire colours: red, black, yellow, white
+text("FIT ANTENNA", 2.6, 40.7, K, 0.8); text("BEFORE POWER", 2.6, 41.9, K, 0.8)
 b.BuildListOfNets(); b.SynchronizeNetsAndNetClasses(True); pcbnew.SaveBoard(out, b)
 print("board:", len(b.GetFootprints()), "footprints")

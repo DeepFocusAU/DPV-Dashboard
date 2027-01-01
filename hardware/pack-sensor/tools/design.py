@@ -12,6 +12,7 @@ HDR = (XC - 8.89, XC + 8.89)           # header rows, 17.78 mm apart (Waveshare 
 HDR_Y = 17.22                          # first pin of each row
 POSTS = [(XC + sx * dx, y) for dx, y in ((8.16, 8.30), (6.64, 40.30)) for sx in (-1, 1)]    # metal posts under the display: 2.5 mm spacers go here
 TIES = [(x, y) for x in (-1.6, 34.8) for y in (8.3, 17.9)]    # cable tie slots: the + wire ties round the top edge
+CLAMP_TIES = [(20.4, 40.8), (26.6, 40.8)]    # slots for a 2.5 mm tie round the clamp cable
 HV = ["VPACK", "VF", "VIN", "SW", "BST"]  # up to 100 V from ground: 0.6 mm spacing
 
 R, C = "Device:R", "Device:C"
@@ -39,8 +40,8 @@ two("C3", C, C08, "100nF 100V", "C28233", "VIN", "GND", (138, 30), (4.0, 24.6, 9
 two("R2", R, "Resistor_SMD:R_0805_2012Metric", "2.2M", "C26113", "EN", "VF", (150, 30), (2.75, 35.8, 180))
 two("R13", R, R06, "330k", "C23137", "EN", "GND", (162, 46), (4.2, 37.5, 0))
 two("C14", C, C06, "100nF 50V", "C14663", "EN", "GND", (174, 46), (3.9, 34.2, 0))
-part("SW1", "Switch:SW_SPDT", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02", "ON / OFF", "C431541", {"1": None, "2": "EN", "3": "GND"}, (164, 60), (23.5, 41.1, 0))
-part("J7", "Connector_Generic:Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "link = off", "", {"1": "EN", "2": "GND"}, (150, 60), (20.0, 35.2, 90))
+part("SW1", "Switch:SW_SPDT", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02", "ON / OFF", "C431541", {"1": None, "2": "EN", "3": "GND"}, (164, 60), (10.1, 41.1, 0))
+part("J7", "Connector_Generic:Conn_01x02", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "link = off", "", {"1": "EN", "2": "GND"}, (150, 60), (32.55, 41.0, 90))
 part("U1", "pack-sensor:SCT2A10A", "Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm", "SCT2A10ASTER", "C2916528",
      {"1": "GND", "2": "VIN", "3": "EN", "4": "RT", "5": "FB", "6": None, "7": "BST", "8": "SW", "9": "GND"}, (174, 34), (5.8, 29.0, 0))
 two("R3", R, R06, "510k", "C23192", "RT", "GND", (90, 46), (3.9, 32.7, 0))
@@ -53,7 +54,7 @@ two("R5", R, R06, "120k", "C25808", "FB_DIV", "5V_BUCK", (90, 60), (11.2, 33.1, 
 two("R6", R, R06, "24k", "C23352", "FB_DIV", "GND", (102, 60), (11.2, 36.3, 180))
 two("C7", C, C06, "100pF 50V", "C14858", "FB_DIV", "5V_BUCK", (114, 60), (11.2, 34.7, 180))
 two("D1", "Device:D_Schottky", "Diode_SMD:D_SOD-123", "B5819W", "C8598", "+5V", "5V_BUCK", (126, 60), (12.35, 24.3, 90))
-two("D2", "Device:D_TVS", "Diode_SMD:D_SMA", "SMAJ5.0A", "C113952", "5V_BUCK", "GND", (182, 60), (7.9, 39.3, 180))
+two("D2", "Device:D_TVS", "Diode_SMD:D_SMA", "SMAJ5.0A", "C113952", "5V_BUCK", "GND", (182, 60), (7.6, 34.85, 90))
 two("C8", C, C08, "22uF 25V", "C45783", "+5V", "GND", (138, 60), (18.0, 29.8, 0))
 
 # --- Meter chip
@@ -78,8 +79,21 @@ part("J4", "Connector_Generic:Conn_01x09", PINS, "TX RX BAT G 11 10 9 8 7", "", 
 part("U3", "pack-sensor:Ra-02", "pack-sensor:Ra-02_Hand", "Ra-02 433 MHz", "C90039",
      {"1": "GND", "2": "GND", "3": "+3V3", "4": "LORA_RST", "5": "LORA_DIO0", "6": None, "7": None, "8": None, "9": "GND", "10": None, "11": None,
       "12": "LORA_SCK", "13": "LORA_MISO", "14": "LORA_MOSI", "15": "LORA_NSS", "16": "GND"}, (176, 92), (4.6, 29.6, 270))
-two("C9", C, C08, "22uF 25V", "C45783", "+3V3", "GND", (150, 106), (23.5, 29.8, 0))
-two("C13", C, C06, "100nF 50V", "C14663", "+3V3", "GND", (162, 106), (23.5, 31.6, 0))
+two("C9", C, C08, "22uF 25V", "C45783", "+3V3", "GND", (150, 106), (18.0, 32.0, 0))
+two("C13", C, C06, "100nF 50V", "C14663", "+3V3", "GND", (162, 106), (18.0, 33.9, 0))
+
+# --- Optional clamp sensor for when the motor is not wired through the board: YHDC HSTS016L, 3.3 V version
+# (1.65 V +/- 0.625 V at rated amps, 12 mA). Read as output minus reference. The 100k resistors pull an empty socket to 0 V
+part("J5", "Connector_Generic:Conn_01x04", "Connector_JST:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal", "CLAMP HSTS016L 3.3V", "", {"1": "+3V3", "2": "GND", "3": "CL_OUT", "4": "CL_REF"}, (30, 126), (26.5, 29.6, 180))
+two("R16", R, R06, "100k", "C25803", "CL_OUT", "GND", (46, 126), (25.5, 32.2, 0))
+two("R17", R, R06, "100k", "C25803", "CL_REF", "GND", (58, 126), (21.8, 32.2, 0))
+two("R14", R, R06, "1k", "C21190", "CL_OUT", "CL_A0", (70, 126), (29.6, 29.0, 0))
+two("R15", R, R06, "1k", "C21190", "CL_REF", "CL_A1", (82, 126), (29.6, 30.6, 0))
+two("C15", C, C06, "100nF 50V", "C14663", "CL_A0", "GND", (94, 126), (26.0, 27.2, 0))
+two("C16", C, C06, "100nF 50V", "C14663", "CL_A1", "GND", (106, 126), (29.5, 27.2, 0))
+part("U4", "Analog_ADC:ADS1115IDGS", "Package_SO:VSSOP-10_3x3mm_P0.5mm", "ADS1115IDGSR", "C37593",
+     {"1": "GND", "2": None, "3": "GND", "4": "CL_A0", "5": "CL_A1", "6": "GND", "7": "GND", "8": "+3V3", "9": "SDA", "10": "SCL"}, (126, 126), (27.6, 23.4, 0))
+two("C17", C, C06, "100nF 50V", "C14663", "+3V3", "GND", (146, 126), (27.6, 20.4, 0))
 
 FLAGS = {"GND": (20, 54), "VPACK": (30, 54), "VIN": (40, 54), "+5V": (50, 54), "+3V3": (60, 54), "LOAD_N": (70, 54)}
-TITLES = [("50 A path (shunt in the negative lead)", 12, 20), ("Pack volts to 5 V, 0.6 A", 86, 20), ("Volts and amps meter, I2C 0x40", 24, 74), ("Display board, expansion and radio connectors", 104, 74)]
+TITLES = [("Optional clamp sensor, I2C 0x48", 24, 114), ("50 A path (shunt in the negative lead)", 12, 20), ("Pack volts to 5 V, 0.6 A", 86, 20), ("Volts and amps meter, I2C 0x40", 24, 74), ("Display board, expansion and radio connectors", 104, 74)]

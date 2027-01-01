@@ -1,10 +1,11 @@
 # DPV pack sensor
 
 A board that sits in the lead between a DPV's pack and its motor. It measures volts and amps, makes 5 V from the pack, and
-carries a Waveshare ESP32-S3-LCD-1.47B display board soldered on by its own pins, with a Ra-02 LoRa radio (433 MHz) on the back. 41 x 44 mm, 2 layers, 2 oz copper, 1.6 mm.
+carries a Waveshare ESP32-S3-LCD-1.47B display board soldered on by its own pins, with a Ra-02 LoRa radio (433 MHz) on the back. Amps come from
+the shunt on the board when the motor is wired through it, or from a clamp sensor (HSTS016L) that plugs in when it is not. 41 x 44 mm, 2 layers, 2 oz copper, 1.6 mm.
 
 **Not built or tested. Every figure below is calculated or from a datasheet. There is no firmware for it yet.**
-**Do not order yet** (Damien, 2027-01-01). Earlier versions: 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
+**Do not order yet** (Damien, 2027-01-01). Earlier versions: no clamp input, commit 486e2bd. 65 x 46 mm with sockets, commit a0a3370. With XT60s on the
 board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 
 ![Top](review/top.png)
@@ -19,11 +20,13 @@ board: bd23cad for this display, 4139814 for the ESP32-C6-LCD-1.3.
 | J2 | Motor wires, solder pads on the back | MOTOR +, MOTOR - |
 | J3, J4 | Display board, rows 17.78 mm apart, USB-C towards the top edge | VBUS G 3V3 0 2 3 4 5 6, and TX RX BAT G 11 10 9 8 7 |
 | U3 | Ra-02 LoRa radio, 16 castellated pads, 2.0 mm apart | See below |
+| J5 | Clamp sensor, JST PH 4-pin (2.0 mm), on the back | R 3.3 V, B GND, Y output, W reference |
 | J7 | Second off switch or reed switch (holes, optional) | Linked = off |
 
 | Signal | GPIO |
 |---|---|
 | Meter SDA, SCL | 2, 4 |
+| Clamp ADC (ADS1115, address 0x48) | Same two pins: 2, 4 |
 | LoRa NSS, MOSI, MISO, SCK | 11, 10, 9, 8 |
 | LoRa DIO0, RESET | 7, 6 |
 | Free | 3, 5, 43 (TX), 44 (RX) |
@@ -63,9 +66,36 @@ XT60 sheets agree with 30 A.
 - The board gives off about 1.7 W at 50 A: copper 0.5 W, shunt 1.25 W. At 30 A it is about 0.6 W. The board is small, so 50 A for long
   could warm it by roughly 40 °C in still air. That is a hand calculation, not a measurement, and a sealed housing is worse. The shunt is under the display.
 
+## Two ways to measure amps
+
+| | Motor wired through the board | Motor not wired through it |
+|---|---|---|
+| Measured by | The 0.5 mΩ shunt (INA226, 0x40) | HSTS016L clamp on J5 (ADS1115, 0x48) |
+| PACK pads | 8 or 10 AWG | Thin wires, with a 1 A fuse at the pack end of the + wire |
+| MOTOR pads | 8 or 10 AWG | Empty |
+| Volts, power and radio | The same | The same |
+
+**Clamp: YHDC HSTS016L with a 3.3 V supply and 1.65 V output.** The more common 5 V, 2.5 V version will not work. The 50 A and 100 A versions have the
+same wires and output, so the rating is a firmware setting.
+
+| | 50 A | 100 A |
+|---|---|---|
+| Measures up to | 75 A | 150 A |
+| Output per amp | 12.5 mV | 6.25 mV |
+| Zero offset, before zeroing (15 mV) | Up to 1.2 A | Up to 2.4 A |
+
+- Close the clamp round one pack lead only, positive or negative. Put both through it and it reads zero.
+- Output is on ADS1115 input A0 and reference on A1, so each can be read against ground or as a difference. Factory calibration is against ground.
+- With nothing plugged in, 100 kΩ resistors hold both inputs at 0 V. A reference well below 1.65 V means no clamp. Nothing is harmed.
+- The clamp takes up to 12 mA from the display board's 3.3 V.
+- **Plug:** JST PHR-4 housing with SPH-002T contacts (24 to 30 AWG; the clamp's 0.2 mm² cores are about 24 AWG). In order: red, black, yellow, white,
+  as marked on the board. The order of ready-made leads varies: check it, because swapping red and black can destroy the clamp. Cut the silver shield back and insulate it.
+- **Tie:** the cable's jacket lies between the two slots at the board's edge, for one 2.5 mm tie. The slots have 4.7 mm between them; the cable's
+  diameter is not in its datasheet, so measure it. The tie passes under the display, so fit it before the display or thread it through the gap.
+
 ## Limits
 
-- **The shunt is in the negative lead**, so this board must be the only negative connection between pack and motor.
+- **The shunt is in the negative lead**, so when the motor is wired through it, this board must be the only negative connection between pack and motor.
 - **Voltage:** the converter's absolute maximum is 105 V.
 - Coat or seal the board: the pads on the back are at pack voltage.
 
@@ -125,6 +155,7 @@ The display board's regulator takes 0.1 mA by itself (ME6217 datasheet). Firmwar
 | Gap | 4.5 |
 | This board | 1.6 |
 | Ra-02 on the back | 3.2 |
+| Clamp socket on the back | About 4.8 |
 | 8 AWG wires on the back | About 6.4 |
 | **Screen to the back of the wires** | **About 17.6** |
 
@@ -132,7 +163,7 @@ The gap is set by what is on the back of the display board: the USB socket is 3.
 Put a 2.0 mm plastic or foam spacer, 4 mm across, under each metal post. In the 3D model the closest part is the shunt, 0.55 mm under the card slot,
 and a fitted card clears every part. No copper at pack voltage is on top under the USB socket.
 
-1. Solder the Ra-02 to the back and plug its antenna in. It can still be reached and replaced later.
+1. Solder the clamp socket (J5, LCSC C157926) to the back if you want it, and trim its pins to about 1 mm on top. Solder the Ra-02 to the back and plug its antenna in. It can still be reached and replaced later.
 2. Power the board from a current-limited 24 V supply and check for about 4.4 V between the BAT and GND holes.
 3. Format the SD card, test it in the display board and leave it in. It can't be taken out once the display is soldered on.
 4. Push the 9-pin strips into the display board from the back, with the pins no more than 1.5 mm through: the LCD is 2.8 mm above. Solder on the
@@ -154,5 +185,5 @@ together, two silkscreen lines and one track stub inside a pad. Footprints were 
 ## Ordering
 
 2 layers, 1.6 mm, **2 oz copper**, parts on the top side. Economic assembly. The Ra-02 (U3) is not in the order files
-and its pads get no solder paste. The display pins (J3, J4) are not in them either. Before ordering: check in JLC's preview that pin 1 of U1 and U2 and the ON side of SW1 match the
+and its pads get no solder paste. The display pins (J3, J4) and the clamp socket (J5) are not in them either. Before ordering: check in JLC's preview that pin 1 of U1 and U2 and the ON side of SW1 match the
 silkscreen.
