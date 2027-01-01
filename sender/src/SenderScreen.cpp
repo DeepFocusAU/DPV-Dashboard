@@ -13,7 +13,7 @@ static DpvPanel panel(tft, WIDTH, HEIGHT);
 static const int STRIP_ROWS = 27;
 static uint16_t pixels[Canvas::WIDTH * STRIP_ROWS];
 
-void senderScreenBegin() {
+bool senderScreenBegin() {
   SPI.begin(PIN_SCLK, -1, PIN_MOSI, PIN_CS);
   tft.init(135, 240);
   tft.setSPISpeed(40000000);
@@ -21,6 +21,25 @@ void senderScreenBegin() {
   tft.fillScreen(0);
   pinMode(PIN_BACKLIGHT, OUTPUT);
   digitalWrite(PIN_BACKLIGHT, HIGH);
+  return true;
+}
+
+static void drawWifi(Canvas &c, const DpvWifiStatus &w) {
+  c.clear();
+  char text[24];
+  if (w.phase == WifiLoading) {
+    snprintf(text, sizeof(text), "%d%%", w.percent);
+    c.text(WIDTH / 2, 25, "LOADING FIRMWARE", fontBody, INK_WHITE, AlignCentre);
+    c.text(WIDTH / 2, 65, text, fontLarge, INK_WHITE, AlignCentre);
+    return;
+  }
+  c.text(8, 8, w.phase == WifiJoining ? "JOINING WI-FI" : w.own ? "JOIN THIS WI-FI" : "ON WI-FI", fontSmall, INK_LABEL);
+  c.text(8, 24, w.network, fontBody, INK_WHITE);
+  if (w.phase == WifiJoining) return;
+  c.text(8, 50, "OPEN", fontSmall, INK_LABEL);
+  c.text(8, 66, w.address, fontBody, INK_WHITE);
+  c.text(8, 92, "PASSWORD", fontSmall, INK_LABEL);
+  c.text(8, 108, w.password, fontBody, INK_WHITE);
 }
 
 static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
@@ -29,9 +48,10 @@ static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
 
   bool simulated = r.flags & DPV_FLAG_SIMULATED;
   bool noSensor = r.flags & DPV_FLAG_NO_SENSOR;
-  if (!sent || simulated || noSensor) {
+  bool noVoltage = dpvNoVoltage(r);
+  if (!sent || simulated || noSensor || noVoltage) {
     c.fillRect(0, 0, WIDTH, 22, sent && simulated ? INK_AMBER : INK_RED);
-    c.text(WIDTH / 2, 6, !sent ? "NOT SENDING" : (simulated ? "SIMULATED DATA" : "NO SENSOR"), fontSmall, INK_BLACK,
+    c.text(WIDTH / 2, 6, !sent ? "NOT SENDING" : (simulated ? "SIMULATED DATA" : noSensor ? "NO SENSOR" : "NO VOLTAGE"), fontSmall, INK_BLACK,
            AlignCentre);
   }
 
@@ -50,10 +70,11 @@ static void draw(Canvas &c, const DpvTelemetry &r, bool sent) {
   c.text(232, 105, text, fontBody, INK_WHITE, AlignRight);
 }
 
-void senderScreenShow(const DpvTelemetry &r, bool sent) {
+void senderScreenShow(const SenderStatus &s) {
   for (int top = 0; top < HEIGHT; top += STRIP_ROWS) {
     Canvas strip(pixels, top, STRIP_ROWS);
-    draw(strip, r, sent);
+    if (s.wifi.phase != WifiOff) drawWifi(strip, s.wifi);
+    else draw(strip, s.reading, s.sent);
     panel.show(strip);
   }
 }

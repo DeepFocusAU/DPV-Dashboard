@@ -1,7 +1,6 @@
 /*
   ReadingSource.h - Where the sender's battery readings come from.
-  Add a class here for the real voltage and current sensors once chosen, then
-  use it in place of NoSensorSource in main.cpp.
+  The real sensor is in BatterySource.h, used by builds with DPV_BATTERY_SENSOR.
 */
 #ifndef ReadingSource_h
 #define ReadingSource_h
@@ -14,6 +13,8 @@ class ReadingSource {
     virtual void start() {}
     // Battery has been charged. A real source must also keep its count through a restart.
     virtual void resetEnergy() {}
+    // Called often between readings, for a source that averages
+    virtual void sample() {}
     // Fills the measurements and flags. elapsedMs is the time since the last call.
     virtual void read(DpvTelemetry &reading, uint32_t elapsedMs) = 0;
 };

@@ -1,0 +1,302 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1330" viewBox="0 0 1800 1330" font-family="DejaVu Sans, Arial, sans-serif"><rect width="1800" height="1330" fill="#f6f8fa"/>
+<text x="50" y="52" font-size="30" fill="#1b2530" text-anchor="start" font-weight="700">DPV handset wiring: LOLIN D32 Pro, every wire from pin to pin</text>
+<text x="50" y="86" font-size="19" fill="#44505c" text-anchor="start" font-weight="400">The board is drawn by function, not to scale: follow the names printed on it. Small numbers are socket pins. No wires are joined together.</text>
+<path d="M360 542 L650 542 L650 200 L720 200" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 542 L650 542 L650 200 L720 200" fill="none" stroke="#8a8f94" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 220 L680 220 L680 246 L720 246" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 220 L680 220 L680 246 L720 246" fill="none" stroke="#7a4a2b" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 404 L620 404 L620 292 L720 292" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 404 L620 404 L620 292 L720 292" fill="none" stroke="#7b2d8b" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 450 L590 450 L590 338 L720 338" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 450 L590 450 L590 338 L720 338" fill="none" stroke="#f57c00" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 358 L560 358 L560 384 L720 384" fill="none" stroke="#f6f8fa" stroke-width="16"/>
+<path d="M360 358 L560 358 L560 384 L720 384" fill="none" stroke="#1b2530" stroke-width="8"/>
+<path d="M360 358 L560 358 L560 384 L720 384" fill="none" stroke="#fff" stroke-width="4"/>
+<path d="M360 312 L530 312 L530 476 L720 476" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 312 L530 312 L530 476 L720 476" fill="none" stroke="#0f8a6a" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 266 L500 266 L500 522 L720 522" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 266 L500 266 L500 522 L720 522" fill="none" stroke="#e8c400" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 496 L470 496 L470 568 L720 568" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 496 L470 496 L470 568 L720 568" fill="none" stroke="#1b2530" stroke-width="4.5" stroke-linejoin="round"/>
+<rect x="387" y="530" width="56" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="548" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">grey</text>
+<rect x="382" y="208" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="226" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">brown</text>
+<rect x="377" y="392" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="410" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">purple</text>
+<rect x="377" y="438" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="456" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">orange</text>
+<rect x="382" y="346" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="364" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">white</text>
+<rect x="382" y="300" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="318" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">green</text>
+<rect x="377" y="254" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="272" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">yellow</text>
+<rect x="382" y="484" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="415" y="502" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">black</text>
+<path d="M560 614 L720 614" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M560 614 L720 614" fill="none" stroke="#d0261f" stroke-width="4.5" stroke-linejoin="round"/>
+<text x="548" y="620" font-size="16" fill="#b01c16" text-anchor="end" font-weight="700">red: insulate, never to VCC</text>
+<path d="M676 430 L720 430" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M676 430 L720 430" fill="none" stroke="#1f3fc4" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 200 L1440 200" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 200 L1440 200" fill="none" stroke="#d0261f" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 240 L1440 240" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 240 L1440 240" fill="none" stroke="#7a4a2b" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 280 L1440 280" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 280 L1440 280" fill="none" stroke="#0f8a6a" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 320 L1440 320" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 320 L1440 320" fill="none" stroke="#f57c00" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 360 L1440 360" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 360 L1440 360" fill="none" stroke="#1f3fc4" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 400 L1440 400" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 400 L1440 400" fill="none" stroke="#e8c400" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 540 L1440 540" fill="none" stroke="#f6f8fa" stroke-width="16"/>
+<path d="M1140 540 L1440 540" fill="none" stroke="#1b2530" stroke-width="8"/>
+<path d="M1140 540 L1440 540" fill="none" stroke="#fff" stroke-width="4"/>
+<path d="M1140 580 L1440 580" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 580 L1440 580" fill="none" stroke="#8a8f94" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 620 L1440 620" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 620 L1440 620" fill="none" stroke="#7b2d8b" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 660 L1440 660" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 660 L1440 660" fill="none" stroke="#1b2530" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 760 L1440 760" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 760 L1440 760" fill="none" stroke="#d0261f" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 800 L1440 800" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 800 L1440 800" fill="none" stroke="#0f8a3c" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 840 L1440 840" fill="none" stroke="#f6f8fa" stroke-width="16"/>
+<path d="M1140 840 L1440 840" fill="none" stroke="#1b2530" stroke-width="8"/>
+<path d="M1140 840 L1440 840" fill="none" stroke="#fff" stroke-width="4"/>
+<path d="M1140 880 L1440 880" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 880 L1440 880" fill="none" stroke="#1b2530" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 980 L1440 980" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 980 L1440 980" fill="none" stroke="#558b2f" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M1140 1020 L1440 1020" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M1140 1020 L1440 1020" fill="none" stroke="#8d3b2f" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 760 L720 760" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 760 L720 760" fill="none" stroke="#ef5350" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 800 L720 800" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 800 L720 800" fill="none" stroke="#8d3b2f" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 940 L720 940" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 940 L720 940" fill="none" stroke="#d0261f" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M360 985 L720 985" fill="none" stroke="#f6f8fa" stroke-width="11" stroke-linejoin="round"/>
+<path d="M360 985 L720 985" fill="none" stroke="#1b2530" stroke-width="4.5" stroke-linejoin="round"/>
+<rect x="720" y="140" width="420" height="935" rx="14" fill="#20262d"/>
+<rect x="720" y="172" width="240" height="472" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="840.0" y="164" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">TFT socket (SH 1.0 mm)</text>
+<rect x="713" y="193" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="207" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">10</text>
+<text x="766" y="207" font-size="19" fill="#fff" text-anchor="start" font-weight="700">LED</text>
+<text x="950" y="207" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">32</text>
+<rect x="713" y="239" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="253" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">9</text>
+<text x="766" y="253" font-size="19" fill="#fff" text-anchor="start" font-weight="700">GND</text>
+<text x="950" y="253" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400"></text>
+<rect x="713" y="285" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="299" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">8</text>
+<text x="766" y="299" font-size="19" fill="#fff" text-anchor="start" font-weight="700">RST</text>
+<text x="950" y="299" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">33</text>
+<rect x="713" y="331" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="345" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">7</text>
+<text x="766" y="345" font-size="19" fill="#fff" text-anchor="start" font-weight="700">DC</text>
+<text x="950" y="345" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">27</text>
+<rect x="713" y="377" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="391" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">6</text>
+<text x="766" y="391" font-size="19" fill="#fff" text-anchor="start" font-weight="700">MOSI</text>
+<text x="950" y="391" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">23</text>
+<rect x="713" y="423" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="437" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">5</text>
+<text x="766" y="437" font-size="19" fill="#fff" text-anchor="start" font-weight="700">MISO</text>
+<text x="950" y="437" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">19, blue</text>
+<rect x="713" y="469" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="483" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">4</text>
+<text x="766" y="483" font-size="19" fill="#fff" text-anchor="start" font-weight="700">SCK</text>
+<text x="950" y="483" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">18</text>
+<rect x="713" y="515" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="529" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">3</text>
+<text x="766" y="529" font-size="19" fill="#fff" text-anchor="start" font-weight="700">3V3</text>
+<text x="950" y="529" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400"></text>
+<rect x="713" y="561" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="575" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">2</text>
+<text x="766" y="575" font-size="19" fill="#fff" text-anchor="start" font-weight="700">CS</text>
+<text x="950" y="575" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">14</text>
+<rect x="713" y="607" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="621" font-size="17" fill="#9fb0bf" text-anchor="start" font-weight="400">1</text>
+<text x="766" y="621" font-size="19" fill="#fff" text-anchor="start" font-weight="700">TS_CS</text>
+<text x="950" y="621" font-size="16" fill="#cfd8e0" text-anchor="end" font-weight="400">12, red</text>
+<rect x="1010" y="172" width="130" height="256" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="1075.0" y="164" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">Header pins</text>
+<rect x="1133" y="193" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="207" font-size="19" fill="#fff" text-anchor="end" font-weight="700">3V</text>
+<rect x="1133" y="233" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="247" font-size="19" fill="#fff" text-anchor="end" font-weight="700">GND</text>
+<rect x="1133" y="273" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="287" font-size="19" fill="#fff" text-anchor="end" font-weight="700">18</text>
+<rect x="1133" y="313" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="327" font-size="19" fill="#fff" text-anchor="end" font-weight="700">34</text>
+<rect x="1133" y="353" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="367" font-size="19" fill="#fff" text-anchor="end" font-weight="700">23</text>
+<rect x="1133" y="393" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="407" font-size="19" fill="#fff" text-anchor="end" font-weight="700">26</text>
+<rect x="1010" y="512" width="130" height="176" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="1075.0" y="504" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">Header pins</text>
+<rect x="1133" y="533" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="547" font-size="19" fill="#fff" text-anchor="end" font-weight="700">3V</text>
+<rect x="1133" y="573" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="587" font-size="19" fill="#fff" text-anchor="end" font-weight="700">22</text>
+<rect x="1133" y="613" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="627" font-size="19" fill="#fff" text-anchor="end" font-weight="700">21</text>
+<rect x="1133" y="653" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="667" font-size="19" fill="#fff" text-anchor="end" font-weight="700">GND</text>
+<rect x="1010" y="732" width="130" height="176" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="1075.0" y="724" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">Header pins</text>
+<rect x="1133" y="753" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="767" font-size="19" fill="#fff" text-anchor="end" font-weight="700">3V</text>
+<rect x="1133" y="793" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="807" font-size="19" fill="#fff" text-anchor="end" font-weight="700">4</text>
+<rect x="1133" y="833" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="847" font-size="19" fill="#fff" text-anchor="end" font-weight="700">19</text>
+<rect x="1133" y="873" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="887" font-size="19" fill="#fff" text-anchor="end" font-weight="700">GND</text>
+<rect x="1010" y="952" width="130" height="96" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="1075.0" y="944" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">Header pins</text>
+<rect x="1133" y="973" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="987" font-size="19" fill="#fff" text-anchor="end" font-weight="700">2</text>
+<rect x="1133" y="1013" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1124" y="1027" font-size="19" fill="#fff" text-anchor="end" font-weight="700">15</text>
+<rect x="720" y="732" width="130" height="96" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="785.0" y="724" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">Header pins</text>
+<rect x="713" y="753" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="767" font-size="19" fill="#fff" text-anchor="start" font-weight="700">25</text>
+<rect x="713" y="793" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="807" font-size="19" fill="#fff" text-anchor="start" font-weight="700">13</text>
+<rect x="720" y="912" width="130" height="100" rx="6" fill="#343d47" stroke="#77838f"/>
+<text x="785.0" y="904" font-size="16" fill="#ffd98a" text-anchor="middle" font-weight="700">Battery plug</text>
+<rect x="713" y="933" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="947" font-size="22" fill="#fff" text-anchor="start" font-weight="700">+</text>
+<rect x="713" y="978" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="736" y="992" font-size="22" fill="#fff" text-anchor="start" font-weight="700">&#8211;</text>
+<text x="930" y="770" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">LOLIN</text>
+<text x="930" y="800" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">D32 Pro</text>
+<text x="930" y="838" font-size="15" fill="#9fb0bf" text-anchor="middle" font-weight="400">battery reading</text>
+<text x="930" y="858" font-size="15" fill="#9fb0bf" text-anchor="middle" font-weight="400">built in, pin 35</text>
+<rect x="50" y="185" width="310" height="385" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="68" y="219" font-size="22" fill="#1b2530" text-anchor="start" font-weight="700">MSP2008</text>
+<text x="68" y="247" font-size="17" fill="#44505c" text-anchor="start" font-weight="400">2.0&#8243; display</text>
+<text x="68" y="271" font-size="17" fill="#44505c" text-anchor="start" font-weight="400">3.3 V only</text>
+<rect x="353" y="213" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="227" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">GND</text>
+<rect x="353" y="259" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="273" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">VCC</text>
+<rect x="353" y="305" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="319" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">SCL</text>
+<rect x="353" y="351" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="365" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">SDA</text>
+<rect x="353" y="397" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="411" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">RES</text>
+<rect x="353" y="443" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="457" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">DC</text>
+<rect x="353" y="489" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="503" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">CS</text>
+<rect x="353" y="535" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="549" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">BLK</text>
+<rect x="1440" y="170" width="310" height="260" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="1732" y="204" font-size="22" fill="#1b2530" text-anchor="end" font-weight="700">Ra-02 LoRa</text>
+<text x="1732" y="232" font-size="17" fill="#44505c" text-anchor="end" font-weight="400">Fit antenna first</text>
+<text x="1732" y="256" font-size="17" fill="#44505c" text-anchor="end" font-weight="400">RST and DIO pins</text>
+<text x="1732" y="280" font-size="17" fill="#44505c" text-anchor="end" font-weight="400">not connected</text>
+<rect x="1433" y="193" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="207" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">3.3V</text>
+<rect x="1433" y="233" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="247" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">GND</text>
+<rect x="1433" y="273" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="287" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">SCK</text>
+<rect x="1433" y="313" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="327" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">MISO</text>
+<rect x="1433" y="353" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="367" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">MOSI</text>
+<rect x="1433" y="393" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="407" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">NSS</text>
+<rect x="1440" y="505" width="310" height="185" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="1732" y="539" font-size="22" fill="#1b2530" text-anchor="end" font-weight="700">LSM9DS1</text>
+<text x="1732" y="567" font-size="17" fill="#44505c" text-anchor="end" font-weight="400">motion and</text>
+<text x="1732" y="591" font-size="17" fill="#44505c" text-anchor="end" font-weight="400">compass</text>
+<rect x="1433" y="533" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="547" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">VIN</text>
+<rect x="1433" y="573" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="587" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">SCL</text>
+<rect x="1433" y="613" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="627" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">SDA</text>
+<rect x="1433" y="653" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="667" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">GND</text>
+<rect x="1440" y="725" width="310" height="185" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="1732" y="759" font-size="22" fill="#1b2530" text-anchor="end" font-weight="700">Bar30</text>
+<text x="1732" y="787" font-size="17" fill="#44505c" text-anchor="end" font-weight="400">depth sensor</text>
+<rect x="1433" y="753" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="767" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">3.3V</text>
+<rect x="1433" y="793" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="807" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">SCL</text>
+<rect x="1433" y="833" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="847" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">SDA</text>
+<rect x="1433" y="873" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="887" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">GND</text>
+<rect x="1440" y="945" width="310" height="105" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="1732" y="979" font-size="22" fill="#1b2530" text-anchor="end" font-weight="700">NEXT switch</text>
+<rect x="1433" y="973" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="987" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">a</text>
+<rect x="1433" y="1013" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="1456" y="1027" font-size="19" fill="#1b2530" text-anchor="start" font-weight="700">b</text>
+<rect x="1267" y="188" width="46" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="206" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">red</text>
+<rect x="1257" y="228" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="246" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">brown</text>
+<rect x="1257" y="268" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="286" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">green</text>
+<rect x="1252" y="308" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="326" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">orange</text>
+<rect x="1262" y="348" width="56" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="366" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">blue</text>
+<rect x="1252" y="388" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="406" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">yellow</text>
+<rect x="1257" y="528" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="546" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">white</text>
+<rect x="1262" y="568" width="56" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="586" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">grey</text>
+<rect x="1252" y="608" width="76" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="626" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">purple</text>
+<rect x="1257" y="648" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="666" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">black</text>
+<rect x="1267" y="748" width="46" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="766" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">red</text>
+<rect x="1257" y="788" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="806" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">green</text>
+<rect x="1257" y="828" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="846" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">white</text>
+<rect x="1257" y="868" width="66" height="24" rx="4" fill="#f6f8fa"/>
+<text x="1290" y="886" font-size="16" fill="#1b2530" text-anchor="middle" font-weight="400">black</text>
+<rect x="50" y="725" width="310" height="105" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="68" y="759" font-size="22" fill="#1b2530" text-anchor="start" font-weight="700">SELECT switch</text>
+<rect x="353" y="753" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="767" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">a</text>
+<rect x="353" y="793" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="807" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">b</text>
+<rect x="50" y="900" width="310" height="120" rx="10" fill="#fff" stroke="#55606c" stroke-width="2"/>
+<text x="68" y="934" font-size="22" fill="#1b2530" text-anchor="start" font-weight="700">Battery</text>
+<text x="68" y="962" font-size="17" fill="#44505c" text-anchor="start" font-weight="400">protected 18650, 3.7 V</text>
+<rect x="353" y="933" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="947" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">+</text>
+<rect x="353" y="978" width="14" height="14" fill="#d9b13b" stroke="#6b5410"/>
+<text x="344" y="992" font-size="19" fill="#1b2530" text-anchor="end" font-weight="700">&#8211;</text>
+<circle cx="60" cy="1118" r="5" fill="#1b2530"/>
+<text x="78" y="1125" font-size="19" fill="#1b2530" text-anchor="start" font-weight="400">Three 3V wires (LoRa, LSM9DS1, Bar30) go in the one 3V hole, and three GND wires in the two GND holes. Nothing else shares a hole.</text>
+<circle cx="60" cy="1154" r="5" fill="#1b2530"/>
+<text x="78" y="1161" font-size="19" fill="#1b2530" text-anchor="start" font-weight="400">Needs the new firmware: MISO moves from 19 to 34, and the Bar30 from 21 and 22 to 19 and 4. Pins 13 and 15 supply the switches.</text>
+<circle cx="60" cy="1190" r="5" fill="#1b2530"/>
+<text x="78" y="1197" font-size="19" fill="#1b2530" text-anchor="start" font-weight="400">Keep the microSD slot empty: its 10k pull-ups on pins 19 and 4 serve the Bar30. Check them first: about 10k from each pin to 3V, power off.</text>
+<circle cx="60" cy="1226" r="5" fill="#1b2530"/>
+<text x="78" y="1233" font-size="19" fill="#1b2530" text-anchor="start" font-weight="400">NOT YET CONFIRMED: display colours assume red is socket pin 1. Check with a meter, power off: brown to GND must beep. If black does, the order is reversed.</text>
+<circle cx="60" cy="1262" r="5" fill="#1b2530"/>
+<text x="78" y="1269" font-size="19" fill="#1b2530" text-anchor="start" font-weight="400">Red (GPIO 12): insulate it. At 3.3 V it stops the board starting. Blue (GPIO 19) is joined to the Bar30 SDA on the board: insulate it too.</text>
+<circle cx="60" cy="1298" r="5" fill="#1b2530"/>
+<text x="78" y="1305" font-size="19" fill="#1b2530" text-anchor="start" font-weight="400">Never power the Ra-02 without its antenna; its RST and DIO stay unconnected. Check battery polarity: + is printed on the board.</text>
+</svg>

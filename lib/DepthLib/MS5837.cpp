@@ -15,27 +15,28 @@ const float MS5837::mbar = 1.0f;
 const uint8_t MS5837::MS5837_30BA = 0;
 const uint8_t MS5837::MS5837_02BA = 1;
 
-MS5837::MS5837() {
+MS5837::MS5837(TwoWire &wire) : _wire(wire) {
 	fluidDensity = 1029;
 }
 
 bool MS5837::init() {
 	// Reset the MS5837, per datasheet
-	Wire.beginTransmission(MS5837_ADDR);
-	Wire.write(MS5837_RESET);
-	Wire.endTransmission();
+	_wire.beginTransmission(MS5837_ADDR);
+	_wire.write(MS5837_RESET);
+	_wire.endTransmission();
 
 	// Wait for reset to complete
 	delay(10);
 
 	// Read calibration values and CRC
 	for ( uint8_t i = 0 ; i < 7 ; i++ ) {
-		Wire.beginTransmission(MS5837_ADDR);
-		Wire.write(MS5837_PROM_READ+i*2);
-		Wire.endTransmission();
+		_wire.beginTransmission(MS5837_ADDR);
+		_wire.write(MS5837_PROM_READ+i*2);
+		_wire.endTransmission();
 
-		Wire.requestFrom(MS5837_ADDR,2);
-		C[i] = (Wire.read() << 8) | Wire.read();
+		if ( _wire.requestFrom(MS5837_ADDR,2) != 2 ) return false;
+		C[i] = _wire.read() << 8;
+		C[i] |= _wire.read();
 	}
 
 	// Verify that data is correct with CRC
@@ -58,32 +59,34 @@ void MS5837::setFluidDensity(float density) {
 }
 
 void MS5837::startPressure() {
-	Wire.beginTransmission(MS5837_ADDR);
-	Wire.write(MS5837_CONVERT_D1_8192);
-	Wire.endTransmission();
+	_wire.beginTransmission(MS5837_ADDR);
+	_wire.write(MS5837_CONVERT_D1_8192);
+	_wire.endTransmission();
 }
 
 void MS5837::startTemperature() {
 	D1 = readAdc();
-	Wire.beginTransmission(MS5837_ADDR);
-	Wire.write(MS5837_CONVERT_D2_8192);
-	Wire.endTransmission();
+	_wire.beginTransmission(MS5837_ADDR);
+	_wire.write(MS5837_CONVERT_D2_8192);
+	_wire.endTransmission();
 }
 
-void MS5837::finish() {
+bool MS5837::finish() {
 	D2 = readAdc();
+	if ( D1 == 0 || D2 == 0 ) return false;
 	calculate();
+	return true;
 }
 
 uint32_t MS5837::readAdc() {
-	Wire.beginTransmission(MS5837_ADDR);
-	Wire.write(MS5837_ADC_READ);
-	Wire.endTransmission();
+	_wire.beginTransmission(MS5837_ADDR);
+	_wire.write(MS5837_ADC_READ);
+	_wire.endTransmission();
 
-	Wire.requestFrom(MS5837_ADDR,3);
-	uint32_t value = Wire.read();
-	value = (value << 8) | Wire.read();
-	value = (value << 8) | Wire.read();
+	if ( _wire.requestFrom(MS5837_ADDR,3) != 3 ) return 0;
+	uint32_t value = _wire.read();
+	value = (value << 8) | _wire.read();
+	value = (value << 8) | _wire.read();
 	return value;
 }
 
@@ -141,7 +144,7 @@ void MS5837::calculate() {
 			}
 		}
 		else if((TEMP/100)>=20){    //High temp
-			Ti = 2*(dT*dT)/(137438953472LL);
+			Ti = (2*int64_t(dT)*int64_t(dT))/(137438953472LL);
 			OFFi = (1*(TEMP-2000)*(TEMP-2000))/16;
 			SENSi = 0;
 		}

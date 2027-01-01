@@ -6,6 +6,7 @@
 #include <DpvAttitude.h>
 
 bool lsm9ds1Begin();
+void lsm9ds1Sleep();  // Until the next lsm9ds1Begin()
 // accel in g, gyro in rad/s, mag in milligauss. False if the sensor did not answer.
 bool lsm9ds1Read(Vec3 &accel, Vec3 &gyro, Vec3 &mag);
 

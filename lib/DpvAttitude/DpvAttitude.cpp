@@ -12,6 +12,114 @@ Vec3 normalised(Vec3 v) {
   return l > 1e-6f ? v * (1 / l) : v;
 }
 
+Vec3 turned(Vec3 v, SensorDirection y) {
+  switch (y) {
+    case SensorYRight: return {-v.y, v.x, v.z};
+    case SensorYBack: return {-v.x, -v.y, v.z};
+    case SensorYLeft: return {v.y, -v.x, v.z};
+    default: return v;
+  }
+}
+
+Levelling::Levelling(const AttitudeZero &zero, SensorDirection y) {
+  const float size = length(zero.down);
+  if (!zero.valid || !(size > 0.9f && size < 1.1f)) return;  // Also refuses NAN
+  _down = turned(normalised(zero.down), y);
+  if (zero.knowsForward()) {
+    const Vec3 forward = turned(zero.forward, y);
+    _forward = normalised(forward - _down * dot(forward, _down));
+    _right = cross(_down, _forward);
+    return;
+  }
+  // Forward stays where the sensor's forward axis points over the ground, so zeroing
+  // doesn't turn the heading. Tilted more than 45 degrees that axis points mostly up or
+  // down, and the chip's top or bottom shows better where forward is.
+  Vec3 axis = {1, 0, 0};
+  if (fabsf(_down.x) > 0.7071f) axis = {0, 0, _down.x < 0 ? 1.0f : -1.0f};
+  _forward = normalised(axis - _down * dot(axis, _down));
+  _right = cross(_down, _forward);
+}
+
+void ZeroCapture::start(uint32_t now) {
+  *this = ZeroCapture();
+  _step = Level;
+  _startedAt = now;
+}
+
+// A lift by hand is never exactly straight, but the sensor is normally square to the DPV. So
+// this takes the nearest direction in which a side of the sensor points over the ground, and
+// what was measured only if none is near.
+static Vec3 squareTo(Vec3 measured, Vec3 down) {
+  static const float NEAR = 0.9659f;  // Cosine of 15 degrees
+  Vec3 best = measured;
+  float most = NEAR;
+  const Vec3 sides[] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  for (Vec3 side : sides) {
+    side = side - down * dot(side, down);
+    if (length(side) < 0.7f) continue;  // Points mostly up or down
+    side = normalised(side);
+    const float match = dot(side, measured);
+    if (fabsf(match) > most) {
+      most = fabsf(match);
+      best = side * (match < 0 ? -1.0f : 1.0f);
+    }
+  }
+  return best;
+}
+
+bool ZeroCapture::add(Vec3 accel, uint32_t now, AttitudeZero &result) {
+  static const float STILL = 0.985f;   // Cosine of 10 degrees, for a boat or a hand
+  static const float LIFTED = 0.940f;  // Of 20 degrees
+  static const float LIFTED_MOST = 0.259f;  // Of 75 degrees
+  if (_step == Off) return false;
+  const float g = length(accel);
+  const Vec3 down = normalised(accel * -1);
+  const bool steady = g > 0.8f && g < 1.2f;
+
+  if (_step == Level) {
+    if (!_count++) _first = down;
+    _sum = _sum + down;
+    if (!steady || dot(down, _first) < STILL) _moved = true;
+    if (now - _startedAt < LEVEL_MS) return false;
+    if (_moved || _count < 20) {
+      _step = Off;
+      result = AttitudeZero();
+      return true;
+    }
+    _level.down = normalised(_sum);
+    _level.valid = true;
+    _step = Lift;
+    _startedAt = now;
+    _count = 0;
+    return false;
+  }
+
+  const float lift = dot(down, _level.down);
+  if (!steady || lift > LIFTED || lift < LIFTED_MOST || (_count && dot(down, _first) < STILL)) {
+    _count = 0;
+  } else {
+    if (!_count++) {
+      _first = down;
+      _sum = Vec3();
+      _heldSince = now;
+    }
+    _sum = _sum + down;
+    if (now - _heldSince >= HOLD_MS && _count >= 10) {
+      // With the nose up, down has moved towards the tail
+      const Vec3 held = normalised(_sum);
+      const Vec3 forward = normalised((held - _level.down * dot(held, _level.down)) * -1);
+      _level.forward = squareTo(forward, _level.down);
+      _step = Off;
+      result = _level;
+      return true;
+    }
+  }
+  if (now - _startedAt < LIFT_MS) return false;
+  _step = Off;
+  result = _level;
+  return true;
+}
+
 Vec3 CompassCalibration::apply(Vec3 raw) const {
   Vec3 v = raw - offset;
   return {v.x * scale.x, v.y * scale.y, v.z * scale.z};
@@ -106,4 +214,18 @@ float DpvAttitude::heading() const {
   Vec3 north = cross(east, _down);
   float h = atan2f(east.x, north.x) * DEGREES;
   return h < 0 ? h + 360 : h;
+}
+
+static const float MOVED_G = 0.05f;             // Also a tilt of about 3 degrees
+static const float MOVED_RAD_PER_SECOND = 0.05f;
+static const float WORKING_G = 0.5f;            // A sensor that lost its setup reads 0
+
+bool MovementDetector::moved(Vec3 accel, Vec3 gyro) {
+  bool still = _started && length(accel) > WORKING_G && length(accel - _accel) < MOVED_G &&
+               length(gyro - _gyro) < MOVED_RAD_PER_SECOND;
+  if (still) return false;
+  _started = true;
+  _accel = accel;
+  _gyro = gyro;
+  return true;
 }
