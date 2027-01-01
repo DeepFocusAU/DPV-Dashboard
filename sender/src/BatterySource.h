@@ -2,6 +2,7 @@
   BatterySource.h - Real battery readings from an ACS758 current sensor and two resistors.
   They go to the ESP32's own pins, or with DPV_ADS1115 to an ADS1115 converter module.
   DPV_RING_SENSOR is for a YHDC HSTS016L 50 A clamp-on ring (3.3 V version) and packs of 9 to 90 V.
+  It works with either.
   Every value below can be changed with a build flag, such as -DDPV_DIVIDER_TOP=220000
 */
 #ifndef BatterySource_h
@@ -15,7 +16,8 @@
 
 #ifdef DPV_RING_SENSOR
 #define DPV_DIVIDER_BOTTOM 2700   // 67.2 V (16S full) gives 1.77 V and 90 V 2.37 V. The ESP32 reads well up to 2.45 V
-#define DPV_MAX_VOLTS 90          // The most its 5 V converter takes
+#define DPV_MAX_VOLTS 92          // Its 5 V converter takes 90. The rest is for reading error
+#define DPV_ZERO_MV 1650          // Straight to the input, also with an ADS1115
 #define DPV_AMPS_PER_ZERO 132.0f  // 1650 mV at zero, 12.5 mV per amp
 #endif
 // GPIO 32 to 35 go to the radio on some boards, and only 32 to 39 work with Wi-Fi or Bluetooth

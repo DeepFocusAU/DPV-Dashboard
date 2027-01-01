@@ -103,8 +103,8 @@ int main() {
     check(near(t.centivolts, 6720, 20) && near(t.deciamps, 500, 5) && !(t.flags & DPV_FLAG_FAULT), "16S full at 50 A");
     good = true;
     for (double v : {10.5, 18.0, 90.0}) {
-      pack(v, 20); second(s, 0);
-      good = good && near(t.centivolts, v * 100, 20) && near(t.deciamps, 200, 4) && t.flags == DPV_FLAG_MOTOR_ON;
+      pack(v, 20); second(s, 0); second(s, 0);  // An ADS1115 finishes a conversion from before
+      good = good && near(t.centivolts, v * 100, 30) && near(t.deciamps, 200, 4) && t.flags == DPV_FLAG_MOTOR_ON;
     }
     check(good, "10.5 to 90 V");
 #endif

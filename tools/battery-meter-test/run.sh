@@ -3,7 +3,7 @@
 cd "$(dirname "$0")" || exit 1
 out=$(mktemp -d)
 result=0
-for option in -DESP32_PINS -DDPV_ADS1115 -DDPV_RING_SENSOR; do
+for option in -DESP32_PINS -DDPV_ADS1115 -DDPV_RING_SENSOR "-DDPV_ADS1115 -DDPV_RING_SENSOR"; do
 echo "$option"
 g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined -DDPV_BATTERY_SENSOR $option -Istubs -I../../lib/DpvBattery -I../../lib/DpvTelemetry \
   -I../../lib/DpvSim test.cpp ../../sender/src/BatterySource.cpp ../../sender/src/Ads1115.cpp -o "$out/test" && "$out/test" || result=1

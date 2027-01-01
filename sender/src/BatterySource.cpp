@@ -5,10 +5,12 @@
 
 static const uint8_t CALIBRATION_READINGS = 10;
 static const float SAVE_EVERY_WH = 1.0f;  // The most that is lost if power is cut
-#ifdef DPV_ADS1115
-static const char *STORE = "battery_ads";  // Its calibration means nothing to the other build
+#if defined(DPV_RING_SENSOR) && defined(DPV_ADS1115)
+static const char *STORE = "battery_rads";  // The calibration of one build means nothing to the others
 #elif defined(DPV_RING_SENSOR)
 static const char *STORE = "battery_ring";
+#elif defined(DPV_ADS1115)
+static const char *STORE = "battery_ads";
 #else
 static const char *STORE = "battery";
 #endif
