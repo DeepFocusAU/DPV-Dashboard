@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 950" width="1620" height="950" font-family="Arial, Liberation Sans, sans-serif"><rect width="1620" height="950" fill="#fff"/><text x="50" y="42" font-size="28" font-weight="700" text-anchor="start" fill="#111827">Volt and amp sensor module for an ESP32</text>
+<text x="50" y="72" font-size="17" font-weight="400" text-anchor="start" fill="#4b5563">Powered by the pack it measures. Thick lines carry motor current. The dashed line is the module. Not built or tested yet.</text>
+<polyline points="200,150 1450,150" fill="none" stroke="#c81e1e" stroke-width="11" stroke-linejoin="round" />
+<polyline points="200,850 1450,850" fill="none" stroke="#111827" stroke-width="11" stroke-linejoin="round" />
+<rect x="50" y="110" width="150" height="780" rx="6" fill="#f3f4f6" stroke="#1f2937" stroke-width="2.5"/>
+<text x="125" y="480" font-size="20" font-weight="700" text-anchor="middle" fill="#111827">DPV pack</text>
+<text x="125" y="508" font-size="16" font-weight="400" text-anchor="middle" fill="#111827">24 V lead acid</text>
+<text x="125" y="530" font-size="16" font-weight="400" text-anchor="middle" fill="#111827">to 16S lithium</text>
+<text x="178" y="158" font-size="24" font-weight="700" text-anchor="middle" fill="#111827">+</text>
+<text x="178" y="857" font-size="26" font-weight="700" text-anchor="middle" fill="#111827">−</text>
+<rect x="1450" y="110" width="130" height="780" rx="6" fill="#f3f4f6" stroke="#1f2937" stroke-width="2.5"/>
+<text x="1515" y="490" font-size="19" font-weight="700" text-anchor="middle" fill="#111827">Motor</text>
+<text x="1515" y="515" font-size="19" font-weight="700" text-anchor="middle" fill="#111827">controller</text>
+<rect x="250" y="250" width="890" height="530" rx="12" fill="none" stroke="#6b7280" stroke-width="2.5" stroke-dasharray="10 8"/>
+<rect x="960" y="100" width="160" height="100" rx="44" fill="#ede9fe" stroke="#1f2937" stroke-width="2.5"/>
+<text x="1040" y="145" font-size="16" font-weight="700" text-anchor="middle" fill="#111827">Clamp-on ring</text>
+<text x="1040" y="166" font-size="14" font-weight="400" text-anchor="middle" fill="#111827">HSTS016L 50 A</text>
+<text x="1040" y="184" font-size="14" font-weight="400" text-anchor="middle" fill="#111827">3.3 V version</text>
+<circle cx="225" cy="150" r="6" fill="#111827"/>
+<polyline points="225,150 225,330 280,330" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<rect x="280" y="312" width="76" height="36" rx="18" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="318" y="300" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">Fuse 1 A</text>
+<text x="318" y="368" font-size="13" font-weight="400" text-anchor="middle" fill="#4b5563">100 V DC +</text>
+<polyline points="356,330 440,330" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<circle cx="400" cy="330" r="6" fill="#111827"/>
+<rect x="440" y="316" width="80" height="28" rx="3" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="480" y="304" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">10 Ω 3 W</text>
+<polyline points="520,330 640,330" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<circle cx="575" cy="330" r="6" fill="#111827"/>
+<rect x="640" y="285" width="170" height="90" rx="6" fill="#fef3c7" stroke="#1f2937" stroke-width="2.5"/>
+<text x="725" y="322" font-size="17" font-weight="700" text-anchor="middle" fill="#111827">5 V converter</text>
+<text x="725" y="345" font-size="14" font-weight="400" text-anchor="middle" fill="#111827">9 to 90 V in</text>
+<polyline points="725,375 725,395" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="707,395 743,395" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="714,402 736,402" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="721,409 729,409" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="810,330 900,330" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<circle cx="850" cy="330" r="6" fill="#111827"/>
+<path d="M900,316 L900,344 L926,330 Z" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<polyline points="926,314 926,346" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<text x="912" y="303" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">1N5819</text>
+<polyline points="926,330 1210,330" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<circle cx="1000" cy="330" r="6" fill="#111827"/>
+<polyline points="575,330 575,415" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<polyline points="558,415 592,415" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+<polyline points="558,425 592,425" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+<polyline points="575,425 575,465" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="557,465 593,465" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="564,472 586,472" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="571,479 579,479" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<text x="599" y="419" font-size="15" font-weight="400" text-anchor="start" fill="#111827">47 µF</text>
+<text x="599" y="437" font-size="13" font-weight="400" text-anchor="start" fill="#4b5563">100 V</text>
+<polyline points="850,330 850,415" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<polyline points="833,415 867,415" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+<polyline points="833,425 867,425" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+<polyline points="850,425 850,465" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="832,465 868,465" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="839,472 861,472" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="846,479 854,479" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<text x="874" y="419" font-size="15" font-weight="400" text-anchor="start" fill="#111827">22 µF</text>
+<text x="874" y="437" font-size="13" font-weight="400" text-anchor="start" fill="#4b5563">25 V</text>
+<polyline points="1000,330 1000,400" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<rect x="930" y="400" width="140" height="44" rx="6" fill="#fef3c7" stroke="#1f2937" stroke-width="2.5"/>
+<text x="1000" y="427" font-size="15" font-weight="700" text-anchor="middle" fill="#111827">3.3 V regulator</text>
+<polyline points="1000,444 1000,470" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<text x="1000" y="488" font-size="13" font-weight="400" text-anchor="middle" fill="#4b5563">to ADS1115 and ring</text>
+<polyline points="400,330 400,420" fill="none" stroke="#c81e1e" stroke-width="3" stroke-linejoin="round" />
+<rect x="386" y="420" width="28" height="70" rx="3" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="374" y="460" font-size="15" font-weight="400" text-anchor="end" fill="#111827">100 kΩ</text>
+<polyline points="400,490 400,630" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<circle cx="400" cy="560" r="6" fill="#111827"/>
+<rect x="386" y="630" width="28" height="70" rx="3" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="374" y="670" font-size="15" font-weight="400" text-anchor="end" fill="#111827">2.7 kΩ</text>
+<polyline points="400,700 400,725" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="382,725 418,725" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="389,732 411,732" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="396,739 404,739" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="400,560 660,560" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<circle cx="490" cy="560" r="6" fill="#111827"/>
+<polyline points="490,560 490,665" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<polyline points="473,665 507,665" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+<polyline points="473,675 507,675" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round" />
+<polyline points="490,675 490,715" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="472,715 508,715" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="479,722 501,722" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<polyline points="486,729 494,729" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<text x="514" y="669" font-size="15" font-weight="400" text-anchor="start" fill="#111827">100 nF</text>
+<text x="514" y="687" font-size="13" font-weight="400" text-anchor="start" fill="#4b5563"></text>
+<rect x="660" y="520" width="200" height="200" rx="6" fill="#dbeafe" stroke="#1f2937" stroke-width="2.5"/>
+<text x="765" y="600" font-size="19" font-weight="700" text-anchor="middle" fill="#111827">ADS1115</text>
+<text x="765" y="624" font-size="14" font-weight="400" text-anchor="middle" fill="#111827">3.3 V</text>
+<text x="672" y="566" font-size="15" font-weight="700" text-anchor="start" fill="#111827">A1</text>
+<text x="672" y="656" font-size="15" font-weight="700" text-anchor="start" fill="#111827">A0</text>
+<text x="848" y="566" font-size="15" font-weight="700" text-anchor="end" fill="#111827">SDA</text>
+<text x="848" y="606" font-size="15" font-weight="700" text-anchor="end" fill="#111827">SCL</text>
+<text x="848" y="686" font-size="15" font-weight="700" text-anchor="end" fill="#111827">GND</text>
+<polyline points="660,650 640,650" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<rect x="576" y="636" width="64" height="28" rx="3" fill="#fff" stroke="#1f2937" stroke-width="2.5"/>
+<text x="608" y="626" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">1 kΩ</text>
+<polyline points="576,650 556,650" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<text x="608" y="684" font-size="13" font-weight="400" text-anchor="middle" fill="#4b5563">ring, yellow</text>
+<polyline points="1040,200 1040,250" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<text x="1054" y="222" font-size="13" font-weight="400" text-anchor="start" fill="#4b5563">red: 3.3 V, black: GND</text>
+<text x="1054" y="240" font-size="13" font-weight="400" text-anchor="start" fill="#4b5563">yellow: A0, white: open</text>
+<rect x="1210" y="290" width="190" height="430" rx="6" fill="#dcfce7" stroke="#1f2937" stroke-width="2.5"/>
+<text x="1305" y="420" font-size="18" font-weight="700" text-anchor="middle" fill="#111827">Any ESP32 board</text>
+<text x="1305" y="446" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">3.3 V I2C</text>
+<text x="1318" y="640" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">optional SD card</text>
+<text x="1318" y="660" font-size="15" font-weight="400" text-anchor="middle" fill="#111827">on this side</text>
+<polyline points="860,560 1210,560" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<polyline points="860,600 1210,600" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linejoin="round" />
+<polyline points="860,680 1210,680" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<text x="1222" y="336" font-size="16" font-weight="700" text-anchor="start" fill="#111827">5V</text>
+<text x="1222" y="566" font-size="16" font-weight="700" text-anchor="start" fill="#111827">SDA</text>
+<text x="1222" y="606" font-size="16" font-weight="700" text-anchor="start" fill="#111827">SCL</text>
+<text x="1222" y="686" font-size="16" font-weight="700" text-anchor="start" fill="#111827">GND</text>
+<circle cx="1100" cy="680" r="6" fill="#111827"/>
+<polyline points="1100,680 1100,850" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round" />
+<circle cx="1100" cy="850" r="6" fill="#111827"/>
+<text x="800" y="925" font-size="16" font-weight="400" text-anchor="middle" fill="#4b5563">LoRa32 sender: SDA is GPIO 4 and SCL is GPIO 15. Every ground symbol joins pack negative. Add 100 nF from A0 to GND.</text></svg>

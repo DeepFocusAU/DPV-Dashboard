@@ -1,0 +1,185 @@
+** Drc report for pack-sensor.kicad_pcb **
+** Created on 2027-01-01T17:15:27+0000 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 45 DRC violations **
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(107.6000 mm, 134.8500 mm): Footprint D2
+    @(105.8000 mm, 129.0000 mm): Footprint U1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(107.6000 mm, 134.8500 mm): Footprint D2
+    @(110.1000 mm, 141.1000 mm): Footprint SW1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(104.0000 mm, 124.6000 mm): Footprint C3
+    @(101.5500 mm, 123.9000 mm): Footprint C2
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(127.6000 mm, 123.4000 mm): Footprint U4
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(118.0000 mm, 122.3000 mm): Footprint U2
+    @(117.1000 mm, 118.6500 mm): Footprint C10
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(118.0000 mm, 122.3000 mm): Footprint U2
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(98.8000 mm, 132.1000 mm): Footprint R1
+    @(98.8000 mm, 139.0500 mm): Footprint F1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(103.9000 mm, 134.2000 mm): Footprint C14
+    @(102.7500 mm, 135.8000 mm): Footprint R2
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(110.6000 mm, 127.8000 mm): Footprint C4
+    @(112.3500 mm, 124.3000 mm): Footprint D1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(137.2000 mm, 133.5000 mm): Footprint SW3
+    @(137.2000 mm, 123.8000 mm): Footprint SW2
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(137.2000 mm, 133.5000 mm): Footprint SW3
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(121.8000 mm, 121.5000 mm): Footprint C11
+    @(122.4000 mm, 122.9000 mm): Footprint R11
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(98.5500 mm, 123.9000 mm): Footprint C1
+    @(101.5500 mm, 123.9000 mm): Footprint C2
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(129.6000 mm, 130.6000 mm): Footprint R15
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(122.4000 mm, 122.9000 mm): Footprint R11
+    @(122.4000 mm, 124.3000 mm): Footprint R12
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(137.2000 mm, 123.8000 mm): Footprint SW2
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(129.6000 mm, 129.0000 mm): Footprint R14
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(112.3500 mm, 124.3000 mm): Footprint D1
+    @(108.3000 mm, 121.7000 mm): Footprint L1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(112.3500 mm, 124.3000 mm): Footprint D1
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(116.7000 mm, 116.5000 mm): Footprint R7
+    @(117.1000 mm, 118.6500 mm): Footprint C10
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(116.7000 mm, 116.5000 mm): Footprint R7
+    @(117.5000 mm, 113.3000 mm): Footprint RS1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(116.7000 mm, 116.5000 mm): Footprint R7
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(117.1000 mm, 118.6500 mm): Footprint C10
+    @(118.3000 mm, 116.5000 mm): Footprint R8
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(117.1000 mm, 118.6500 mm): Footprint C10
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(108.3000 mm, 121.7000 mm): Footprint L1
+    @(112.4000 mm, 119.9000 mm): Footprint C5
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(118.0000 mm, 132.0000 mm): Footprint C9
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(129.5000 mm, 127.2000 mm): Footprint C16
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(132.5500 mm, 141.0000 mm): Footprint J7
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(129.5000 mm, 137.2000 mm): Footprint R20
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+    @(129.5000 mm, 135.6000 mm): Footprint R19
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+    @(129.4000 mm, 133.4000 mm): Footprint Q1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(112.4000 mm, 119.9000 mm): Footprint C5
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(103.6000 mm, 141.5500 mm): Footprint R10
+    @(110.1000 mm, 141.1000 mm): Footprint SW1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(129.5000 mm, 135.6000 mm): Footprint R19
+    @(129.4000 mm, 133.4000 mm): Footprint Q1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(118.3000 mm, 116.5000 mm): Footprint R8
+    @(117.5000 mm, 113.3000 mm): Footprint RS1
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(110.1000 mm, 141.1000 mm): Footprint SW1
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[courtyards_overlap]: Courtyards overlap
+    Rule: board setup constraints courtyard; error
+    @(118.0000 mm, 129.8000 mm): Footprint C8
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(100.6000 mm, 128.2000 mm): Track [VIN] on F.Cu, length 0.2000 mm
+[lib_footprint_mismatch]: Footprint 'PinHeader_1x02_P2.54mm_Vertical' does not match copy in library 'Connector_PinHeader_2.54mm'.
+    Local override; warning
+    @(132.5500 mm, 141.0000 mm): Footprint J7
+[lib_footprint_mismatch]: Footprint 'PinHeader_1x09_P2.54mm_Vertical' does not match copy in library 'Connector_PinHeader_2.54mm'.
+    Local override; warning
+    @(132.3900 mm, 117.2200 mm): Footprint J3
+[lib_footprint_mismatch]: Footprint 'PinHeader_1x09_P2.54mm_Vertical' does not match copy in library 'Connector_PinHeader_2.54mm'.
+    Local override; warning
+    @(114.6100 mm, 117.2200 mm): Footprint J4
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(107.8600 mm, 131.4650 mm): Segment of U1 on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(107.8600 mm, 131.5600 mm): Segment of U1 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(111.4100 mm, 118.5900 mm): Segment of L1 on F.Silkscreen
+    @(111.3500 mm, 126.6600 mm): Segment of D1 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(129.2627 mm, 135.0775 mm): Segment of R19 on F.Silkscreen
+    @(130.1600 mm, 134.9600 mm): Segment of Q1 on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

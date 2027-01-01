@@ -21,7 +21,7 @@ static double pinMillivolts(bool ampsPin) {
   double wobble = ((n >> 8) % 2001 / 1000.0 - 1) * noise, mv;
   if (ampsPin) {
     double amps = packAmps + ((n >> 20) & 1 ? ripple : -ripple);  // Motor controller pulses
-    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * sensorGain * 0.04 * supply / 5 + offsetMv * SUPPLY / 3300;
+    mv = supply / 2 + (batteryOnMinus ? -1 : 1) * amps * sensorGain * supply / 2 / DPV_AMPS_PER_ZERO + offsetMv * SUPPLY / 3300 * 62.5 / DPV_AMPS_PER_ZERO;
     mv = fmin(fmax(mv, 100), supply - 100);  // The sensor can't reach its supply or ground
     mv *= DPV_AMPS_SHARE;
   } else {
@@ -95,9 +95,19 @@ int main() {
     check(good, "volts and amps from 24 V lead acid to 14S, and 7S");
     pack(25, 45); ripple = 5; for (int i = 0; i < 175; i++) s.sample();  // As many as in a real second
     second(s, 0); check(near(t.deciamps, 450, 8), "controller pulses are averaged"); ripple = 0;
-    pack(25, 75); second(s, 0);
+    pack(25, 1.2 * DPV_AMPS_PER_ZERO); second(s, 0);
     check((t.flags & DPV_FLAG_FAULT) && t.deciamps > 550, "fault when current is past what can be read");
-    pack(62, 0); second(s, 0); check(t.flags & DPV_FLAG_FAULT, "fault above 60 V");
+    pack(DPV_MAX_VOLTS + 2, 0); second(s, 0); check(t.flags & DPV_FLAG_FAULT, "fault above the highest pack");
+#ifdef DPV_RING_SENSOR
+    pack(67.2, 50); second(s, 0);
+    check(near(t.centivolts, 6720, 20) && near(t.deciamps, 500, 5) && !(t.flags & DPV_FLAG_FAULT), "16S full at 50 A");
+    good = true;
+    for (double v : {10.5, 18.0, 90.0}) {
+      pack(v, 20); second(s, 0); second(s, 0);  // An ADS1115 finishes a conversion from before
+      good = good && near(t.centivolts, v * 100, 30) && near(t.deciamps, 200, 4) && t.flags == DPV_FLAG_MOTOR_ON;
+    }
+    check(good, "10.5 to 90 V");
+#endif
     pack(0, 0); second(s, 0); check(t.flags == 0 && t.centivolts == 0 && dpvNoVoltage(t), "no pack is 0 V from a working sensor");
     {
       BatteryMeter meter{BatteryMeterConfig()};
@@ -115,7 +125,7 @@ int main() {
       check(near(t.deciamps, 300, 4), "amps right after zeroing, whatever the supply and ESP32 error");
     }
     s.calibrateVolts(25); second(s, 0);
-    check(near(t.centivolts, 2500, 10), "volts right after calibrating");
+    check(near(t.centivolts, 2500, 270000 / bottomOhms / 5), "volts right after calibrating");  // Noise grows with the divider
     pack(58.8, 0); second(s, 0); check(near(t.centivolts, 5880, 20), "and at another voltage");
     float good2 = savedValues["volts"];
     s.calibrateVolts(12); check(savedValues["volts"] == good2, "a mistyped voltage is refused");

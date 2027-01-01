@@ -1,0 +1,10 @@
+(version 1)
+(rule "100 V spacing"
+  (condition "A.NetClass == 'HV' && A.NetName != B.NetName")
+  (constraint clearance (min 0.6mm)))
+(rule "converter package pins"
+  (condition "A.memberOfFootprint('U1') && B.memberOfFootprint('U1')")
+  (constraint clearance (min 0.25mm)))
+(rule "motor negative"
+  (condition "A.NetName == 'LOAD_N' && A.NetName != B.NetName && !A.memberOfFootprint('RS1')")
+  (constraint clearance (min 0.3mm)))
